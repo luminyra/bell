@@ -80,7 +80,7 @@ func setup(t *testing.T) (*notifications.Service, *staged, *events) {
 			Fallback: map[notify.Channel]notify.Channel{notify.Webhook: notify.Email}},
 			{Name: "s", Category: "c", Channels: []notify.Channel{notify.SMS},
 				Fallback: map[notify.Channel]notify.Channel{notify.SMS: notify.Email}}},
-	}, fstest.MapFS{"en.yaml": {Data: []byte("t: {email: {subject: S, text: T}, webhook: {title: W}}\ns: {email: {subject: S, text: T}, sms: {text: X}}")}})
+	}, fstest.MapFS{"en.toml": {Data: []byte("t = { email = { subject = \"S\", text = \"T\" }, webhook = { title = \"W\" } }\ns = { email = { subject = \"S\", text = \"T\" }, sms = { text = \"X\" } }")}})
 	if err != nil {
 		t.Fatal(err)
 	}

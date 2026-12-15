@@ -51,9 +51,9 @@ func refused(provider, code, message string) error {
 // Config chooses and configures an app's provider: exactly one of its
 // fields.
 type Config struct {
-	Aliyun  *AliyunConfig  `yaml:"aliyun"`
-	Tencent *TencentConfig `yaml:"tencent"`
-	Twilio  *TwilioConfig  `yaml:"twilio"`
+	Aliyun  *AliyunConfig  `toml:"aliyun"`
+	Tencent *TencentConfig `toml:"tencent"`
+	Twilio  *TwilioConfig  `toml:"twilio"`
 }
 
 // Validate reports an invalid configuration.

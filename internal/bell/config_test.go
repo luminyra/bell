@@ -18,17 +18,20 @@ func lookup(env map[string]string) func(string) (string, bool) {
 }
 
 const minimal = `
-apps:
-  - id: shop
-    keys: [bk_0123456789abcdef0123456789abcdef]
-auth: {issuer: https://ward.test}
-database: {url: postgres://bell@localhost/bell}
+apps = [{ id = "shop", keys = ["bk_0123456789abcdef0123456789abcdef"] }]
+auth = { issuer = "https://ward.test" }
+database = { url = "postgres://bell@localhost/bell" }
 `
 
-// load loads config, the YAML of a configuration file, with env.
+// app adds settings, such as `secret_key = "sk_1"`, to the app of minimal.
+func app(settings string) string {
+	return strings.Replace(minimal, `keys = [`, settings+`, keys = [`, 1)
+}
+
+// load loads config, the TOML of a configuration file, with env.
 func load(t *testing.T, config string, env map[string]string) (Config, error) {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "bell.yaml")
+	path := filepath.Join(t.TempDir(), "bell.toml")
 	if err := os.WriteFile(path, []byte(config), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +74,7 @@ func TestLoad(t *testing.T) {
 	if program, _ := Program(nil); len(program.Sources) != 0 {
 		t.Error("consul without a key")
 	}
-	if _, err := WatchConfig([]string{"-config", filepath.Join(t.TempDir(), "none.yaml")}, lookup(nil), &bytes.Buffer{}); err == nil {
+	if _, err := WatchConfig([]string{"-config", filepath.Join(t.TempDir(), "none.toml")}, lookup(nil), &bytes.Buffer{}); err == nil {
 		t.Error("watched a missing file")
 	}
 }
@@ -79,25 +82,14 @@ func TestLoad(t *testing.T) {
 func TestValidate(t *testing.T) {
 	secret := hail.NewSecret().Encode()
 	gateway := base64.StdEncoding.EncodeToString([]byte(strings.Repeat("g", 32)))
-	good := minimal + `
-ward:
-  address: ward:9090
-  texts: {secrets: [` + secret + `]}
-limits: [{channel: sms, per: recipient, limit: 5, window: 1h}]
-events: {enabled: true}
-auth:
-  issuer: https://ward.test
-  jwks_url: http://127.0.0.1:8081/.well-known/jwks.json
-  gateway_secrets: [` + gateway + `]
+	good := strings.Replace(app(`secret_key = "sk_shop", email = { addr = "smtp.example.com:587", from = "Shop <noreply@example.com>" }, `+
+		`sms = { twilio = { account_sid = "AC1", password = "p", from = "+15005550006" } }, sms_countries = ["+86"], push = { ttl = "1h" }, `+
+		`webhook = { url = "https://shop.example.com/hooks", secrets = ["`+secret+`"], events = ["delivery.finished", "inbox.*"] }`),
+		`auth = { issuer = "https://ward.test" }`, `auth = { issuer = "https://ward.test", jwks_url = "http://127.0.0.1:8081/.well-known/jwks.json", gateway_secrets = ["`+gateway+`"] }`, 1) + `
+ward = { address = "ward:9090", texts = { secrets = ["` + secret + `"] } }
+limits = [{ channel = "sms", per = "recipient", limit = 5, window = "1h" }]
+events = { enabled = true }
 `
-	good = strings.Replace(good, "    keys: [bk_0123456789abcdef0123456789abcdef]", `    keys: [bk_0123456789abcdef0123456789abcdef]
-    secret_key: sk_shop
-    email: {addr: "smtp.example.com:587", from: "Shop <noreply@example.com>"}
-    sms: {twilio: {account_sid: AC1, password: p, from: "+15005550006"}}
-    sms_countries: ["+86"]
-    push: {ttl: 1h}
-    webhook: {url: "https://shop.example.com/hooks", secrets: [`+secret+`], events: [delivery.finished, "inbox.*"]}`, 1)
-	good = strings.Replace(good, "auth: {issuer: https://ward.test}\n", "", 1)
 	cfg, err := load(t, good, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -114,50 +106,50 @@ auth:
 	}
 
 	for name, c := range map[string]struct{ config, field string }{
-		"no apps":         {"auth: {issuer: https://ward.test}\ndatabase: {url: postgres://x/y}\n", "apps"},
-		"app id":          {strings.Replace(minimal, "id: shop", "id: a/b", 1), "apps[0].id"},
-		"twice":           {strings.Replace(minimal, "apps:\n", "apps:\n  - {id: shop, keys: [bk_ffffffffffffffffffffffffffffffffff]}\n", 1), "apps[1].id"},
-		"no keys":         {strings.Replace(minimal, "keys: [bk_0123456789abcdef0123456789abcdef]", "keys: []", 1), "apps[0].keys"},
+		"no apps":         {"auth = { issuer = \"https://ward.test\" }\ndatabase = { url = \"postgres://x/y\" }\n", "apps"},
+		"app id":          {strings.Replace(minimal, `id = "shop"`, `id = "a/b"`, 1), "apps[0].id"},
+		"twice":           {strings.Replace(minimal, "apps = [", `apps = [{ id = "shop", keys = ["bk_ffffffffffffffffffffffffffffffffff"] }, `, 1), "apps[1].id"},
+		"no keys":         {strings.Replace(minimal, `keys = ["bk_0123456789abcdef0123456789abcdef"]`, "keys = []", 1), "apps[0].keys"},
 		"short key":       {strings.Replace(minimal, "bk_0123456789abcdef0123456789abcdef", "bk_short", 1), "apps[0].keys[0]"},
-		"key twice":       {strings.Replace(minimal, "bk_0123456789abcdef0123456789abcdef", "bk_0123456789abcdef0123456789abcdef, bk_0123456789abcdef0123456789abcdef", 1), "apps[0].keys[1]"},
-		"secret key":      {strings.Replace(minimal, "    keys:", "    secret_key: nope\n    keys:", 1), "apps[0].secret_key"},
-		"ward address":    {strings.Replace(minimal, "    keys:", "    secret_key: sk_x\n    keys:", 1), "ward.address"},
-		"email":           {strings.Replace(minimal, "    keys:", "    email: {from: x}\n    keys:", 1), "apps[0].email"},
-		"email security":  {strings.Replace(minimal, "    keys:", "    email: {addr: 'm:25', from: a@b.c, security: ssl}\n    keys:", 1), "apps[0].email"},
-		"sms":             {strings.Replace(minimal, "    keys:", "    sms: {}\n    keys:", 1), "apps[0].sms"},
-		"countries":       {strings.Replace(minimal, "    keys:", "    sms_countries: [\"86\"]\n    keys:", 1), "apps[0].sms_countries[0]"},
-		"apns":            {strings.Replace(minimal, "    keys:", "    push: {apns: {}}\n    keys:", 1), "apps[0].push.apns"},
-		"apns sandbox":    {strings.Replace(minimal, "    keys:", "    push: {apns_sandbox: {}}\n    keys:", 1), "apps[0].push.apns_sandbox"},
-		"fcm":             {strings.Replace(minimal, "    keys:", "    push: {fcm: {}}\n    keys:", 1), "apps[0].push.fcm"},
-		"wns":             {strings.Replace(minimal, "    keys:", "    push: {wns: {}}\n    keys:", 1), "apps[0].push.wns"},
-		"ttl":             {strings.Replace(minimal, "    keys:", "    push: {ttl: -1s}\n    keys:", 1), "apps[0].push.ttl"},
-		"webhook url":     {strings.Replace(minimal, "    keys:", "    webhook: {url: ftp://x, secrets: ["+secret+"]}\n    keys:", 1), "apps[0].webhook.url"},
-		"webhook secrets": {strings.Replace(minimal, "    keys:", "    webhook: {url: https://x}\n    keys:", 1), "apps[0].webhook.secrets"},
-		"webhook secret":  {strings.Replace(minimal, "    keys:", "    webhook: {url: https://x, secrets: [nope]}\n    keys:", 1), "apps[0].webhook.secrets[0]"},
-		"webhook events":  {strings.Replace(minimal, "    keys:", "    webhook: {url: https://x, secrets: ["+secret+"], events: [user.created]}\n    keys:", 1), "apps[0].webhook.events[0]"},
-		"ward timeout":    {minimal + "ward: {timeout: -1s}\n", "ward.timeout"},
-		"texts path":      {minimal + "ward: {texts: {path: hooks}}\n", "ward.texts.path"},
-		"texts secret":    {minimal + "ward: {texts: {secrets: [nope]}}\n", "ward.texts.secrets[0]"},
-		"texts internal":  {minimal + "ward: {texts: {secrets: [" + secret + "]}}\ninternal: {disabled: true}\n", "ward.texts"},
-		"limit channel":   {minimal + "limits: [{channel: fax, per: app, limit: 1, window: 1s}]\n", "limits[0].channel"},
-		"limit per":       {minimal + "limits: [{channel: sms, per: day, limit: 1, window: 1s}]\n", "limits[0].per"},
-		"limit":           {minimal + "limits: [{channel: sms, per: app}]\n", "limits[0]"},
-		"http":            {minimal + "http: {addr: nope}\n", "http.addr"},
-		"grpc":            {minimal + "grpc: {addr: nope}\n", "grpc.addr"},
-		"internal":        {minimal + "internal: {addr: nope}\n", "internal.addr"},
+		"key twice":       {strings.Replace(minimal, "bk_0123456789abcdef0123456789abcdef", `bk_0123456789abcdef0123456789abcdef", "bk_0123456789abcdef0123456789abcdef`, 1), "apps[0].keys[1]"},
+		"secret key":      {app(`secret_key = "nope"`), "apps[0].secret_key"},
+		"ward address":    {app(`secret_key = "sk_x"`), "ward.address"},
+		"email":           {app(`email = { from = "x" }`), "apps[0].email"},
+		"email security":  {app(`email = { addr = "m:25", from = "a@b.c", security = "ssl" }`), "apps[0].email"},
+		"sms":             {app(`sms = {}`), "apps[0].sms"},
+		"countries":       {app(`sms_countries = ["86"]`), "apps[0].sms_countries[0]"},
+		"apns":            {app(`push = { apns = {} }`), "apps[0].push.apns"},
+		"apns sandbox":    {app(`push = { apns_sandbox = {} }`), "apps[0].push.apns_sandbox"},
+		"fcm":             {app(`push = { fcm = {} }`), "apps[0].push.fcm"},
+		"wns":             {app(`push = { wns = {} }`), "apps[0].push.wns"},
+		"ttl":             {app(`push = { ttl = "-1s" }`), "apps[0].push.ttl"},
+		"webhook url":     {app(`webhook = { url = "ftp://x", secrets = ["` + secret + `"] }`), "apps[0].webhook.url"},
+		"webhook secrets": {app(`webhook = { url = "https://x" }`), "apps[0].webhook.secrets"},
+		"webhook secret":  {app(`webhook = { url = "https://x", secrets = ["nope"] }`), "apps[0].webhook.secrets[0]"},
+		"webhook events":  {app(`webhook = { url = "https://x", secrets = ["` + secret + `"], events = ["user.created"] }`), "apps[0].webhook.events[0]"},
+		"ward timeout":    {minimal + `ward = { timeout = "-1s" }` + "\n", "ward.timeout"},
+		"texts path":      {minimal + `ward = { texts = { path = "hooks" } }` + "\n", "ward.texts.path"},
+		"texts secret":    {minimal + `ward = { texts = { secrets = ["nope"] } }` + "\n", "ward.texts.secrets[0]"},
+		"texts internal":  {minimal + `ward = { texts = { secrets = ["` + secret + `"] } }` + "\ninternal = { disabled = true }\n", "ward.texts"},
+		"limit channel":   {minimal + `limits = [{ channel = "fax", per = "app", limit = 1, window = "1s" }]` + "\n", "limits[0].channel"},
+		"limit per":       {minimal + `limits = [{ channel = "sms", per = "day", limit = 1, window = "1s" }]` + "\n", "limits[0].per"},
+		"limit":           {minimal + `limits = [{ channel = "sms", per = "app" }]` + "\n", "limits[0]"},
+		"http":            {minimal + `http = { addr = "nope" }` + "\n", "http.addr"},
+		"grpc":            {minimal + `grpc = { addr = "nope" }` + "\n", "grpc.addr"},
+		"internal":        {minimal + `internal = { addr = "nope" }` + "\n", "internal.addr"},
 		"issuer":          {strings.Replace(minimal, "https://ward.test", "ward", 1), "auth.issuer"},
-		"jwks url":        {strings.Replace(minimal, "{issuer: https://ward.test}", "{issuer: https://ward.test, jwks_url: nope}", 1), "auth.jwks_url"},
-		"jwks http":       {strings.Replace(minimal, "{issuer: https://ward.test}", "{issuer: https://ward.test, jwks_url: 'http://ward/jwks'}", 1), "auth.jwks_url"},
-		"leeway":          {strings.Replace(minimal, "{issuer: https://ward.test}", "{issuer: https://ward.test, leeway: -1s}", 1), "auth.leeway"},
-		"gateway":         {strings.Replace(minimal, "{issuer: https://ward.test}", "{issuer: https://ward.test, gateway_secrets: [c2hvcnQ=]}", 1), "auth.gateway_secrets[0]"},
-		"delivery":        {minimal + "delivery: {max_attempts: 0}\n", "delivery"},
-		"connections":     {strings.Replace(minimal, "database: {url: postgres://bell@localhost/bell}", "database: {url: postgres://x/y, max_open_conns: 4}", 1), "database.max_open_conns"},
-		"webhooks":        {minimal + "webhooks: {lifetime: -1s}\n", "webhooks"},
-		"events prefix":   {minimal + "events: {enabled: true, subject_prefix: 'a.*'}\n", "events.subject_prefix"},
-		"events stream":   {minimal + "events: {enabled: true, stream: 'a.b'}\n", "events.stream"},
-		"events":          {minimal + "events: {enabled: true, concurrency: 0}\n", "events"},
-		"events app":      {strings.Replace(minimal, "id: shop", "id: shop.eu", 1) + "events: {enabled: true}\n", "apps[0].id"},
-		"retention":       {minimal + "retention: {every: -1s}\n", "retention"},
+		"jwks url":        {strings.Replace(minimal, `"https://ward.test" }`, `"https://ward.test", jwks_url = "nope" }`, 1), "auth.jwks_url"},
+		"jwks http":       {strings.Replace(minimal, `"https://ward.test" }`, `"https://ward.test", jwks_url = "http://ward/jwks" }`, 1), "auth.jwks_url"},
+		"leeway":          {strings.Replace(minimal, `"https://ward.test" }`, `"https://ward.test", leeway = "-1s" }`, 1), "auth.leeway"},
+		"gateway":         {strings.Replace(minimal, `"https://ward.test" }`, `"https://ward.test", gateway_secrets = ["c2hvcnQ="] }`, 1), "auth.gateway_secrets[0]"},
+		"delivery":        {minimal + "delivery = { max_attempts = 0 }\n", "delivery"},
+		"connections":     {strings.Replace(minimal, `"postgres://bell@localhost/bell" }`, `"postgres://x/y", max_open_conns = 4 }`, 1), "database.max_open_conns"},
+		"webhooks":        {minimal + `webhooks = { lifetime = "-1s" }` + "\n", "webhooks"},
+		"events prefix":   {minimal + `events = { enabled = true, subject_prefix = "a.*" }` + "\n", "events.subject_prefix"},
+		"events stream":   {minimal + `events = { enabled = true, stream = "a.b" }` + "\n", "events.stream"},
+		"events":          {minimal + "events = { enabled = true, concurrency = 0 }\n", "events"},
+		"events app":      {strings.Replace(minimal, `id = "shop"`, `id = "shop.eu"`, 1) + "events = { enabled = true }\n", "apps[0].id"},
+		"retention":       {minimal + `retention = { every = "-1s" }` + "\n", "retention"},
 	} {
 		_, err := load(t, c.config, nil)
 		if err == nil || !strings.Contains(err.Error(), c.field) {

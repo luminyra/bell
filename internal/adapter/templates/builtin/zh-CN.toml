@@ -1,0 +1,5 @@
+[ward.sms.code.sms]
+text = "【{app}】验证码 {code}，{minutes} 分钟内有效，请勿告诉他人。"
+
+[ward.sms.notice.sms]
+text = "【{app}】您的账号已不再使用此手机号。如非本人操作，请联系我们。"

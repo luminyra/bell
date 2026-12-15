@@ -17,16 +17,16 @@ import (
 
 // TencentConfig configures Tencent Cloud SMS.
 type TencentConfig struct {
-	SecretID  string `yaml:"secret_id"`
-	SecretKey string `yaml:"secret_key" secret:"true"`
+	SecretID  string `toml:"secret_id"`
+	SecretKey string `toml:"secret_key" secret:"true"`
 	// SDKAppID is the SMS application's SdkAppId, such as 1400006666.
-	SDKAppID string `yaml:"sdk_app_id"`
+	SDKAppID string `toml:"sdk_app_id"`
 	// SignName is the approved signature; required for mainland China.
-	SignName string `yaml:"sign_name"`
+	SignName string `toml:"sign_name"`
 	// Region is sent as X-TC-Region. Empty is ap-guangzhou.
-	Region string `yaml:"region"`
+	Region string `toml:"region"`
 	// Endpoint is the API's URL. Empty is https://sms.tencentcloudapi.com/.
-	Endpoint string `yaml:"endpoint"`
+	Endpoint string `toml:"endpoint"`
 }
 
 // Validate reports a missing setting.

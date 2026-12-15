@@ -65,8 +65,8 @@ dev: ## Run bell, PostgreSQL, NATS and Mailpit with Compose, with local secrets 
 	./deploy/dev.sh
 	docker compose --file deploy/compose.yaml up --build --wait
 
-run: ## Run bell with the configuration file CONFIG, deploy/bell.local.yaml by default
-	$(GO) run ./cmd/bell -config $(or $(CONFIG),deploy/bell.local.yaml)
+run: ## Run bell with the configuration file CONFIG, deploy/bell.local.toml by default
+	$(GO) run ./cmd/bell -config $(or $(CONFIG),deploy/bell.local.toml)
 
 build: ## Build bin/bell
 	CGO_ENABLED=0 $(GO) build -trimpath -o bin/bell ./cmd/bell

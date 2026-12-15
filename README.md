@@ -6,7 +6,7 @@ bell is the notification service of the Luminyra platform. Your backends ask it 
 
 - **One call.** `Send` takes the recipient, a template, its data, optionally the channels, and an idempotency key. The same key returns the first notification and sends nothing again, so a retried event handler notifies once.
 - **Five channels.** Email through [dove/smtp](https://github.com/luminyra/dove). Text messages through Aliyun, Tencent Cloud or Twilio, with bell's own standard-library clients, signed as each documents. Push through [beam](https://github.com/luminyra/beam) to the devices that users register with ward, as [lark](https://github.com/luminyra/lark) does. An in-app inbox with unread counts and read marks. And webhooks through [hail](https://github.com/luminyra/hail), for an app that delivers in its own way.
-- **Templates per category and locale.** Texts are YAML files per language, rendered with [glot](https://github.com/luminyra/glot). The language is the sender's choice, else the user's, else the app's.
+- **Templates per category and locale.** Texts are TOML files per language, rendered with [glot](https://github.com/luminyra/glot). The language is the sender's choice, else the user's, else the app's.
 - **Preferences.** Users opt out of a category, on one channel or all. Quiet hours in their own time zone hold back push and text messages until morning. Required categories, such as security, ignore both.
 - **Fallbacks.** A template says which channel takes over when another cannot deliver: push with no device falls back to email, a refused mail to a text.
 - **Reliable.** Notifications and deliveries are stored with a transactional outbox, delivered after commit, and retried with backoff up to `delivery.max_attempts`. Rate limits per recipient or per app, shared across replicas, keep a bug from flooding anyone.
@@ -37,11 +37,11 @@ go install github.com/luminyra/bell/cmd/bell@latest
 
 ## Quick start
 
-bell needs PostgreSQL, a ward, and NATS with JetStream if `events.enabled`. `make dev` runs bell, PostgreSQL, NATS and [Mailpit](https://mailpit.axllent.org) with Compose. The first time, it writes `deploy/bell.local.yaml` from [deploy/bell.yaml](deploy/bell.yaml). Fill in the app first:
+bell needs PostgreSQL, a ward, and NATS with JetStream if `events.enabled`. `make dev` runs bell, PostgreSQL, NATS and [Mailpit](https://mailpit.axllent.org) with Compose. The first time, it writes `deploy/bell.local.toml` from [deploy/bell.toml](deploy/bell.toml). Fill in the app first:
 
 ```sh
-make dev                        # Writes deploy/bell.local.yaml and stops
-$EDITOR deploy/bell.local.yaml  # The app's ID, a bk_ key, its ward sk_ key, templates
+make dev                        # Writes deploy/bell.local.toml and stops
+$EDITOR deploy/bell.local.toml  # The app's ID, a bk_ key, its ward sk_ key, templates
 make dev                        # bell on :8080 (HTTP), :9090 (gRPC) and :9100 (metrics, probes, ward's texts)
 ```
 
@@ -111,37 +111,41 @@ A text stays `sent` until its provider reports on it; then it becomes `delivered
 
 Templates are configured by name, with a category, channels and fallbacks:
 
-```yaml
-templates:
-  dir: /etc/bell/templates        # en.yaml, zh-CN.yaml, …
-  default_locale: en
-  categories:
-    - name: orders
-    - name: security
-      required: true              # Opt-outs and quiet hours do not apply
-  list:
-    - name: order.shipped
-      category: orders
-      channels: [inbox, push]
-      fallback: {push: email, email: sms}
-      sms: {template: SMS_123456, params: [order]}   # For Aliyun or Tencent
+```toml
+[templates]
+dir = "/etc/bell/templates"         # en.toml, zh-CN.toml, …
+default_locale = "en"
+
+[[templates.categories]]
+name = "orders"
+
+[[templates.categories]]
+name = "security"
+required = true                     # Opt-outs and quiet hours do not apply
+
+[[templates.list]]
+name = "order.shipped"
+category = "orders"
+channels = ["inbox", "push"]
+fallback = { push = "email", email = "sms" }
+sms = { template = "SMS_123456", params = ["order"] }   # For Aliyun or Tencent
 ```
 
 Their texts are keyed `<template>.<channel>.<part>` in each locale's file:
 
-```yaml
-order:
-  shipped:
-    email:
-      subject: "Order {order} shipped"
-      text: "Your order {order} is on its way."
-      html: "<p>Your order <b>{order}</b> is on its way.</p>"   # Optional
-    sms: {text: "Order {order} shipped."}
-    push: {title: "Order {order} shipped", body: "Track it in the app."}
-    inbox: {title: "Order {order} shipped", body: "It is on its way."}
+```toml
+[order.shipped]
+sms = { text = "Order {order} shipped." }
+push = { title = "Order {order} shipped", body = "Track it in the app." }
+inbox = { title = "Order {order} shipped", body = "It is on its way." }
+
+[order.shipped.email]
+subject = "Order {order} shipped"
+text = "Your order {order} is on its way."
+html = "<p>Your order <b>{order}</b> is on its way.</p>"   # Optional
 ```
 
-An email with an `html` part is sent as `multipart/alternative` with its text; data in the HTML is escaped, so a value such as `<b>` shows as written. The default locale must word every part a template may reach; other locales fall back to it text by text. A webhook carries its own `webhook` texts, else the inbox's, else push's. `bell check -config bell.yaml` loads the templates and reports what is missing. The built-in `ward.sms.code` and `ward.sms.notice` templates, in the `security` category, word ward's texts in English and Simplified Chinese; a locale file may replace them.
+An email with an `html` part is sent as `multipart/alternative` with its text; data in the HTML is escaped, so a value such as `<b>` shows as written. The default locale must word every part a template may reach; other locales fall back to it text by text. A webhook carries its own `webhook` texts, else the inbox's, else push's. `bell check -config bell.toml` loads the templates and reports what is missing. The built-in `ward.sms.code` and `ward.sms.notice` templates, in the `security` category, word ward's texts in English and Simplified Chinese; a locale file may replace them.
 
 ## Preferences
 
@@ -155,10 +159,11 @@ Each user has preferences, which they set with their ward token and backends set
 
 Notifications are planned and delivered from a transactional outbox in PostgreSQL: work staged in the transaction that stores it, relayed after it commits, and retried with backoff from `delivery.retry_delay` to `delivery.max_retry_delay` up to `delivery.max_attempts`, after which the delivery fails with `error`. Rate limits are counted in PostgreSQL across replicas:
 
-```yaml
-limits:
-  - {channel: sms, per: recipient, limit: 5, window: 1h}
-  - {channel: email, per: app, limit: 1000, window: 1m}
+```toml
+limits = [
+  { channel = "sms", per = "recipient", limit = 5, window = "1h" },
+  { channel = "email", per = "app", limit = 1000, window = "1m" },
+]
 ```
 
 A delivery over a limit is `throttled` and not retried. Webhooks go through hail's queue with its own retries for `webhooks.lifetime`; endpoints on private addresses need `webhooks.allow_private_networks`. Notifications are kept for `retention.notifications` and read inbox items for `retention.read_inbox`.
@@ -179,17 +184,18 @@ The inbox channel stores an item per notification. Users call the inbox API with
 
 ward sends no text messages itself: it posts them to its `sms.url`. Point it at bell's internal listener and give both the same secret:
 
-```yaml
-# ward.yaml
-sms:
-  url: http://bell.internal:9100/hooks/ward/sms
-  secret: whsec_…
+```toml
+# ward.toml
+[sms]
+url = "http://bell.internal:9100/hooks/ward/sms"
+secret = "whsec_…"
+```
 
-# bell.yaml
-ward:
-  texts:
-    path: /hooks/ward/sms
-    secrets: [whsec_…]
+```toml
+# bell.toml
+[ward.texts]
+path = "/hooks/ward/sms"
+secrets = ["whsec_…"]
 ```
 
 bell verifies each post, then sends `sms.code` with the `ward.sms.code` template and `sms.notice` with `ward.sms.notice`, in the language of ward's request, through the SMS provider of the app named in the post, until the code expires. ward's retries carry the same webhook ID and send nothing twice. Posts for apps that bell does not serve are acknowledged and dropped.
@@ -237,7 +243,7 @@ See [sdk](sdk).
 
 ## Configuration
 
-Every setting is in [deploy/bell.yaml](deploy/bell.yaml) and can be set with a `BELL_` variable; `bell -h` lists them. With `BELL_CONSUL_KEY`, the configuration comes from Consul. Changes take effect on restart.
+Every setting is in [deploy/bell.toml](deploy/bell.toml) and can be set with a `BELL_` variable; `bell -h` lists them. With `BELL_CONSUL_KEY`, the configuration comes from Consul. Changes take effect on restart.
 
 | Section | What it sets |
 |---|---|
@@ -250,7 +256,7 @@ Every setting is in [deploy/bell.yaml](deploy/bell.yaml) and can be set with a `
 | `reports` | How often, how far back and how many SMS delivery reports are polled |
 | `http`, `grpc`, `internal`, `log`, `telemetry` | Listeners and observability through [obs](https://github.com/luminyra/obs) |
 
-`bell check -config bell.yaml` validates the configuration and the templates.
+`bell check -config bell.toml` validates the configuration and the templates.
 
 ## Limitations
 
@@ -267,7 +273,7 @@ make check        # Formatting, module, vet, go fix and caskvet checks; race tes
 make integration  # Integration and end-to-end tests against a disposable PostgreSQL
 make lint         # golangci-lint with .golangci.yml
 make generate     # Regenerate the API bindings with buf
-make run          # Run bell with deploy/bell.local.yaml, or CONFIG=<file>
+make run          # Run bell with deploy/bell.local.toml, or CONFIG=<file>
 make image        # The bell:dev image, built from the workspace root
 ```
 

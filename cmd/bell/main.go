@@ -1,7 +1,7 @@
 // Command bell is the notification service of the Luminyra platform.
 //
-//	bell -config bell.yaml        serve
-//	bell check -config bell.yaml  validate the configuration and exit
+//	bell -config bell.toml        serve
+//	bell check -config bell.toml  validate the configuration and exit
 //	bell version                  print the version
 package main
 

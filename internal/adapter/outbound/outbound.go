@@ -121,11 +121,11 @@ func EnsureStream(ctx context.Context, js jetstream.JetStream, name, prefix stri
 // Limit is how many notifications one channel sends per window, to one
 // recipient or for one app.
 type Limit struct {
-	Channel notify.Channel `yaml:"channel"`
+	Channel notify.Channel `toml:"channel"`
 	// Per is recipient or app.
-	Per    string        `yaml:"per"`
-	Limit  int           `yaml:"limit"`
-	Window time.Duration `yaml:"window"`
+	Per    string        `toml:"per"`
+	Limit  int           `toml:"limit"`
+	Window time.Duration `toml:"window"`
 }
 
 // Limits implements notifications.Limiter with a shared limiter per limit,

@@ -19,14 +19,14 @@ import (
 
 // AliyunConfig configures Alibaba Cloud SMS (dysmsapi).
 type AliyunConfig struct {
-	AccessKeyID     string `yaml:"access_key_id"`
-	AccessKeySecret string `yaml:"access_key_secret" secret:"true"`
+	AccessKeyID     string `toml:"access_key_id"`
+	AccessKeySecret string `toml:"access_key_secret" secret:"true"`
 	// SignName is the approved signature that starts each text.
-	SignName string `yaml:"sign_name"`
+	SignName string `toml:"sign_name"`
 	// Endpoint is the API's URL. Empty is https://dysmsapi.aliyuncs.com/.
-	Endpoint string `yaml:"endpoint"`
+	Endpoint string `toml:"endpoint"`
 	// RegionID is sent as RegionId. Empty is cn-hangzhou.
-	RegionID string `yaml:"region_id"`
+	RegionID string `toml:"region_id"`
 }
 
 // Validate reports a missing setting.

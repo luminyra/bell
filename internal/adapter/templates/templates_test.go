@@ -13,36 +13,31 @@ import (
 )
 
 const en = `
-order:
-  shipped:
-    email:
-      subject: "Order {order} shipped"
-      text: "Your order {order} is on its way with {carrier}."
-      html: "<p>Your order <b>{order}</b> is on its way with {carrier}.</p>"
-    push:
-      title: "Order {order} shipped"
-      body: "It is on its way."
-    inbox:
-      title: "Order {order} shipped"
-    sms:
-      text: "Order {order} shipped."
-promo:
-  sale:
-    webhook:
-      title: "Sale"
-      body: "Half off."
-ward:
-  sms:
-    code:
-      sms:
-        text: "{app} code {code}"
+[order.shipped.email]
+subject = "Order {order} shipped"
+text = "Your order {order} is on its way with {carrier}."
+html = "<p>Your order <b>{order}</b> is on its way with {carrier}.</p>"
+
+[order.shipped.push]
+title = "Order {order} shipped"
+body = "It is on its way."
+
+[order.shipped.inbox]
+title = "Order {order} shipped"
+
+[order.shipped.sms]
+text = "Order {order} shipped."
+
+[promo.sale.webhook]
+title = "Sale"
+body = "Half off."
+
+[ward.sms.code.sms]
+text = "{app} code {code}"
 `
 
 const zh = `
-order:
-  shipped:
-    push:
-      title: "订单 {order} 已发货"
+order = { shipped = { push = { title = "订单 {order} 已发货" } } }
 `
 
 var shipped = templates.Template{
@@ -53,7 +48,7 @@ var shipped = templates.Template{
 
 func load(t *testing.T, opts templates.Options) *templates.Set {
 	t.Helper()
-	files := fstest.MapFS{"en.yaml": {Data: []byte(en)}, "zh-CN.yaml": {Data: []byte(zh)}, ".hidden": {Data: []byte("x")}, "dir/x.yaml": {Data: []byte("a: b")}}
+	files := fstest.MapFS{"en.toml": {Data: []byte(en)}, "zh-CN.toml": {Data: []byte(zh)}, ".hidden": {Data: []byte("x")}, "dir/x.toml": {Data: []byte("a = \"b\"")}}
 	opts.OnMissing = func(glot.Missing) {}
 	s, err := templates.Load(opts, files)
 	if err != nil {
@@ -146,12 +141,12 @@ func TestLoadRejects(t *testing.T) {
 			{Name: "x", Category: "c", Channels: []notify.Channel{notify.Email, notify.Push}}}}, "lacks x.email.subject"},
 		"default": {templates.Options{Default: "fr"}, `"fr"`},
 	} {
-		_, err := templates.Load(c.opts, fstest.MapFS{"en.yaml": {Data: []byte(en)}})
+		_, err := templates.Load(c.opts, fstest.MapFS{"en.toml": {Data: []byte(en)}})
 		if err == nil || !strings.Contains(err.Error(), c.wants) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	if _, err := templates.Load(templates.Options{}, fstest.MapFS{"en.yaml": {Data: []byte("a: [")}}); err == nil {
-		t.Error("bad YAML loaded")
+	if _, err := templates.Load(templates.Options{}, fstest.MapFS{"en.toml": {Data: []byte("a = [")}}); err == nil {
+		t.Error("bad TOML loaded")
 	}
 }

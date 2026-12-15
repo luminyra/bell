@@ -7,10 +7,10 @@ services:
       args:
         GOPROXY: ${GOPROXY:-https://proxy.golang.org,direct}
     # bell reads its whole configuration, secrets included, from one file:
-    # bell.local.yaml, which dev.sh writes for local development.
-    command: ["-config", "/etc/bell/bell.yaml"]
+    # bell.local.toml, which dev.sh writes for local development.
+    command: ["-config", "/etc/bell/bell.toml"]
     volumes:
-      - ./bell.local.yaml:/etc/bell/bell.yaml:ro
+      - ./bell.local.toml:/etc/bell/bell.toml:ro
     ports:
       - "127.0.0.1:8080:8080"
       - "127.0.0.1:9090:9090"
@@ -30,7 +30,7 @@ services:
     environment:
       POSTGRES_DB: bell
       POSTGRES_USER: bell
-      # The password in bell.local.yaml's database.password.
+      # The password in bell.local.toml's database.password.
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
     secrets:
       - postgres_password

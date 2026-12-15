@@ -24,4 +24,4 @@ COPY --from=build /out/bell /bell
 USER 65532:65532
 EXPOSE 8080/tcp 9090/tcp 9100/tcp
 ENTRYPOINT ["/bell"]
-CMD ["-config", "/etc/bell/bell.yaml"]
+CMD ["-config", "/etc/bell/bell.toml"]

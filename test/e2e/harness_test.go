@@ -257,31 +257,29 @@ type env struct {
 }
 
 const english = `
-order:
-  shipped:
-    email:
-      subject: "Order {order} shipped"
-      text: "Your order {order} is on its way."
-    push:
-      title: "Order {order} shipped"
-      body: "Track it in the app."
-    inbox:
-      title: "Order {order} shipped"
-      body: "It is on its way."
-    sms:
-      text: "Order {order} shipped."
-promo:
-  sale:
-    webhook:
-      title: "Sale"
-      body: "Half off {item}."
+[order.shipped.email]
+subject = "Order {order} shipped"
+text = "Your order {order} is on its way."
+
+[order.shipped.push]
+title = "Order {order} shipped"
+body = "Track it in the app."
+
+[order.shipped.inbox]
+title = "Order {order} shipped"
+body = "It is on its way."
+
+[order.shipped.sms]
+text = "Order {order} shipped."
+
+[promo.sale.webhook]
+title = "Sale"
+body = "Half off {item}."
 `
 
 const chinese = `
-order:
-  shipped:
-    push:
-      title: "订单 {order} 已发货"
+[order.shipped.push]
+title = "订单 {order} 已发货"
 `
 
 func start(t testing.TB) *env {
@@ -328,71 +326,94 @@ func start(t testing.TB) *env {
 	t.Cleanup(hooks.Close)
 
 	dir, texts := t.TempDir(), t.TempDir()
-	for name, text := range map[string]string{"en.yaml": english, "zh-CN.yaml": chinese} {
+	for name, text := range map[string]string{"en.toml": english, "zh-CN.toml": chinese} {
 		if err := os.WriteFile(filepath.Join(texts, name), []byte(text), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
 	config := fmt.Sprintf(`
-apps:
-  - id: %[1]s
-    keys: [%[2]s]
-    secret_key: %[3]s
-    sms_countries: ["+1", "+86"]
-    webhook:
-      url: %[4]s
-      secrets: [%[5]s]
-      events: [inbox.created, delivery.*]
-  - id: blog
-    keys: [bk_blogblogblogblogblogblogblogblogblog]
-auth:
-  issuer: %[6]s
-  jwks_url: %[7]s
-ward:
-  address: %[8]s
-  insecure: true
-  texts:
-    secrets: [%[9]s]
-templates:
-  dir: %[10]s
-  categories:
-    - name: orders
-    - name: promo
-  list:
-    - name: order.shipped
-      category: orders
-      channels: [inbox, push]
-      fallback: {push: email, email: sms}
-    - name: promo.sale
-      category: promo
-      channels: [webhook]
-limits:
-  - {channel: sms, per: recipient, limit: 3, window: 1h}
-database:
-  url: %[11]s
-nats:
-  url: %[12]s
-events:
-  enabled: true
-webhooks:
-  allow_private_networks: true
-delivery:
-  interval: 100ms
-  max_attempts: 3
-  retry_delay: 50ms
-  max_retry_delay: 100ms
-http:
-  addr: 127.0.0.1:0
-grpc:
-  addr: 127.0.0.1:0
-internal:
-  addr: 127.0.0.1:0
-log:
-  level: debug
-lifecycle:
-  shutdown_timeout: 10s
+limits = [{ channel = "sms", per = "recipient", limit = 3, window = "1h" }]
+
+[[apps]]
+id = "%[1]s"
+keys = ["%[2]s"]
+secret_key = "%[3]s"
+sms_countries = ["+1", "+86"]
+
+[apps.webhook]
+url = "%[4]s"
+secrets = ["%[5]s"]
+events = ["inbox.created", "delivery.*"]
+
+[[apps]]
+id = "blog"
+keys = ["bk_blogblogblogblogblogblogblogblogblog"]
+
+[auth]
+issuer = "%[6]s"
+jwks_url = "%[7]s"
+
+[ward]
+address = "%[8]s"
+insecure = true
+
+[ward.texts]
+secrets = ["%[9]s"]
+
+[templates]
+dir = "%[10]s"
+
+[[templates.categories]]
+name = "orders"
+
+[[templates.categories]]
+name = "promo"
+
+[[templates.list]]
+name = "order.shipped"
+category = "orders"
+channels = ["inbox", "push"]
+fallback = { push = "email", email = "sms" }
+
+[[templates.list]]
+name = "promo.sale"
+category = "promo"
+channels = ["webhook"]
+
+[database]
+url = "%[11]s"
+
+[nats]
+url = "%[12]s"
+
+[events]
+enabled = true
+
+[webhooks]
+allow_private_networks = true
+
+[delivery]
+interval = "100ms"
+max_attempts = 3
+retry_delay = "50ms"
+max_retry_delay = "100ms"
+
+[http]
+addr = "127.0.0.1:0"
+
+[grpc]
+addr = "127.0.0.1:0"
+
+[internal]
+addr = "127.0.0.1:0"
+
+[log]
+level = "debug"
+
+[lifecycle]
+shutdown_timeout = "10s"
 `, appID, key, secretKey, hooks.URL, hookSecret.Encode(), issuer, jwks.URL, e.ward.Addr, e.textKey.Encode(), texts, dbtest.URL(t), natsURL)
-	path := filepath.Join(dir, "bell.yaml")
+	path := filepath.Join(dir, "bell.toml")
 	if err := os.WriteFile(path, []byte(config), 0o600); err != nil {
 		t.Fatal(err)
 	}

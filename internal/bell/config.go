@@ -28,7 +28,7 @@ import (
 	"github.com/luminyra/bell/internal/adapter/templates"
 	"github.com/luminyra/bell/internal/application/notifications"
 	"github.com/luminyra/cask"
-	"github.com/luminyra/codec/yaml"
+	"github.com/luminyra/codec/toml"
 	"github.com/luminyra/conf"
 	"github.com/luminyra/conf/consul"
 	dovenats "github.com/luminyra/dove/nats"
@@ -46,71 +46,71 @@ import (
 // it runs is logged and waits for the next start.
 type Config struct {
 	// Apps are the ward apps bell serves, each with its keys and providers.
-	Apps      []App            `yaml:"apps" reload:"restart"`
-	Auth      Auth             `yaml:"auth" env:"AUTH" reload:"restart"`
-	Ward      Ward             `yaml:"ward" env:"WARD" reload:"restart"`
-	Templates Templates        `yaml:"templates" reload:"restart"`
-	Limits    []outbound.Limit `yaml:"limits" reload:"restart"`
-	Database  cask.PoolConfig  `yaml:"database" env:"DATABASE" reload:"restart"`
-	Delivery  Delivery         `yaml:"delivery" env:"DELIVERY" reload:"restart"`
-	Webhooks  Webhooks         `yaml:"webhooks" env:"WEBHOOKS" reload:"restart"`
-	Events    Events           `yaml:"events" env:"EVENTS" reload:"restart"`
+	Apps      []App            `toml:"apps" reload:"restart"`
+	Auth      Auth             `toml:"auth" env:"AUTH" reload:"restart"`
+	Ward      Ward             `toml:"ward" env:"WARD" reload:"restart"`
+	Templates Templates        `toml:"templates" reload:"restart"`
+	Limits    []outbound.Limit `toml:"limits" reload:"restart"`
+	Database  cask.PoolConfig  `toml:"database" env:"DATABASE" reload:"restart"`
+	Delivery  Delivery         `toml:"delivery" env:"DELIVERY" reload:"restart"`
+	Webhooks  Webhooks         `toml:"webhooks" env:"WEBHOOKS" reload:"restart"`
+	Events    Events           `toml:"events" env:"EVENTS" reload:"restart"`
 	// NATS carries the events, with events.enabled.
-	NATS      dovenats.Connection `yaml:"nats" env:"NATS" reload:"restart"`
-	Retention Retention           `yaml:"retention" env:"RETENTION" reload:"restart"`
-	Reports   Reports             `yaml:"reports" env:"REPORTS" reload:"restart"`
-	HTTP      HTTP                `yaml:"http" env:"HTTP" reload:"restart"`
-	GRPC      GRPC                `yaml:"grpc" env:"GRPC" reload:"restart"`
-	Internal  Internal            `yaml:"internal" env:"INTERNAL" reload:"restart"`
-	Log       sl.Config           `yaml:"log" env:"LOG" reload:"restart"`
-	Telemetry telemetry.Config    `yaml:"telemetry" env:"TELEMETRY" reload:"restart"`
-	Lifecycle srv.Config          `yaml:"lifecycle" env:"LIFECYCLE" reload:"restart"`
+	NATS      dovenats.Connection `toml:"nats" env:"NATS" reload:"restart"`
+	Retention Retention           `toml:"retention" env:"RETENTION" reload:"restart"`
+	Reports   Reports             `toml:"reports" env:"REPORTS" reload:"restart"`
+	HTTP      HTTP                `toml:"http" env:"HTTP" reload:"restart"`
+	GRPC      GRPC                `toml:"grpc" env:"GRPC" reload:"restart"`
+	Internal  Internal            `toml:"internal" env:"INTERNAL" reload:"restart"`
+	Log       sl.Config           `toml:"log" env:"LOG" reload:"restart"`
+	Telemetry telemetry.Config    `toml:"telemetry" env:"TELEMETRY" reload:"restart"`
+	Lifecycle srv.Config          `toml:"lifecycle" env:"LIFECYCLE" reload:"restart"`
 }
 
 // App is a ward app that bell serves.
 type App struct {
 	// ID is the app's ID, the aud of its access tokens.
-	ID string `yaml:"id"`
+	ID string `toml:"id"`
 	// Keys are the bk_ keys its backends call bell with. List the old and
 	// the new one while a key rotates.
-	Keys []string `yaml:"keys" secret:"true"`
+	Keys []string `toml:"keys" secret:"true"`
 	// SecretKey is one of the app's ward secret keys (sk_...), with which
 	// bell reads users' verified addresses and push tokens. Without it,
 	// users get no mail, texts or push notifications unless Send names an
 	// address.
-	SecretKey string `yaml:"secret_key" secret:"true"`
+	SecretKey string `toml:"secret_key" secret:"true"`
 	// DefaultLocale words notifications for users who chose no language.
 	// Empty is templates.default_locale.
-	DefaultLocale string `yaml:"default_locale"`
+	DefaultLocale string `toml:"default_locale"`
 	// Email sends the app's mail. Empty sends none.
-	Email *Email `yaml:"email"`
+	Email *Email `toml:"email"`
 	// SMS sends the app's texts. Empty sends none.
-	SMS *sms.Config `yaml:"sms"`
+	SMS *sms.Config `toml:"sms"`
 	// SMSCountries, when not empty, are the calling codes texts may go to,
 	// such as "+86".
-	SMSCountries []string `yaml:"sms_countries"`
-	Push         AppPush  `yaml:"push"`
+	SMSCountries []string `toml:"sms_countries"`
+	Push         AppPush  `toml:"push"`
 	// Webhook is the app's endpoint, for the webhook channel and the events
 	// it takes. Empty sends no webhook.
-	Webhook *AppWebhook `yaml:"webhook"`
+	Webhook *AppWebhook `toml:"webhook"`
 }
 
 // Email locates an app's mail server. Settings left empty take their
 // defaults, which configuration tags do not reach inside the list of apps.
 type Email struct {
 	// Addr is host:port.
-	Addr string `yaml:"addr"`
+	Addr string `toml:"addr"`
 	// Security is starttls, tls or none. Empty is starttls.
-	Security smtp.Security `yaml:"security"`
+	Security smtp.Security `toml:"security"`
 	// Username, when set, logs in; Password is its password.
-	Username string `yaml:"username"`
-	Password string `yaml:"password" secret:"true"`
+	Username string `toml:"username"`
+	Password string `toml:"password" secret:"true"`
 	// From is the sender, such as "Shop <no-reply@shop.example>".
-	From string `yaml:"from"`
+	From string `toml:"from"`
 	// Timeout bounds each delivery. Zero is 30 seconds.
-	Timeout time.Duration `yaml:"timeout"`
+	Timeout time.Duration `toml:"timeout"`
 	// LocalName is the host name sent in EHLO. Empty is the machine's.
-	LocalName string `yaml:"local_name"`
+	LocalName string `toml:"local_name"`
 }
 
 // SMTP returns the mailer's configuration, with the defaults filled in.
@@ -128,13 +128,13 @@ func (e Email) SMTP() smtp.Config {
 // AppPush configures the push services of an app, as lark's do. Each
 // provider is optional.
 type AppPush struct {
-	APNs        *apns.Config `yaml:"apns"`
-	APNsSandbox *apns.Config `yaml:"apns_sandbox"`
-	FCM         *fcm.Config  `yaml:"fcm"`
-	WNS         *wns.Config  `yaml:"wns"`
+	APNs        *apns.Config `toml:"apns"`
+	APNsSandbox *apns.Config `toml:"apns_sandbox"`
+	FCM         *fcm.Config  `toml:"fcm"`
+	WNS         *wns.Config  `toml:"wns"`
 	// TTL is how long push services keep a notification for an offline
 	// device. Zero is a day.
-	TTL time.Duration `yaml:"ttl"`
+	TTL time.Duration `toml:"ttl"`
 }
 
 func (p AppPush) configured() bool {
@@ -143,14 +143,14 @@ func (p AppPush) configured() bool {
 
 // AppWebhook is an app's webhook endpoint.
 type AppWebhook struct {
-	URL string `yaml:"url"`
+	URL string `toml:"url"`
 	// Secrets sign each request, as Standard Webhooks describes: whsec_
 	// secrets, each of which the endpoint may verify with.
-	Secrets []string `yaml:"secrets" secret:"true"`
+	Secrets []string `toml:"secrets" secret:"true"`
 	// Events are the event types the endpoint takes besides the
 	// notifications of the webhook channel, such as delivery.finished or
 	// inbox.*.
-	Events []string `yaml:"events"`
+	Events []string `toml:"events"`
 }
 
 // Endpoint returns the hail endpoint of w.
@@ -169,104 +169,104 @@ func (w AppWebhook) Endpoint() hail.Endpoint {
 type Auth struct {
 	// Issuer is ward's issuer setting. ward's keys are read from
 	// <issuer>/.well-known/jwks.json, unless JWKSURL says otherwise.
-	Issuer  string          `yaml:"issuer" env:"ISSUER" required:"true"`
-	JWKSURL string          `yaml:"jwks_url" env:"JWKS_URL"`
-	JWKS    seal.JWKSConfig `yaml:"jwks" env:"JWKS"`
-	Leeway  time.Duration   `yaml:"leeway" env:"LEEWAY" default:"30s"`
+	Issuer  string          `toml:"issuer" env:"ISSUER" required:"true"`
+	JWKSURL string          `toml:"jwks_url" env:"JWKS_URL"`
+	JWKS    seal.JWKSConfig `toml:"jwks" env:"JWKS"`
+	Leeway  time.Duration   `toml:"leeway" env:"LEEWAY" default:"30s"`
 	// GatewaySecrets are the secrets with which quay signs the Identity-*
 	// headers, each base64 of at least 32 bytes.
-	GatewaySecrets []string `yaml:"gateway_secrets" env:"GATEWAY_SECRETS" secret:"true"`
+	GatewaySecrets []string `toml:"gateway_secrets" env:"GATEWAY_SECRETS" secret:"true"`
 }
 
 // Ward is where bell looks users up, and where ward's texts come from.
 type Ward struct {
 	// Address is ward's gRPC address, host:port. Required when an app has a
 	// secret key.
-	Address string `yaml:"address" env:"ADDRESS"`
+	Address string `toml:"address" env:"ADDRESS"`
 	// Insecure calls ward without TLS, inside a private network only.
-	Insecure bool          `yaml:"insecure" env:"INSECURE"`
-	Timeout  time.Duration `yaml:"timeout" env:"TIMEOUT" default:"5s"`
+	Insecure bool          `toml:"insecure" env:"INSECURE"`
+	Timeout  time.Duration `toml:"timeout" env:"TIMEOUT" default:"5s"`
 	// Texts receives what ward posts to its sms.url, on the internal
 	// listener.
-	Texts WardTexts `yaml:"texts" env:"TEXTS"`
+	Texts WardTexts `toml:"texts" env:"TEXTS"`
 }
 
 // WardTexts receives ward's texts.
 type WardTexts struct {
 	// Path is where ward posts: set ward's sms.url to
 	// http://<bell>:<internal port><path>.
-	Path string `yaml:"path" env:"PATH" default:"/hooks/ward/sms"`
+	Path string `toml:"path" env:"PATH" default:"/hooks/ward/sms"`
 	// Secrets are ward's sms.secret, a whsec_ secret; the old and the new
 	// one while it rotates. Empty turns the endpoint off.
-	Secrets []string `yaml:"secrets" env:"SECRETS" secret:"true"`
+	Secrets []string `toml:"secrets" env:"SECRETS" secret:"true"`
 }
 
 // Templates configures the templates and their texts.
 type Templates struct {
-	// Dir holds a YAML or JSON file of texts per locale, such as en.yaml and
-	// zh-CN.yaml. Empty uses only the built-in texts.
-	Dir string `yaml:"dir"`
+	// Dir holds a TOML or JSON file of texts per locale, such as en.toml and
+	// zh-CN.toml. Empty uses only the built-in texts.
+	Dir string `toml:"dir"`
 	// DefaultLocale holds every text, and words what no other locale can.
-	DefaultLocale string `yaml:"default_locale" default:"en"`
+	DefaultLocale string `toml:"default_locale" default:"en"`
 	// Categories group templates for users' opt-outs. security is built in
 	// and required.
-	Categories []templates.Category `yaml:"categories"`
+	Categories []templates.Category `toml:"categories"`
 	// List are the templates.
-	List []templates.Template `yaml:"list"`
+	List []templates.Template `toml:"list"`
 }
 
 // Delivery tunes the relay that plans and delivers.
 type Delivery struct {
 	// Interval is how often the relay looks for work. The replica that
 	// accepts a notification wakes its relay at once.
-	Interval  time.Duration `yaml:"interval" env:"INTERVAL" default:"500ms"`
-	BatchSize int           `yaml:"batch_size" env:"BATCH_SIZE" default:"100"`
+	Interval  time.Duration `toml:"interval" env:"INTERVAL" default:"500ms"`
+	BatchSize int           `toml:"batch_size" env:"BATCH_SIZE" default:"100"`
 	// Concurrency is how many notifications and deliveries the relay works
 	// on at once, each taking a database connection.
-	Concurrency int `yaml:"concurrency" env:"CONCURRENCY" default:"8"`
+	Concurrency int `toml:"concurrency" env:"CONCURRENCY" default:"8"`
 	// MaxAttempts bounds the tries of a delivery, and of planning, after
 	// which it fails and its fallback, if any, is tried.
-	MaxAttempts int `yaml:"max_attempts" env:"MAX_ATTEMPTS" default:"8"`
+	MaxAttempts int `toml:"max_attempts" env:"MAX_ATTEMPTS" default:"8"`
 	// RetryDelay and MaxRetryDelay are the waits between tries, doubling.
-	RetryDelay    time.Duration `yaml:"retry_delay" env:"RETRY_DELAY" default:"2s"`
-	MaxRetryDelay time.Duration `yaml:"max_retry_delay" env:"MAX_RETRY_DELAY" default:"5m"`
+	RetryDelay    time.Duration `toml:"retry_delay" env:"RETRY_DELAY" default:"2s"`
+	MaxRetryDelay time.Duration `toml:"max_retry_delay" env:"MAX_RETRY_DELAY" default:"5m"`
 	// Retention is how long relayed outbox rows are kept.
-	Retention time.Duration `yaml:"retention" env:"RETENTION" default:"1h"`
+	Retention time.Duration `toml:"retention" env:"RETENTION" default:"1h"`
 }
 
 // Webhooks tunes the dispatcher of apps' webhooks.
 type Webhooks struct {
 	// Lifetime is how long a webhook that keeps failing is tried.
-	Lifetime time.Duration `yaml:"lifetime" env:"LIFETIME" default:"24h"`
-	Timeout  time.Duration `yaml:"timeout" env:"TIMEOUT" default:"10s"`
+	Lifetime time.Duration `toml:"lifetime" env:"LIFETIME" default:"24h"`
+	Timeout  time.Duration `toml:"timeout" env:"TIMEOUT" default:"10s"`
 	// AllowPrivateNetworks lets the apps' webhook URLs reach private,
 	// loopback and link-local addresses, for apps on bell's own network.
 	// Off, such addresses are refused against server-side request forgery.
-	AllowPrivateNetworks bool `yaml:"allow_private_networks" env:"ALLOW_PRIVATE_NETWORKS"`
+	AllowPrivateNetworks bool `toml:"allow_private_networks" env:"ALLOW_PRIVATE_NETWORKS"`
 }
 
 // Events publishes inbox and delivery events to NATS JetStream.
 type Events struct {
-	Enabled bool `yaml:"enabled" env:"ENABLED"`
+	Enabled bool `toml:"enabled" env:"ENABLED"`
 	// SubjectPrefix comes before the app and the type in each subject.
-	SubjectPrefix string `yaml:"subject_prefix" env:"SUBJECT_PREFIX" default:"bell.events"`
+	SubjectPrefix string `toml:"subject_prefix" env:"SUBJECT_PREFIX" default:"bell.events"`
 	// Stream is created over <subject_prefix>.> when it is missing.
-	Stream      string        `yaml:"stream" env:"STREAM" default:"BELL_EVENTS"`
-	MaxAge      time.Duration `yaml:"max_age" env:"MAX_AGE" default:"168h"`
-	Interval    time.Duration `yaml:"interval" env:"INTERVAL" default:"500ms"`
-	Concurrency int           `yaml:"concurrency" env:"CONCURRENCY" default:"2"`
-	Retention   time.Duration `yaml:"retention" env:"RETENTION" default:"1h"`
+	Stream      string        `toml:"stream" env:"STREAM" default:"BELL_EVENTS"`
+	MaxAge      time.Duration `toml:"max_age" env:"MAX_AGE" default:"168h"`
+	Interval    time.Duration `toml:"interval" env:"INTERVAL" default:"500ms"`
+	Concurrency int           `toml:"concurrency" env:"CONCURRENCY" default:"2"`
+	Retention   time.Duration `toml:"retention" env:"RETENTION" default:"1h"`
 }
 
 // Retention says how long records are kept.
 type Retention struct {
 	// Notifications are deleted with their deliveries after this long.
-	Notifications time.Duration `yaml:"notifications" env:"NOTIFICATIONS" default:"720h"`
+	Notifications time.Duration `toml:"notifications" env:"NOTIFICATIONS" default:"720h"`
 	// ReadInbox items are deleted this long after they were read. Unread
 	// items stay.
-	ReadInbox time.Duration `yaml:"read_inbox" env:"READ_INBOX" default:"2160h"`
+	ReadInbox time.Duration `toml:"read_inbox" env:"READ_INBOX" default:"2160h"`
 	// Every is how often old records are deleted.
-	Every time.Duration `yaml:"every" env:"EVERY" default:"1h"`
+	Every time.Duration `toml:"every" env:"EVERY" default:"1h"`
 }
 
 // Reports configures how bell learns whether texts reached their phones.
@@ -274,34 +274,34 @@ type Retention struct {
 // status_callback, are polled.
 type Reports struct {
 	// Every is how often each app's provider is asked.
-	Every time.Duration `yaml:"every" env:"EVERY" default:"1m"`
+	Every time.Duration `toml:"every" env:"EVERY" default:"1m"`
 	// Window is how long after sending a text waits for its report; after
 	// that it stays sent.
-	Window time.Duration `yaml:"window" env:"WINDOW" default:"48h"`
+	Window time.Duration `toml:"window" env:"WINDOW" default:"48h"`
 	// Batch is how many texts of an app are asked about at a time.
-	Batch int `yaml:"batch" env:"BATCH" default:"100"`
+	Batch int `toml:"batch" env:"BATCH" default:"100"`
 }
 
 // HTTP serves the HTTP/JSON API.
 type HTTP struct {
-	Addr           string         `yaml:"addr" env:"ADDR" default:":8080"`
-	TrustedProxies []netip.Prefix `yaml:"trusted_proxies" env:"TRUSTED_PROXIES"`
+	Addr           string         `toml:"addr" env:"ADDR" default:":8080"`
+	TrustedProxies []netip.Prefix `toml:"trusted_proxies" env:"TRUSTED_PROXIES"`
 }
 
 // GRPC serves the gRPC API.
 type GRPC struct {
-	Addr string `yaml:"addr" env:"ADDR" default:":9090"`
+	Addr string `toml:"addr" env:"ADDR" default:":9090"`
 }
 
 // Internal serves /metrics, /livez, /readyz and ward's texts, which clients
 // must not reach.
 type Internal struct {
-	Addr     string `yaml:"addr" env:"ADDR" default:":9100"`
-	Disabled bool   `yaml:"disabled" env:"DISABLED"`
+	Addr     string `toml:"addr" env:"ADDR" default:":9100"`
+	Disabled bool   `toml:"disabled" env:"DISABLED"`
 }
 
-// Decode decodes a YAML document strictly.
-func Decode(data []byte, v any) error { return yaml.Unmarshal(data, v) }
+// Decode decodes a TOML document strictly.
+func Decode(data []byte, v any) error { return toml.Unmarshal(data, v) }
 
 // Program returns how bell loads its configuration: from a Consul key when
 // BELL_CONSUL_KEY is set, then the file that -config or BELL_CONFIG names,
@@ -310,7 +310,7 @@ func Program(lookup func(string) (string, bool)) (conf.Program, []conf.Trigger) 
 	if lookup == nil {
 		lookup = os.LookupEnv
 	}
-	program := conf.Program{Name: "bell", Decode: Decode, Keys: "yaml", Env: true, Lookup: lookup}
+	program := conf.Program{Name: "bell", Decode: Decode, Keys: "toml", Env: true, Lookup: lookup}
 	key, ok := lookup("BELL_CONSUL_KEY")
 	if !ok || key == "" {
 		return program, nil

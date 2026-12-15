@@ -13,24 +13,24 @@ import (
 // TwilioConfig configures Twilio's Programmable Messaging.
 type TwilioConfig struct {
 	// AccountSID is the account, AC...
-	AccountSID string `yaml:"account_sid"`
+	AccountSID string `toml:"account_sid"`
 	// Username and Password authenticate: an API key's SID and secret, or
 	// empty Username with the account's auth token as Password.
-	Username string `yaml:"username"`
-	Password string `yaml:"password" secret:"true"`
+	Username string `toml:"username"`
+	Password string `toml:"password" secret:"true"`
 	// From is the sending number in E.164 form, or empty with
 	// MessagingServiceSID.
-	From                string `yaml:"from"`
-	MessagingServiceSID string `yaml:"messaging_service_sid"`
+	From                string `toml:"from"`
+	MessagingServiceSID string `toml:"messaging_service_sid"`
 	// Endpoint is the API's base URL. Empty is https://api.twilio.com.
-	Endpoint string `yaml:"endpoint"`
+	Endpoint string `toml:"endpoint"`
 	// StatusCallback, when set, is the public URL of bell's
 	// /hooks/sms/twilio/<app> that Twilio posts delivery reports to; bell
 	// then polls none. Empty polls each text's status instead.
-	StatusCallback string `yaml:"status_callback"`
+	StatusCallback string `toml:"status_callback"`
 	// AuthToken checks the callbacks' signatures. Empty is Password, which
 	// is the auth token when Username is empty.
-	AuthToken string `yaml:"auth_token" secret:"true"`
+	AuthToken string `toml:"auth_token" secret:"true"`
 }
 
 // CallbackToken is the token Twilio signs callbacks with.

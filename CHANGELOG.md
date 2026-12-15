@@ -6,6 +6,14 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-16
+
+Released as `v0.3.0`.
+
+- **Breaking:** the configuration file, and the Consul key, are TOML. `deploy/bell.yaml` is now `deploy/bell.toml`, `deploy/dev.sh` writes `bell.local.toml`, and the image runs `-config /etc/bell/bell.toml`. Sections become tables such as `[database]`; apps, categories, templates and limits are arrays of tables. Environment variables and flags are unchanged.
+- **Breaking:** template texts are TOML (or JSON) files per locale, such as `en.toml` and `zh-CN.toml`; YAML locale files are no longer read.
+- Requires sdk v0.2.0, ward/sdk v0.6.0, seal v0.7.0, conf v0.5.0, cask v0.5.0, beam v0.2.0, sl v0.7.0, srv v0.7.0, dove nats/v0.7.0, outbox/v0.4.0 and obs/telemetry v0.7.0.
+
 ## [sdk 0.2.0] - 2026-12-16
 
 Released as `sdk/v0.2.0`.

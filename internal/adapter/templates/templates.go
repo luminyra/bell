@@ -5,6 +5,7 @@ package templates
 
 import (
 	"embed"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"html"
@@ -15,7 +16,7 @@ import (
 	"strings"
 
 	"github.com/luminyra/bell/internal/domain/notify"
-	"github.com/luminyra/codec/yaml"
+	"github.com/luminyra/codec/toml"
 	"github.com/luminyra/glot"
 )
 
@@ -23,34 +24,34 @@ import (
 type Template struct {
 	// Name is how Send names it, such as order.shipped. Its texts are the
 	// keys under it in the locale files: <name>.<channel>.<part>.
-	Name string `yaml:"name"`
+	Name string `toml:"name"`
 	// Category groups templates for users' opt-outs, such as orders.
-	Category string `yaml:"category"`
+	Category string `toml:"category"`
 	// Channels are those it goes to unless Send names others.
-	Channels []notify.Channel `yaml:"channels"`
+	Channels []notify.Channel `toml:"channels"`
 	// Fallback names the channel to try when one does not reach the
 	// recipient: skipped, failed or expired. push: sms texts users without
 	// a device.
-	Fallback map[notify.Channel]notify.Channel `yaml:"fallback"`
+	Fallback map[notify.Channel]notify.Channel `toml:"fallback"`
 	// SMS names the provider's approved template, for Alibaba Cloud and
 	// Tencent Cloud, and the data keys of its parameters, in its order.
-	SMS SMSTemplate `yaml:"sms"`
+	SMS SMSTemplate `toml:"sms"`
 }
 
 // SMSTemplate is a text template approved by an SMS provider.
 type SMSTemplate struct {
 	// Template is the provider's template code or ID.
-	Template string `yaml:"template"`
+	Template string `toml:"template"`
 	// Params are the data keys whose values fill the template, in its order.
-	Params []string `yaml:"params"`
+	Params []string `toml:"params"`
 }
 
 // Category is a group of templates.
 type Category struct {
-	Name string `yaml:"name"`
+	Name string `toml:"name"`
 	// Required categories, such as sign-in codes and security notices,
 	// ignore users' opt-outs and quiet hours.
-	Required bool `yaml:"required"`
+	Required bool `toml:"required"`
 }
 
 // The parts of each channel's text, the first of each required.
@@ -96,7 +97,7 @@ type Options struct {
 	OnMissing func(glot.Missing)
 }
 
-// Load reads the locale files of sources, YAML or JSON, later ones
+// Load reads the locale files of sources, TOML or JSON, later ones
 // overriding earlier ones and the built-in texts, and checks that the
 // default locale words every part each template needs.
 func Load(opts Options, sources ...fs.FS) (*Set, error) {
@@ -108,7 +109,7 @@ func Load(opts Options, sources ...fs.FS) (*Set, error) {
 	if def == "" {
 		def = "en"
 	}
-	bundle, err := glot.Load(glot.Options{Default: def, Decode: yaml.Unmarshal, NoBuiltin: true, OnMissing: opts.OnMissing},
+	bundle, err := glot.Load(glot.Options{Default: def, Decode: toml.Unmarshal, NoBuiltin: true, OnMissing: opts.OnMissing},
 		append([]fs.FS{builtinTexts}, sources...)...)
 	if err != nil {
 		return nil, err
@@ -353,7 +354,11 @@ func (k keys) add(source fs.FS) error {
 			return err
 		}
 		var values map[string]any
-		if err := yaml.Unmarshal(data, &values); err != nil {
+		decode := toml.Unmarshal
+		if path.Ext(name) == ".json" {
+			decode = json.Unmarshal
+		}
+		if err := decode(data, &values); err != nil {
 			return fmt.Errorf("%s: %w", name, err)
 		}
 		tag := strings.TrimSuffix(name, path.Ext(name))
