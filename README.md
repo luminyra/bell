@@ -1,4 +1,4 @@
-<img align="right" src="https://images.luminyra.dev/luminyra/github/bell/logo-v5.webp" alt="A hand bell with a small coral clapper and sound lines." width="96" height="96">
+<img align="right" src="https://images.luminyra.dev/luminyra/github/bell/logo-v5.webp" alt="A ringing brass bell with a red ribbon." width="96" height="96">
 
 # bell
 
@@ -14,7 +14,7 @@ bell is the notification service of the Luminyra platform. Your backends ask it 
 - **ward's texts.** bell serves ward's `sms.url`. ward posts its sign-in codes and notices, signed as Standard Webhooks, and bell words them in the user's language and texts them, with no change to ward.
 - **Events.** Inbox items, read marks and finished deliveries go to NATS JetStream and, if the app asks, to its webhook. The Go SDK receives both.
 
-<p align="center"><img src="https://images.luminyra.dev/luminyra/github/bell/cover.webp" alt="A hand bell rings out letters, a phone and an inbox tray along curved lines." width="640"></p>
+<p align="center"><img src="https://images.luminyra.dev/luminyra/github/bell/cover.webp" alt="Envelopes fan out from a brass bell with a red bow." width="640"></p>
 
 ## Contents
 
@@ -154,6 +154,8 @@ Each user has preferences, which they set with their ward token and backends set
 - `locale`: the language of their notifications.
 - `optOuts`: categories they do not want, on one channel or, without a channel, all.
 - `quietHours` with `timeZone`: push and text messages wait until the hours end. Spans across midnight, such as 22:00 to 07:00, work.
+
+<p align="center"><a href="https://images.luminyra.dev/luminyra/github/bell/demo.webp"><img src="https://images.luminyra.dev/luminyra/github/bell/demo.webp" alt="An optional offer arrives at 23:30 during quiet hours from 22:00 to 07:00. Inbox delivery is queued immediately, push waits until 07:00 and email is skipped because the user opted out." width="760"></a></p>
 
 ## Delivery
 
