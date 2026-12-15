@@ -1,0 +1,610 @@
+// Package bell assembles and runs the bell process: its configuration, its
+// adapters and the servers, relays and workers that srv runs.
+package bell
+
+import (
+	"cmp"
+	"encoding/base64"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"io/fs"
+	"net"
+	"net/netip"
+	"net/url"
+	"os"
+	"slices"
+	"strconv"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/luminyra/beam/apns"
+	"github.com/luminyra/beam/fcm"
+	"github.com/luminyra/beam/wns"
+	"github.com/luminyra/bell/internal/adapter/outbound"
+	"github.com/luminyra/bell/internal/adapter/sms"
+	"github.com/luminyra/bell/internal/adapter/templates"
+	"github.com/luminyra/bell/internal/application/notifications"
+	"github.com/luminyra/cask"
+	"github.com/luminyra/codec/yaml"
+	"github.com/luminyra/conf"
+	"github.com/luminyra/conf/consul"
+	dovenats "github.com/luminyra/dove/nats"
+	"github.com/luminyra/dove/smtp"
+	"github.com/luminyra/hail"
+	"github.com/luminyra/obs/telemetry"
+	"github.com/luminyra/seal"
+	"github.com/luminyra/seal/pass"
+	"github.com/luminyra/sl"
+	"github.com/luminyra/srv"
+	"github.com/luminyra/veto"
+)
+
+// Config is the whole configuration. bell reads it at start; a change while
+// it runs is logged and waits for the next start.
+type Config struct {
+	// Apps are the ward apps bell serves, each with its keys and providers.
+	Apps      []App            `yaml:"apps" reload:"restart"`
+	Auth      Auth             `yaml:"auth" env:"AUTH" reload:"restart"`
+	Ward      Ward             `yaml:"ward" env:"WARD" reload:"restart"`
+	Templates Templates        `yaml:"templates" reload:"restart"`
+	Limits    []outbound.Limit `yaml:"limits" reload:"restart"`
+	Database  cask.PoolConfig  `yaml:"database" env:"DATABASE" reload:"restart"`
+	Delivery  Delivery         `yaml:"delivery" env:"DELIVERY" reload:"restart"`
+	Webhooks  Webhooks         `yaml:"webhooks" env:"WEBHOOKS" reload:"restart"`
+	Events    Events           `yaml:"events" env:"EVENTS" reload:"restart"`
+	// NATS carries the events, with events.enabled.
+	NATS      dovenats.Connection `yaml:"nats" env:"NATS" reload:"restart"`
+	Retention Retention           `yaml:"retention" env:"RETENTION" reload:"restart"`
+	HTTP      HTTP                `yaml:"http" env:"HTTP" reload:"restart"`
+	GRPC      GRPC                `yaml:"grpc" env:"GRPC" reload:"restart"`
+	Internal  Internal            `yaml:"internal" env:"INTERNAL" reload:"restart"`
+	Log       sl.Config           `yaml:"log" env:"LOG" reload:"restart"`
+	Telemetry telemetry.Config    `yaml:"telemetry" env:"TELEMETRY" reload:"restart"`
+	Lifecycle srv.Config          `yaml:"lifecycle" env:"LIFECYCLE" reload:"restart"`
+}
+
+// App is a ward app that bell serves.
+type App struct {
+	// ID is the app's ID, the aud of its access tokens.
+	ID string `yaml:"id"`
+	// Keys are the bk_ keys its backends call bell with. List the old and
+	// the new one while a key rotates.
+	Keys []string `yaml:"keys" secret:"true"`
+	// SecretKey is one of the app's ward secret keys (sk_...), with which
+	// bell reads users' verified addresses and push tokens. Without it,
+	// users get no mail, texts or push notifications unless Send names an
+	// address.
+	SecretKey string `yaml:"secret_key" secret:"true"`
+	// DefaultLocale words notifications for users who chose no language.
+	// Empty is templates.default_locale.
+	DefaultLocale string `yaml:"default_locale"`
+	// Email sends the app's mail. Empty sends none.
+	Email *smtp.Config `yaml:"email"`
+	// SMS sends the app's texts. Empty sends none.
+	SMS *sms.Config `yaml:"sms"`
+	// SMSCountries, when not empty, are the calling codes texts may go to,
+	// such as "+86".
+	SMSCountries []string `yaml:"sms_countries"`
+	Push         AppPush  `yaml:"push"`
+	// Webhook is the app's endpoint, for the webhook channel and the events
+	// it takes. Empty sends no webhook.
+	Webhook *AppWebhook `yaml:"webhook"`
+}
+
+// AppPush configures the push services of an app, as lark's do. Each
+// provider is optional.
+type AppPush struct {
+	APNs        *apns.Config `yaml:"apns"`
+	APNsSandbox *apns.Config `yaml:"apns_sandbox"`
+	FCM         *fcm.Config  `yaml:"fcm"`
+	WNS         *wns.Config  `yaml:"wns"`
+	// TTL is how long push services keep a notification for an offline
+	// device. Zero is a day.
+	TTL time.Duration `yaml:"ttl"`
+}
+
+func (p AppPush) configured() bool {
+	return p.APNs != nil || p.APNsSandbox != nil || p.FCM != nil || p.WNS != nil
+}
+
+// AppWebhook is an app's webhook endpoint.
+type AppWebhook struct {
+	URL string `yaml:"url"`
+	// Secrets sign each request, as Standard Webhooks describes: whsec_
+	// secrets, each of which the endpoint may verify with.
+	Secrets []string `yaml:"secrets" secret:"true"`
+	// Events are the event types the endpoint takes besides the
+	// notifications of the webhook channel, such as delivery.finished or
+	// inbox.*.
+	Events []string `yaml:"events"`
+}
+
+// Endpoint returns the hail endpoint of w.
+func (w AppWebhook) Endpoint() hail.Endpoint {
+	ep := hail.Endpoint{URL: w.URL, Types: append([]string{"notification"}, w.Events...)}
+	for _, s := range w.Secrets {
+		if secret, err := hail.ParseSecret(s); err == nil {
+			ep.Secrets = append(ep.Secrets, secret)
+		}
+	}
+	return ep
+}
+
+// Auth says how users are authenticated: by ward's access tokens, and by the
+// Identity-* headers that quay signs.
+type Auth struct {
+	// Issuer is ward's issuer setting. ward's keys are read from
+	// <issuer>/.well-known/jwks.json, unless JWKSURL says otherwise.
+	Issuer  string          `yaml:"issuer" env:"ISSUER" required:"true"`
+	JWKSURL string          `yaml:"jwks_url" env:"JWKS_URL"`
+	JWKS    seal.JWKSConfig `yaml:"jwks" env:"JWKS"`
+	Leeway  time.Duration   `yaml:"leeway" env:"LEEWAY" default:"30s"`
+	// GatewaySecrets are the secrets with which quay signs the Identity-*
+	// headers, each base64 of at least 32 bytes.
+	GatewaySecrets []string `yaml:"gateway_secrets" env:"GATEWAY_SECRETS" secret:"true"`
+}
+
+// Ward is where bell looks users up, and where ward's texts come from.
+type Ward struct {
+	// Address is ward's gRPC address, host:port. Required when an app has a
+	// secret key.
+	Address string `yaml:"address" env:"ADDRESS"`
+	// Insecure calls ward without TLS, inside a private network only.
+	Insecure bool          `yaml:"insecure" env:"INSECURE"`
+	Timeout  time.Duration `yaml:"timeout" env:"TIMEOUT" default:"5s"`
+	// Texts receives what ward posts to its sms.url, on the internal
+	// listener.
+	Texts WardTexts `yaml:"texts" env:"TEXTS"`
+}
+
+// WardTexts receives ward's texts.
+type WardTexts struct {
+	// Path is where ward posts: set ward's sms.url to
+	// http://<bell>:<internal port><path>.
+	Path string `yaml:"path" env:"PATH" default:"/hooks/ward/sms"`
+	// Secrets are ward's sms.secret, a whsec_ secret; the old and the new
+	// one while it rotates. Empty turns the endpoint off.
+	Secrets []string `yaml:"secrets" env:"SECRETS" secret:"true"`
+}
+
+// Templates configures the templates and their texts.
+type Templates struct {
+	// Dir holds a YAML or JSON file of texts per locale, such as en.yaml and
+	// zh-CN.yaml. Empty uses only the built-in texts.
+	Dir string `yaml:"dir"`
+	// DefaultLocale holds every text, and words what no other locale can.
+	DefaultLocale string `yaml:"default_locale" default:"en"`
+	// Categories group templates for users' opt-outs. security is built in
+	// and required.
+	Categories []templates.Category `yaml:"categories"`
+	// List are the templates.
+	List []templates.Template `yaml:"list"`
+}
+
+// Delivery tunes the relay that plans and delivers.
+type Delivery struct {
+	// Interval is how often the relay looks for work. The replica that
+	// accepts a notification wakes its relay at once.
+	Interval  time.Duration `yaml:"interval" env:"INTERVAL" default:"500ms"`
+	BatchSize int           `yaml:"batch_size" env:"BATCH_SIZE" default:"100"`
+	// Concurrency is how many notifications and deliveries the relay works
+	// on at once, each taking a database connection.
+	Concurrency int `yaml:"concurrency" env:"CONCURRENCY" default:"8"`
+	// MaxAttempts bounds the tries of a delivery, and of planning, after
+	// which it fails and its fallback, if any, is tried.
+	MaxAttempts int `yaml:"max_attempts" env:"MAX_ATTEMPTS" default:"8"`
+	// RetryDelay and MaxRetryDelay are the waits between tries, doubling.
+	RetryDelay    time.Duration `yaml:"retry_delay" env:"RETRY_DELAY" default:"2s"`
+	MaxRetryDelay time.Duration `yaml:"max_retry_delay" env:"MAX_RETRY_DELAY" default:"5m"`
+	// Retention is how long relayed outbox rows are kept.
+	Retention time.Duration `yaml:"retention" env:"RETENTION" default:"1h"`
+}
+
+// Webhooks tunes the dispatcher of apps' webhooks.
+type Webhooks struct {
+	// Lifetime is how long a webhook that keeps failing is tried.
+	Lifetime time.Duration `yaml:"lifetime" env:"LIFETIME" default:"24h"`
+	Timeout  time.Duration `yaml:"timeout" env:"TIMEOUT" default:"10s"`
+	// AllowPrivateNetworks lets the apps' webhook URLs reach private,
+	// loopback and link-local addresses, for apps on bell's own network.
+	// Off, such addresses are refused against server-side request forgery.
+	AllowPrivateNetworks bool `yaml:"allow_private_networks" env:"ALLOW_PRIVATE_NETWORKS"`
+}
+
+// Events publishes inbox and delivery events to NATS JetStream.
+type Events struct {
+	Enabled bool `yaml:"enabled" env:"ENABLED"`
+	// SubjectPrefix comes before the app and the type in each subject.
+	SubjectPrefix string `yaml:"subject_prefix" env:"SUBJECT_PREFIX" default:"bell.events"`
+	// Stream is created over <subject_prefix>.> when it is missing.
+	Stream      string        `yaml:"stream" env:"STREAM" default:"BELL_EVENTS"`
+	MaxAge      time.Duration `yaml:"max_age" env:"MAX_AGE" default:"168h"`
+	Interval    time.Duration `yaml:"interval" env:"INTERVAL" default:"500ms"`
+	Concurrency int           `yaml:"concurrency" env:"CONCURRENCY" default:"2"`
+	Retention   time.Duration `yaml:"retention" env:"RETENTION" default:"1h"`
+}
+
+// Retention says how long records are kept.
+type Retention struct {
+	// Notifications are deleted with their deliveries after this long.
+	Notifications time.Duration `yaml:"notifications" env:"NOTIFICATIONS" default:"720h"`
+	// ReadInbox items are deleted this long after they were read. Unread
+	// items stay.
+	ReadInbox time.Duration `yaml:"read_inbox" env:"READ_INBOX" default:"2160h"`
+	// Every is how often old records are deleted.
+	Every time.Duration `yaml:"every" env:"EVERY" default:"1h"`
+}
+
+// HTTP serves the HTTP/JSON API.
+type HTTP struct {
+	Addr           string         `yaml:"addr" env:"ADDR" default:":8080"`
+	TrustedProxies []netip.Prefix `yaml:"trusted_proxies" env:"TRUSTED_PROXIES"`
+}
+
+// GRPC serves the gRPC API.
+type GRPC struct {
+	Addr string `yaml:"addr" env:"ADDR" default:":9090"`
+}
+
+// Internal serves /metrics, /livez, /readyz and ward's texts, which clients
+// must not reach.
+type Internal struct {
+	Addr     string `yaml:"addr" env:"ADDR" default:":9100"`
+	Disabled bool   `yaml:"disabled" env:"DISABLED"`
+}
+
+// Decode decodes a YAML document strictly.
+func Decode(data []byte, v any) error { return yaml.Unmarshal(data, v) }
+
+// Program returns how bell loads its configuration: from a Consul key when
+// BELL_CONSUL_KEY is set, then the file that -config or BELL_CONFIG names,
+// then BELL_ variables; and the triggers that reload it besides SIGHUP.
+func Program(lookup func(string) (string, bool)) (conf.Program, []conf.Trigger) {
+	if lookup == nil {
+		lookup = os.LookupEnv
+	}
+	program := conf.Program{Name: "bell", Decode: Decode, Keys: "yaml", Env: true, Lookup: lookup}
+	key, ok := lookup("BELL_CONSUL_KEY")
+	if !ok || key == "" {
+		return program, nil
+	}
+	kv := consul.KVConfig{Key: key}
+	kv.Addr, _ = lookup("BELL_CONSUL_ADDR")
+	kv.Token, _ = lookup("BELL_CONSUL_TOKEN")
+	program.Sources = []conf.Source{consul.KV(kv, Decode)}
+	return program, []conf.Trigger{consul.Changes(kv)}
+}
+
+// Load reads and validates the configuration once, for bell check.
+func Load(args []string, lookup func(string) (string, bool), out io.Writer) (Config, error) {
+	program, _ := Program(lookup)
+	program.Output = out
+	cfg, err := program.Load[Config](args)
+	if err != nil && !errors.Is(err, flag.ErrHelp) {
+		return cfg, srv.UsageError(err)
+	}
+	return cfg, err
+}
+
+// WatchConfig loads the configuration and watches it, so that a change is
+// reported as waiting for a restart.
+func WatchConfig(args []string, lookup func(string) (string, bool), out io.Writer) (*conf.Live[Config], error) {
+	program, triggers := Program(lookup)
+	program.Output = out
+	live, err := program.Watch[Config](args, append(triggers, conf.Signal(syscall.SIGHUP))...)
+	if err != nil && !errors.Is(err, flag.ErrHelp) {
+		return nil, srv.UsageError(err)
+	}
+	return live, err
+}
+
+// AppIDs returns the IDs of the apps.
+func (c *Config) AppIDs() []string {
+	ids := make([]string, len(c.Apps))
+	for i, a := range c.Apps {
+		ids[i] = a.ID
+	}
+	return ids
+}
+
+// SecretKeys returns the ward secret key of each app that has one.
+func (c *Config) SecretKeys() map[string]string {
+	out := map[string]string{}
+	for _, a := range c.Apps {
+		if a.SecretKey != "" {
+			out[a.ID] = a.SecretKey
+		}
+	}
+	return out
+}
+
+// Keys returns the backend keys of each app.
+func (c *Config) Keys() map[string][]string {
+	out := map[string][]string{}
+	for _, a := range c.Apps {
+		out[a.ID] = a.Keys
+	}
+	return out
+}
+
+// MinKeyLength is the shortest backend key: bk_ and 32 more characters.
+const MinKeyLength = 35
+
+type problems struct{ list []veto.Violation }
+
+func (p *problems) add(field, format string, args ...any) {
+	p.list = append(p.list, veto.Violation{Field: field, Reason: "INVALID", Message: fmt.Sprintf(format, args...)})
+}
+
+func (p *problems) check(field string, err error) {
+	if err != nil {
+		p.add(field, "%s", err)
+	}
+}
+
+func (p *problems) address(field, addr string) {
+	if _, _, err := net.SplitHostPort(addr); err != nil {
+		p.add(field, "must be host:port")
+	}
+}
+
+func at(list string, i int) string { return list + "[" + strconv.Itoa(i) + "]" }
+
+// Validate reports every invalid setting at once, as a *veto.Error.
+func (c *Config) Validate() error {
+	var p problems
+	if len(c.Apps) == 0 {
+		p.add("apps", "must list at least one app")
+	}
+	seen, keys := map[string]bool{}, map[string]bool{}
+	for i, a := range c.Apps {
+		c.validateApp(&p, at("apps", i), a, seen, keys)
+	}
+	if len(c.SecretKeys()) > 0 {
+		p.address("ward.address", c.Ward.Address)
+	}
+	if c.Ward.Timeout <= 0 {
+		p.add("ward.timeout", "must be positive")
+	}
+	if !strings.HasPrefix(c.Ward.Texts.Path, "/") {
+		p.add("ward.texts.path", "must start with /")
+	}
+	for i, s := range c.Ward.Texts.Secrets {
+		if _, err := hail.ParseSecret(s); err != nil {
+			p.add(at("ward.texts.secrets", i), "must be a webhook secret (whsec_...)")
+		}
+	}
+	if len(c.Ward.Texts.Secrets) > 0 && c.Internal.Disabled {
+		p.add("ward.texts", "is served on the internal listener, which is disabled")
+	}
+	for i, l := range c.Limits {
+		field := at("limits", i)
+		if !l.Channel.Valid() {
+			p.add(field+".channel", "must be email, sms, push, inbox or webhook")
+		}
+		if l.Per != "recipient" && l.Per != "app" {
+			p.add(field+".per", "must be recipient or app")
+		}
+		if l.Limit < 1 || l.Window < time.Millisecond {
+			p.add(field, "limit and window must be positive")
+		}
+	}
+	p.check("database", c.Database.Validate())
+	p.address("http.addr", c.HTTP.Addr)
+	p.address("grpc.addr", c.GRPC.Addr)
+	if !c.Internal.Disabled {
+		p.address("internal.addr", c.Internal.Addr)
+	}
+	c.validateAuth(&p)
+	d := c.Delivery
+	if d.Interval <= 0 || d.Concurrency < 1 || d.MaxAttempts < 1 || d.RetryDelay <= 0 || d.MaxRetryDelay < d.RetryDelay {
+		p.add("delivery", "interval, concurrency, max_attempts and retry_delay must be positive, and max_retry_delay at least retry_delay")
+	} else if open := cmp.Or(c.Database.MaxOpenConns, 20); open > 0 && open <= c.relays() {
+		p.add("database.max_open_conns", "must be above delivery.concurrency and, with events, events.concurrency together")
+	}
+	if c.Webhooks.Lifetime <= 0 || c.Webhooks.Timeout <= 0 {
+		p.add("webhooks", "lifetime and timeout must be positive")
+	}
+	if e := c.Events; e.Enabled {
+		if !validSubject(e.SubjectPrefix) {
+			p.add("events.subject_prefix", "must be a NATS subject without wildcards")
+		}
+		if !validToken(e.Stream) {
+			p.add("events.stream", "must be a stream name without '.', '*', '>' or spaces")
+		}
+		if e.Interval <= 0 || e.Concurrency < 1 || e.MaxAge < 0 {
+			p.add("events", "interval and concurrency must be positive")
+		}
+		for i, a := range c.Apps {
+			if a.ID != "" && !validToken(a.ID) {
+				p.add(at("apps", i)+".id", "must be a NATS subject token, without '.', '*' or '>', with events on")
+			}
+		}
+	}
+	r := c.Retention
+	if r.Notifications <= 0 || r.ReadInbox <= 0 || r.Every <= 0 {
+		p.add("retention", "notifications, read_inbox and every must be positive")
+	}
+	if len(p.list) == 0 {
+		return nil
+	}
+	return &veto.Error{Violations: p.list}
+}
+
+func (c *Config) validateApp(p *problems, field string, a App, seen, keys map[string]bool) {
+	switch {
+	case a.ID == "" || strings.ContainsAny(a.ID, "/ \t"):
+		p.add(field+".id", "must be an app ID without slashes or spaces")
+	case seen[a.ID]:
+		p.add(field+".id", "is listed twice")
+	}
+	seen[a.ID] = true
+	if len(a.Keys) == 0 {
+		p.add(field+".keys", "must list at least one key for the app's backends")
+	}
+	for i, k := range a.Keys {
+		switch {
+		case !strings.HasPrefix(k, "bk_") || len(k) < MinKeyLength:
+			p.add(at(field+".keys", i), "must start with bk_ and be at least %d characters long", MinKeyLength)
+		case keys[k]:
+			p.add(at(field+".keys", i), "is used twice")
+		}
+		keys[k] = true
+	}
+	if a.SecretKey != "" && !strings.HasPrefix(a.SecretKey, "sk_") {
+		p.add(field+".secret_key", "must be a secret key that ward issued, starting with sk_")
+	}
+	if a.Email != nil {
+		p.check(field+".email", a.Email.Validate())
+	}
+	if a.SMS != nil {
+		p.check(field+".sms", a.SMS.Validate())
+	}
+	for i, code := range a.SMSCountries {
+		if len(code) < 2 || code[0] != '+' || strings.Trim(code[1:], "0123456789") != "" {
+			p.add(at(field+".sms_countries", i), "must be a calling code such as +86")
+		}
+	}
+	push := a.Push
+	if push.APNs != nil {
+		p.check(field+".push.apns", push.APNs.Validate())
+	}
+	if push.APNsSandbox != nil {
+		p.check(field+".push.apns_sandbox", push.APNsSandbox.Validate())
+	}
+	if push.FCM != nil {
+		p.check(field+".push.fcm", push.FCM.Validate())
+	}
+	if push.WNS != nil {
+		p.check(field+".push.wns", push.WNS.Validate())
+	}
+	if push.TTL < 0 {
+		p.add(field+".push.ttl", "must not be negative")
+	}
+	if w := a.Webhook; w != nil {
+		if u, err := url.Parse(w.URL); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
+			p.add(field+".webhook.url", "must be an http or https URL")
+		}
+		if len(w.Secrets) == 0 {
+			p.add(field+".webhook.secrets", "must list a webhook secret (whsec_...)")
+		}
+		for i, s := range w.Secrets {
+			if _, err := hail.ParseSecret(s); err != nil {
+				p.add(at(field+".webhook.secrets", i), "must be a webhook secret (whsec_...)")
+			}
+		}
+		for i, e := range w.Events {
+			if !slices.ContainsFunc([]string{"inbox.created", "inbox.read", "delivery.finished"}, func(t string) bool {
+				prefix, wild := strings.CutSuffix(e, "*")
+				return t == e || wild && strings.HasPrefix(t, prefix)
+			}) {
+				p.add(at(field+".webhook.events", i), "names no event type of bell")
+			}
+		}
+	}
+}
+
+func (c *Config) validateAuth(p *problems) {
+	if u, err := url.Parse(c.Auth.Issuer); err != nil || u.Scheme != "https" && u.Scheme != "http" || u.Host == "" {
+		p.add("auth.issuer", "must be ward's public URL, such as https://auth.example.com")
+	}
+	if c.Auth.JWKSURL != "" {
+		switch u, err := url.Parse(c.Auth.JWKSURL); {
+		case err != nil || u.Scheme != "https" && u.Scheme != "http" || u.Host == "":
+			p.add("auth.jwks_url", "must be an http or https URL")
+		case u.Scheme == "http" && !c.Auth.JWKS.AllowHTTP && !loopback(u.Hostname()):
+			p.add("auth.jwks_url", "must be https, or set auth.jwks.allow_http")
+		}
+	}
+	p.check("auth.jwks", c.Auth.JWKS.Validate())
+	if c.Auth.Leeway < 0 {
+		p.add("auth.leeway", "must not be negative")
+	}
+	for i, s := range c.Auth.GatewaySecrets {
+		if b, err := decodeSecret(s); err != nil || len(b) < pass.MinSecretSize {
+			p.add(at("auth.gateway_secrets", i), "must be base64 of at least %d bytes", pass.MinSecretSize)
+		}
+	}
+}
+
+// relays returns the database connections that the relays may hold at once.
+func (c *Config) relays() int {
+	n := c.Delivery.Concurrency
+	if c.Events.Enabled {
+		n += c.Events.Concurrency
+	}
+	return n
+}
+
+// templateOptions are the options of templates.Load.
+func (c *Config) templateOptions() templates.Options {
+	return templates.Options{Default: c.Templates.DefaultLocale, Templates: c.Templates.List, Categories: c.Templates.Categories}
+}
+
+// apps returns what the use cases know of each app, whose providers o may
+// give.
+func (c *Config) apps(o Options) map[string]notifications.App {
+	out := map[string]notifications.App{}
+	for _, a := range c.Apps {
+		out[a.ID] = notifications.App{
+			DefaultLocale: a.DefaultLocale,
+			Email:         a.Email != nil || o.Mailers[a.ID] != nil,
+			SMS:           a.SMS != nil || o.SMS[a.ID] != nil,
+			Push:          a.Push.configured() || o.Push[a.ID] != nil,
+			Webhook:       a.Webhook != nil, SMSCountries: a.SMSCountries,
+		}
+	}
+	return out
+}
+
+// decodeSecret decodes base64, standard or URL-safe, padded or not.
+func decodeSecret(s string) ([]byte, error) {
+	s = strings.TrimSpace(s)
+	for _, enc := range []*base64.Encoding{base64.StdEncoding, base64.RawStdEncoding, base64.URLEncoding, base64.RawURLEncoding} {
+		if b, err := enc.DecodeString(s); err == nil {
+			return b, nil
+		}
+	}
+	return nil, errors.New("not base64")
+}
+
+// validToken reports whether s is a non-empty NATS subject token.
+func validToken(s string) bool {
+	return s != "" && !strings.ContainsFunc(s, func(r rune) bool {
+		return r <= ' ' || r == '.' || r == '*' || r == '>' || r > 0x7e
+	})
+}
+
+// validSubject reports whether s is a NATS subject of literal tokens.
+func validSubject(s string) bool {
+	for t := range strings.SplitSeq(s, ".") {
+		if !validToken(t) {
+			return false
+		}
+	}
+	return true
+}
+
+// loopback reports whether host is localhost or a loopback address.
+func loopback(host string) bool {
+	if host == "localhost" {
+		return true
+	}
+	ip, err := netip.ParseAddr(host)
+	return err == nil && ip.IsLoopback()
+}
+
+// CheckTemplates loads the templates and texts of cfg, for bell check.
+func CheckTemplates(cfg Config) error {
+	var sources []fs.FS
+	if cfg.Templates.Dir != "" {
+		sources = append(sources, os.DirFS(cfg.Templates.Dir))
+	}
+	if _, err := templates.Load(cfg.templateOptions(), sources...); err != nil {
+		return srv.UsageError(fmt.Errorf("templates: %w", err))
+	}
+	return nil
+}

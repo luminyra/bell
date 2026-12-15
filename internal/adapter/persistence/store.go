@@ -1,0 +1,376 @@
+// Package persistence keeps bell's data in PostgreSQL through cask:
+// notifications, deliveries, inbox items and preferences.
+package persistence
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"strings"
+	"time"
+
+	"github.com/luminyra/bell/internal/application/notifications"
+	"github.com/luminyra/bell/internal/domain/notify"
+	"github.com/luminyra/cask"
+)
+
+// Store implements notifications.Store.
+type Store struct{ db *cask.DB }
+
+var _ notifications.Store = (*Store)(nil)
+
+// New keeps bell's data in db, which must be migrated with migrations.FS.
+func New(db *cask.DB) *Store { return &Store{db: db} }
+
+func (s *Store) Tx(ctx context.Context, fn func(ctx context.Context) error) error {
+	return s.db.Tx(ctx, fn)
+}
+
+type notificationPO struct {
+	ID             string         `db:"id"`
+	App            string         `db:"app_id"`
+	UserID         string         `db:"user_id"`
+	Email          string         `db:"email"`
+	Phone          string         `db:"phone"`
+	Template       string         `db:"template"`
+	Category       string         `db:"category"`
+	Data           []byte         `db:"data"`
+	Channels       string         `db:"channels"`
+	Locale         string         `db:"locale"`
+	IdempotencyKey sql.NullString `db:"idempotency_key"`
+	State          string         `db:"state"`
+	CreatedAt      time.Time      `db:"created_at"`
+	ExpiresAt      sql.NullTime   `db:"expires_at"`
+}
+
+const notificationColumns = "id, app_id, user_id, email, phone, template, category, data, channels, locale, idempotency_key, state, created_at, expires_at"
+
+func (po notificationPO) domain() (notify.Notification, error) {
+	n := notify.Notification{
+		ID: po.ID, App: po.App, Recipient: notify.Recipient{UserID: po.UserID, Email: po.Email, Phone: po.Phone},
+		Template: po.Template, Category: po.Category, Locale: po.Locale, IdempotencyKey: po.IdempotencyKey.String,
+		State: notify.State(po.State), CreateTime: po.CreatedAt.UTC(),
+	}
+	if po.ExpiresAt.Valid {
+		n.ExpireTime = po.ExpiresAt.Time.UTC()
+	}
+	if po.Channels != "" {
+		for c := range strings.SplitSeq(po.Channels, ",") {
+			n.Channels = append(n.Channels, notify.Channel(c))
+		}
+	}
+	if err := json.Unmarshal(po.Data, &n.Data); err != nil {
+		return n, err
+	}
+	return n, nil
+}
+
+func (s *Store) CreateNotification(ctx context.Context, n notify.Notification) (notify.Notification, bool, error) {
+	data, err := json.Marshal(nonNil(n.Data))
+	if err != nil {
+		return n, false, err
+	}
+	channels := make([]string, len(n.Channels))
+	for i, c := range n.Channels {
+		channels[i] = string(c)
+	}
+	result, err := s.db.Exec(ctx, `
+		INSERT INTO notifications (`+notificationColumns+`)
+		VALUES (@id, @app, @user, @email, @phone, @template, @category, @data::jsonb, @channels, @locale, @key, @state, @created, @expires)
+		ON CONFLICT (app_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING`,
+		cask.Args{
+			"id": n.ID, "app": n.App, "user": n.Recipient.UserID, "email": n.Recipient.Email, "phone": n.Recipient.Phone,
+			"template": n.Template, "category": n.Category, "data": string(data), "channels": strings.Join(channels, ","),
+			"locale": n.Locale, "key": sql.NullString{String: n.IdempotencyKey, Valid: n.IdempotencyKey != ""},
+			"state": string(n.State), "created": n.CreateTime, "expires": sql.NullTime{Time: n.ExpireTime, Valid: !n.ExpireTime.IsZero()},
+		})
+	if err != nil {
+		return n, false, err
+	}
+	if created, err := result.RowsAffected(); err != nil || created == 1 {
+		return n, false, err
+	}
+	po, err := s.db.Get[notificationPO](ctx, "SELECT "+notificationColumns+" FROM notifications WHERE app_id = @app AND idempotency_key = @key",
+		cask.Args{"app": n.App, "key": n.IdempotencyKey})
+	if err != nil {
+		return n, false, err
+	}
+	first, err := po.domain()
+	if err != nil {
+		return n, false, err
+	}
+	first.Deliveries, err = s.deliveries(ctx, first.ID)
+	return first, true, err
+}
+
+func (s *Store) Notification(ctx context.Context, id string) (notify.Notification, error) {
+	po, err := s.db.Get[notificationPO](ctx, "SELECT "+notificationColumns+" FROM notifications WHERE id = @id", cask.Args{"id": id})
+	if errors.Is(err, cask.ErrNotFound) {
+		return notify.Notification{}, notify.ErrNotFound
+	}
+	if err != nil {
+		return notify.Notification{}, err
+	}
+	n, err := po.domain()
+	if err != nil {
+		return n, err
+	}
+	n.Deliveries, err = s.deliveries(ctx, id)
+	return n, err
+}
+
+func (s *Store) SetState(ctx context.Context, id string, state notify.State, locale string) error {
+	_, err := s.db.Exec(ctx, "UPDATE notifications SET state = @state, locale = @locale WHERE id = @id",
+		cask.Args{"id": id, "state": string(state), "locale": locale})
+	return err
+}
+
+type deliveryPO struct {
+	ID             string       `db:"id"`
+	NotificationID string       `db:"notification_id"`
+	Channel        string       `db:"channel"`
+	State          string       `db:"state"`
+	Address        string       `db:"address"`
+	Reason         string       `db:"reason"`
+	Error          string       `db:"error"`
+	Attempts       int          `db:"attempts"`
+	ProviderID     string       `db:"provider_id"`
+	FallbackOf     string       `db:"fallback_of"`
+	CreatedAt      time.Time    `db:"created_at"`
+	UpdatedAt      time.Time    `db:"updated_at"`
+	DeliverAt      sql.NullTime `db:"deliver_at"`
+}
+
+const deliveryColumns = "id, notification_id, channel, state, address, reason, error, attempts, provider_id, fallback_of, created_at, updated_at, deliver_at"
+
+func (po deliveryPO) domain() notify.Delivery {
+	d := notify.Delivery{
+		ID: po.ID, NotificationID: po.NotificationID, Channel: notify.Channel(po.Channel), State: notify.DeliveryState(po.State),
+		Address: po.Address, Reason: po.Reason, Error: po.Error, Attempts: po.Attempts, ProviderID: po.ProviderID,
+		FallbackOf: po.FallbackOf, CreateTime: po.CreatedAt.UTC(), UpdateTime: po.UpdatedAt.UTC(),
+	}
+	if po.DeliverAt.Valid {
+		d.DeliverTime = po.DeliverAt.Time.UTC()
+	}
+	return d
+}
+
+func deliveryArgs(d notify.Delivery) cask.Args {
+	return cask.Args{
+		"id": d.ID, "notification": d.NotificationID, "channel": string(d.Channel), "state": string(d.State), "address": d.Address,
+		"reason": d.Reason, "error": truncate(d.Error, 1000), "attempts": d.Attempts, "provider": d.ProviderID, "fallback_of": d.FallbackOf,
+		"created": d.CreateTime, "updated": d.UpdateTime, "deliver_at": sql.NullTime{Time: d.DeliverTime, Valid: !d.DeliverTime.IsZero()},
+	}
+}
+
+func (s *Store) deliveries(ctx context.Context, id string) ([]notify.Delivery, error) {
+	pos, err := s.db.List[deliveryPO](ctx, "SELECT "+deliveryColumns+" FROM deliveries WHERE notification_id = @id ORDER BY created_at, id", cask.Args{"id": id})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]notify.Delivery, len(pos))
+	for i, po := range pos {
+		out[i] = po.domain()
+	}
+	return out, nil
+}
+
+func (s *Store) AddDeliveries(ctx context.Context, ds ...notify.Delivery) error {
+	for _, d := range ds {
+		if _, err := s.db.Exec(ctx, `
+			INSERT INTO deliveries (`+deliveryColumns+`)
+			VALUES (@id, @notification, @channel, @state, @address, @reason, @error, @attempts, @provider, @fallback_of, @created, @updated, @deliver_at)`,
+			deliveryArgs(d)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Store) Delivery(ctx context.Context, id string) (notify.Delivery, error) {
+	po, err := s.db.Get[deliveryPO](ctx, "SELECT "+deliveryColumns+" FROM deliveries WHERE id = @id", cask.Args{"id": id})
+	if errors.Is(err, cask.ErrNotFound) {
+		return notify.Delivery{}, notify.ErrNotFound
+	}
+	return po.domain(), err
+}
+
+func (s *Store) SaveDelivery(ctx context.Context, d notify.Delivery) error {
+	_, err := s.db.Exec(ctx, `
+		UPDATE deliveries SET state = @state, reason = @reason, error = @error, attempts = @attempts,
+			provider_id = @provider, updated_at = @updated, deliver_at = @deliver_at
+		WHERE id = @id`, deliveryArgs(d))
+	return err
+}
+
+type preferencesPO struct {
+	Locale     string `db:"locale"`
+	TimeZone   string `db:"time_zone"`
+	QuietStart string `db:"quiet_start"`
+	QuietEnd   string `db:"quiet_end"`
+	OptOuts    []byte `db:"opt_outs"`
+}
+
+type optOutJSON struct {
+	Category string `json:"category"`
+	Channel  string `json:"channel,omitempty"`
+}
+
+func (s *Store) Preferences(ctx context.Context, app, user string) (notify.Preferences, error) {
+	po, err := s.db.Get[preferencesPO](ctx, `
+		SELECT locale, time_zone, quiet_start, quiet_end, opt_outs FROM preferences WHERE app_id = @app AND user_id = @user`,
+		cask.Args{"app": app, "user": user})
+	if errors.Is(err, cask.ErrNotFound) {
+		return notify.Preferences{}, nil
+	}
+	if err != nil {
+		return notify.Preferences{}, err
+	}
+	p := notify.Preferences{Locale: po.Locale, TimeZone: po.TimeZone, Quiet: notify.QuietHours{Start: po.QuietStart, End: po.QuietEnd}}
+	var outs []optOutJSON
+	if err := json.Unmarshal(po.OptOuts, &outs); err != nil {
+		return p, err
+	}
+	for _, o := range outs {
+		p.OptOuts = append(p.OptOuts, notify.OptOut{Category: o.Category, Channel: notify.Channel(o.Channel)})
+	}
+	return p, nil
+}
+
+func (s *Store) SavePreferences(ctx context.Context, app, user string, p notify.Preferences) error {
+	outs := make([]optOutJSON, len(p.OptOuts))
+	for i, o := range p.OptOuts {
+		outs[i] = optOutJSON{Category: o.Category, Channel: string(o.Channel)}
+	}
+	encoded, err := json.Marshal(outs)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.Exec(ctx, `
+		INSERT INTO preferences (app_id, user_id, locale, time_zone, quiet_start, quiet_end, opt_outs, updated_at)
+		VALUES (@app, @user, @locale, @zone, @start, @end, @outs::jsonb, now())
+		ON CONFLICT (app_id, user_id) DO UPDATE SET locale = EXCLUDED.locale, time_zone = EXCLUDED.time_zone,
+			quiet_start = EXCLUDED.quiet_start, quiet_end = EXCLUDED.quiet_end, opt_outs = EXCLUDED.opt_outs, updated_at = now()`,
+		cask.Args{"app": app, "user": user, "locale": p.Locale, "zone": p.TimeZone, "start": p.Quiet.Start, "end": p.Quiet.End, "outs": string(encoded)})
+	return err
+}
+
+type inboxPO struct {
+	ID             string       `db:"id"`
+	App            string       `db:"app_id"`
+	UserID         string       `db:"user_id"`
+	NotificationID string       `db:"notification_id"`
+	Template       string       `db:"template"`
+	Category       string       `db:"category"`
+	Title          string       `db:"title"`
+	Body           string       `db:"body"`
+	Data           []byte       `db:"data"`
+	CreatedAt      time.Time    `db:"created_at"`
+	ReadAt         sql.NullTime `db:"read_at"`
+}
+
+const inboxColumns = "id, app_id, user_id, notification_id, template, category, title, body, data, created_at, read_at"
+
+func (s *Store) AddInboxItem(ctx context.Context, it notify.InboxItem) error {
+	data, err := json.Marshal(nonNil(it.Data))
+	if err != nil {
+		return err
+	}
+	_, err = s.db.Exec(ctx, `
+		INSERT INTO inbox_items (`+inboxColumns+`)
+		VALUES (@id, @app, @user, @notification, @template, @category, @title, @body, @data::jsonb, @created, NULL)
+		ON CONFLICT (id) DO NOTHING`,
+		cask.Args{
+			"id": it.ID, "app": it.App, "user": it.UserID, "notification": it.NotificationID, "template": it.Template,
+			"category": it.Category, "title": it.Title, "body": it.Body, "data": string(data), "created": it.CreateTime,
+		})
+	return err
+}
+
+func (s *Store) Inbox(ctx context.Context, app, user string, q notifications.InboxQuery) ([]notify.InboxItem, error) {
+	query := "SELECT " + inboxColumns + " FROM inbox_items WHERE app_id = @app AND user_id = @user"
+	args := cask.Args{"app": app, "user": user, "limit": q.Limit}
+	if q.UnreadOnly {
+		query += " AND read_at IS NULL"
+	}
+	if !q.Before.Time.IsZero() {
+		query += " AND (created_at, id) < (@before, @before_id)"
+		args["before"], args["before_id"] = q.Before.Time, q.Before.ID
+	}
+	pos, err := s.db.List[inboxPO](ctx, query+" ORDER BY created_at DESC, id DESC LIMIT @limit", args)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]notify.InboxItem, len(pos))
+	for i, po := range pos {
+		out[i] = notify.InboxItem{
+			ID: po.ID, App: po.App, UserID: po.UserID, NotificationID: po.NotificationID, Template: po.Template,
+			Category: po.Category, Title: po.Title, Body: po.Body, CreateTime: po.CreatedAt.UTC(),
+		}
+		if po.ReadAt.Valid {
+			out[i].ReadTime = po.ReadAt.Time.UTC()
+		}
+		if err := json.Unmarshal(po.Data, &out[i].Data); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+func (s *Store) UnreadCount(ctx context.Context, app, user string) (int64, error) {
+	return s.db.Get[int64](ctx, "SELECT count(*) FROM inbox_items WHERE app_id = @app AND user_id = @user AND read_at IS NULL",
+		cask.Args{"app": app, "user": user})
+}
+
+func (s *Store) MarkRead(ctx context.Context, app, user string, ids []string, at time.Time) ([]string, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	return s.db.List[string](ctx, `
+		UPDATE inbox_items SET read_at = @at
+		WHERE app_id = @app AND user_id = @user AND read_at IS NULL AND id IN (@ids)
+		RETURNING id`, cask.Args{"app": app, "user": user, "ids": ids, "at": at})
+}
+
+func (s *Store) MarkAllRead(ctx context.Context, app, user string, before, at time.Time) (int64, error) {
+	query := "UPDATE inbox_items SET read_at = @at WHERE app_id = @app AND user_id = @user AND read_at IS NULL"
+	args := cask.Args{"app": app, "user": user, "at": at}
+	if !before.IsZero() {
+		query += " AND created_at <= @before"
+		args["before"] = before
+	}
+	result, err := s.db.Exec(ctx, query, args)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+func (s *Store) Housekeep(ctx context.Context, notificationsBefore, readBefore time.Time) (int64, error) {
+	a, err := s.db.Exec(ctx, "DELETE FROM notifications WHERE created_at < @before", cask.Args{"before": notificationsBefore})
+	if err != nil {
+		return 0, err
+	}
+	b, err := s.db.Exec(ctx, "DELETE FROM inbox_items WHERE read_at < @before", cask.Args{"before": readBefore})
+	if err != nil {
+		return 0, err
+	}
+	n, _ := a.RowsAffected()
+	m, _ := b.RowsAffected()
+	return n + m, nil
+}
+
+func nonNil(m map[string]string) map[string]string {
+	if m == nil {
+		return map[string]string{}
+	}
+	return m
+}
+
+func truncate(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	return strings.ToValidUTF8(s[:n], "")
+}

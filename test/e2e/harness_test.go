@@ -1,0 +1,581 @@
+//go:build integration
+
+// Package e2e runs bell against PostgreSQL, an embedded NATS server and a
+// fake ward, with fake email, SMS and push providers: backends call it with
+// the SDK, users over HTTP with ward's tokens, and ward posts its texts.
+package e2e
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/luminyra/beam"
+	"github.com/luminyra/bell/api/event"
+	bellv1 "github.com/luminyra/bell/api/gen/go/bell/v1"
+	"github.com/luminyra/bell/internal/adapter/channels"
+	"github.com/luminyra/bell/internal/adapter/persistence/dbtest"
+	"github.com/luminyra/bell/internal/adapter/sms"
+	"github.com/luminyra/bell/internal/adapter/ward/wardtest"
+	"github.com/luminyra/bell/internal/bell"
+	bellsdk "github.com/luminyra/bell/sdk"
+	"github.com/luminyra/dove"
+	"github.com/luminyra/dove/smtp"
+	"github.com/luminyra/hail"
+	"github.com/luminyra/resil"
+	"github.com/luminyra/seal"
+	"github.com/nats-io/nats-server/v2/server"
+	natsgo "github.com/nats-io/nats.go"
+)
+
+const (
+	issuer    = "https://ward.test"
+	appID     = "shop"
+	secretKey = "sk_test"
+	key       = "bk_0123456789abcdef0123456789abcdef"
+)
+
+type logBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (l *logBuffer) Write(p []byte) (int, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.Write(p)
+}
+
+func (l *logBuffer) String() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.b.String()
+}
+
+// startNATS runs a NATS server with JetStream for the test.
+func startNATS(t testing.TB) string {
+	t.Helper()
+	s, err := server.NewServer(&server.Options{
+		Host: "127.0.0.1", Port: -1, JetStream: true, StoreDir: t.TempDir(), NoLog: true, NoSigs: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	go s.Start()
+	if !s.ReadyForConnections(10 * time.Second) {
+		t.Fatal("NATS did not start")
+	}
+	t.Cleanup(func() { s.Shutdown(); s.WaitForShutdown() })
+	return s.ClientURL()
+}
+
+// recorder collects what a fake provider is asked to send, and fails as
+// it is told.
+type recorder[T any] struct {
+	mu    sync.Mutex
+	got   []T
+	fails map[string][]error // by address: the errors of the next attempts
+	ch    chan T
+}
+
+func newRecorder[T any]() *recorder[T] {
+	return &recorder[T]{fails: map[string][]error{}, ch: make(chan T, 100)}
+}
+
+// fail makes the next attempts to address fail with errs, in turn.
+func (r *recorder[T]) fail(address string, errs ...error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.fails[address] = append(r.fails[address], errs...)
+}
+
+func (r *recorder[T]) record(address string, v T) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if list := r.fails[address]; len(list) > 0 {
+		r.fails[address] = list[1:]
+		return list[0]
+	}
+	r.got = append(r.got, v)
+	r.ch <- v
+	return nil
+}
+
+// drain forgets what was sent and not yet waited for.
+func (r *recorder[T]) drain() {
+	for {
+		select {
+		case <-r.ch:
+		default:
+			return
+		}
+	}
+}
+
+// next waits for the next thing sent.
+func (r *recorder[T]) next(t testing.TB) T {
+	t.Helper()
+	select {
+	case v := <-r.ch:
+		return v
+	case <-time.After(10 * time.Second):
+		t.Fatal("nothing sent")
+		var zero T
+		return zero
+	}
+}
+
+// none checks that nothing is sent for a while.
+func (r *recorder[T]) none(t testing.TB) {
+	t.Helper()
+	select {
+	case v := <-r.ch:
+		t.Fatalf("unexpected send: %+v", v)
+	case <-time.After(300 * time.Millisecond):
+	}
+}
+
+// mailer is the app's fake mail server.
+type mailer struct{ *recorder[smtp.Mail] }
+
+func (m mailer) Publish(_ context.Context, msgs ...dove.Message) error {
+	for _, msg := range msgs {
+		var mail smtp.Mail
+		if err := json.Unmarshal(msg.Payload, &mail); err != nil {
+			return err
+		}
+		if err := m.record(mail.To, mail); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// texter is the app's fake SMS provider.
+type texter struct{ *recorder[sms.Message] }
+
+func (s texter) Send(_ context.Context, m sms.Message) (string, error) {
+	if err := s.record(m.To, m); err != nil {
+		return "", err
+	}
+	return "sms-" + m.To, nil
+}
+
+// pusher is the app's fake push services: a token in fails answers its
+// status.
+type pusher struct {
+	*recorder[pushed]
+	mu       sync.Mutex
+	statuses map[string]beam.Status
+}
+
+type pushed struct {
+	Token        string
+	Notification beam.Notification
+}
+
+func (p *pusher) Send(_ context.Context, n beam.Notification, targets ...beam.Target) beam.Results {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	results := make(beam.Results, len(targets))
+	for i, t := range targets {
+		status, ok := p.statuses[t.Token]
+		if !ok {
+			status = beam.Sent
+			_ = p.record(t.Token, pushed{Token: t.Token, Notification: n})
+		}
+		results[i] = beam.Result{Target: t, Status: status}
+		if status != beam.Sent {
+			results[i].Err = errors.New(status.String())
+		}
+	}
+	return results
+}
+
+// receiver is the app's webhook endpoint, built on the SDK.
+type receiver struct {
+	mu     sync.Mutex
+	events []string
+	fail   bool
+}
+
+func (r *receiver) add(s string) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.fail {
+		return errors.New("down")
+	}
+	r.events = append(r.events, s)
+	return nil
+}
+
+// wait waits for an event whose description starts with prefix, and
+// forgets it.
+func (r *receiver) wait(t testing.TB, prefix string) string {
+	t.Helper()
+	var found string
+	eventually(t, "webhook event "+prefix, func() bool {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		for i, s := range r.events {
+			if strings.HasPrefix(s, prefix) {
+				found = s
+				r.events = slices.Delete(r.events, i, i+1)
+				return true
+			}
+		}
+		return false
+	})
+	return found
+}
+
+// env is a running bell with its dependencies.
+type env struct {
+	t        testing.TB
+	ward     *wardtest.Server
+	signer   *seal.Signer
+	mail     mailer
+	text     texter
+	push     *pusher
+	hook     *receiver
+	hookURL  string
+	textKey  hail.Secret
+	addrs    map[string]net.Addr
+	client   *bellsdk.Client
+	nc       *natsgo.Conn
+	log      *logBuffer
+	shopUser string
+}
+
+const english = `
+order:
+  shipped:
+    email:
+      subject: "Order {order} shipped"
+      text: "Your order {order} is on its way."
+    push:
+      title: "Order {order} shipped"
+      body: "Track it in the app."
+    inbox:
+      title: "Order {order} shipped"
+      body: "It is on its way."
+    sms:
+      text: "Order {order} shipped."
+promo:
+  sale:
+    webhook:
+      title: "Sale"
+      body: "Half off {item}."
+`
+
+const chinese = `
+order:
+  shipped:
+    push:
+      title: "订单 {order} 已发货"
+`
+
+func start(t testing.TB) *env {
+	t.Helper()
+	natsURL := startNATS(t)
+	signingKey, err := seal.GenerateKey("EdDSA")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ring, err := seal.NewKeyRing(signingKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	signer, err := seal.NewSigner(seal.SignerConfig{Issuer: issuer, Keys: ring, Type: "at+jwt"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	jwks := httptest.NewServer(ring.Handler(time.Minute))
+	t.Cleanup(jwks.Close)
+
+	e := &env{
+		t: t, ward: wardtest.Start(t, map[string]string{secretKey: appID}), signer: signer,
+		mail: mailer{newRecorder[smtp.Mail]()}, text: texter{newRecorder[sms.Message]()},
+		push: &pusher{recorder: newRecorder[pushed](), statuses: map[string]beam.Status{}},
+		hook: &receiver{}, textKey: hail.NewSecret(), log: &logBuffer{},
+	}
+	hookSecret := hail.NewSecret()
+	handler, err := bellsdk.Webhook{
+		Secrets: []string{hookSecret.Encode()},
+		Events: bellsdk.Events{
+			Notification: func(_ context.Context, m event.Message[event.NotificationData]) error {
+				return e.hook.add("notification " + m.Data.Template + " " + m.Data.Title + " " + m.Data.Body)
+			},
+			InboxCreated: func(_ context.Context, m event.Message[event.InboxItemData]) error {
+				return e.hook.add("inbox.created " + m.Data.UserID + " " + m.Data.Title + " " + strconv.FormatInt(m.Data.UnreadCount, 10))
+			},
+			DeliveryFinished: func(_ context.Context, m event.Message[event.DeliveryData]) error {
+				return e.hook.add("delivery.finished " + m.Data.NotificationID + " " + m.Data.Channel + " " + m.Data.State + " " + m.Data.Reason)
+			},
+		},
+	}.Handler()
+	if err != nil {
+		t.Fatal(err)
+	}
+	hooks := httptest.NewServer(handler)
+	t.Cleanup(hooks.Close)
+
+	dir, texts := t.TempDir(), t.TempDir()
+	for name, text := range map[string]string{"en.yaml": english, "zh-CN.yaml": chinese} {
+		if err := os.WriteFile(filepath.Join(texts, name), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	config := fmt.Sprintf(`
+apps:
+  - id: %[1]s
+    keys: [%[2]s]
+    secret_key: %[3]s
+    sms_countries: ["+1", "+86"]
+    webhook:
+      url: %[4]s
+      secrets: [%[5]s]
+      events: [inbox.created, delivery.*]
+  - id: blog
+    keys: [bk_blogblogblogblogblogblogblogblogblog]
+auth:
+  issuer: %[6]s
+  jwks_url: %[7]s
+ward:
+  address: %[8]s
+  insecure: true
+  texts:
+    secrets: [%[9]s]
+templates:
+  dir: %[10]s
+  categories:
+    - name: orders
+    - name: promo
+  list:
+    - name: order.shipped
+      category: orders
+      channels: [inbox, push]
+      fallback: {push: email, email: sms}
+    - name: promo.sale
+      category: promo
+      channels: [webhook]
+limits:
+  - {channel: sms, per: recipient, limit: 3, window: 1h}
+database:
+  url: %[11]s
+nats:
+  url: %[12]s
+events:
+  enabled: true
+webhooks:
+  allow_private_networks: true
+delivery:
+  interval: 100ms
+  max_attempts: 3
+  retry_delay: 50ms
+  max_retry_delay: 100ms
+http:
+  addr: 127.0.0.1:0
+grpc:
+  addr: 127.0.0.1:0
+internal:
+  addr: 127.0.0.1:0
+log:
+  level: debug
+lifecycle:
+  shutdown_timeout: 10s
+`, appID, key, secretKey, hooks.URL, hookSecret.Encode(), issuer, jwks.URL, e.ward.Addr, e.textKey.Encode(), texts, dbtest.URL(t), natsURL)
+	path := filepath.Join(dir, "bell.yaml")
+	if err := os.WriteFile(path, []byte(config), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	started := make(chan map[string]net.Addr, 1)
+	done := make(chan error, 1)
+	go func() {
+		done <- bell.Run(ctx, []string{"-config", path}, bell.Options{
+			Version: "test", Log: e.log,
+			Lookup:  func(string) (string, bool) { return "", false },
+			Started: func(a map[string]net.Addr) { started <- a },
+			Mailers: map[string]channels.Mailer{appID: e.mail},
+			SMS:     map[string]sms.Sender{appID: e.text},
+			Push:    map[string]channels.PushSender{appID: e.push},
+		})
+	}()
+	select {
+	case e.addrs = <-started:
+	case err := <-done:
+		cancel()
+		t.Fatalf("bell did not start: %v\n%s", err, e.log)
+	case <-time.After(30 * time.Second):
+		cancel()
+		t.Fatalf("bell did not start in time\n%s", e.log)
+	}
+	t.Cleanup(func() {
+		cancel()
+		select {
+		case err := <-done:
+			if err != nil {
+				t.Errorf("bell stopped with %v", err)
+			}
+		case <-time.After(30 * time.Second):
+			t.Error("bell did not stop")
+		}
+		if t.Failed() {
+			t.Log(e.log)
+		}
+	})
+	if e.client, err = bellsdk.Dial(bellsdk.ClientConfig{Address: e.addrs["grpc"].String(), Key: key, Insecure: true}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = e.client.Close() })
+	if e.nc, err = natsgo.Connect(natsURL); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(e.nc.Close)
+	return e
+}
+
+// user adds a user of the app to ward.
+func (e *env) user(id string, u wardtest.User, devices ...string) {
+	e.ward.SetUser(appID, id, u)
+	var targets []wardtest.Target
+	for i, d := range devices {
+		targets = append(targets, wardtest.Target{SessionID: "s-" + strconv.Itoa(i), Provider: "fcm", Token: d})
+	}
+	e.ward.SetTargets(appID, id, targets...)
+}
+
+// token is an access token of user.
+func (e *env) token(user string) string {
+	e.t.Helper()
+	tok, err := e.signer.Sign(context.Background(), seal.Token{Subject: user, Audience: []string{appID}, TTL: time.Hour, Extra: map[string]any{"sid": "s-1"}})
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return tok
+}
+
+// call makes an HTTP call of the API with the authorization auth, and
+// decodes the answer into out.
+func (e *env) call(method, path, auth string, body any, out any) int {
+	e.t.Helper()
+	var reader io.Reader
+	if body != nil {
+		b, err := json.Marshal(body)
+		if err != nil {
+			e.t.Fatal(err)
+		}
+		reader = bytes.NewReader(b)
+	}
+	req, err := http.NewRequestWithContext(e.t.Context(), method, "http://"+e.addrs["http"].String()+path, reader)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	if auth != "" {
+		req.Header.Set("Authorization", "Bearer "+auth)
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	data, _ := io.ReadAll(resp.Body)
+	if out != nil && resp.StatusCode < 300 {
+		if err := json.Unmarshal(data, out); err != nil {
+			e.t.Fatalf("%s %s: %v: %s", method, path, err, data)
+		}
+	}
+	return resp.StatusCode
+}
+
+// postText posts a text to bell as ward would, signed with secret.
+func (e *env) postText(id string, body any, secret hail.Secret) int {
+	e.t.Helper()
+	b, err := json.Marshal(body)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	req, err := http.NewRequestWithContext(e.t.Context(), http.MethodPost, "http://"+e.addrs["internal"].String()+"/hooks/ward/sms", bytes.NewReader(b))
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	at := time.Now()
+	req.Header.Set(hail.HeaderID, id)
+	req.Header.Set(hail.HeaderTimestamp, strconv.FormatInt(at.Unix(), 10))
+	req.Header.Set(hail.HeaderSignature, hail.Sign(id, at, b, secret))
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	return resp.StatusCode
+}
+
+// settled waits until no delivery of notification id is pending, and
+// returns it.
+func (e *env) settled(id string) *bellv1.Notification {
+	e.t.Helper()
+	var n *bellv1.Notification
+	eventually(e.t, "notification "+id+" settled", func() bool {
+		var err error
+		n, err = e.client.Notification(e.t.Context(), id)
+		if err != nil || n.GetState() != bellv1.NotificationState_NOTIFICATION_STATE_PLANNED {
+			return false
+		}
+		return !slices.ContainsFunc(n.GetDeliveries(), func(d *bellv1.Delivery) bool {
+			return d.GetState() == bellv1.DeliveryState_DELIVERY_STATE_PENDING
+		})
+	})
+	return n
+}
+
+// states describes the deliveries of n, as "<channel> <state> <reason>" in
+// their order.
+func states(n *bellv1.Notification) []string {
+	var out []string
+	for _, d := range n.GetDeliveries() {
+		s := strings.ToLower(strings.TrimPrefix(d.GetChannel().String(), "CHANNEL_")) + " " +
+			strings.ToLower(strings.TrimPrefix(d.GetState().String(), "DELIVERY_STATE_"))
+		if d.GetReason() != "" {
+			s += " " + d.GetReason()
+		}
+		out = append(out, s)
+	}
+	return out
+}
+
+func eventually(t testing.TB, what string, ok func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(15 * time.Second)
+	for !ok() {
+		if time.Now().After(deadline) {
+			t.Fatalf("timed out: %s", what)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+// refused is an error a provider returns for what it will never take.
+var refused = resil.Stop(errors.New("refused"))
+
+// errTransient is an error a provider returns for what may pass.
+var errTransient = errors.New("try later")

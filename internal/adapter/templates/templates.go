@@ -1,0 +1,375 @@
+// Package templates words notifications: it holds the templates of bell's
+// configuration and their texts, one glot locale file per language, and
+// renders a template's parts for a channel in the recipient's language.
+package templates
+
+import (
+	"embed"
+	"errors"
+	"fmt"
+	"io/fs"
+	"maps"
+	"path"
+	"slices"
+	"strings"
+
+	"github.com/luminyra/bell/internal/domain/notify"
+	"github.com/luminyra/codec/yaml"
+	"github.com/luminyra/glot"
+)
+
+// Template is a kind of notification that backends send by name.
+type Template struct {
+	// Name is how Send names it, such as order.shipped. Its texts are the
+	// keys under it in the locale files: <name>.<channel>.<part>.
+	Name string `yaml:"name"`
+	// Category groups templates for users' opt-outs, such as orders.
+	Category string `yaml:"category"`
+	// Channels are those it goes to unless Send names others.
+	Channels []notify.Channel `yaml:"channels"`
+	// Fallback names the channel to try when one does not reach the
+	// recipient: skipped, failed or expired. push: sms texts users without
+	// a device.
+	Fallback map[notify.Channel]notify.Channel `yaml:"fallback"`
+	// SMS names the provider's approved template, for Alibaba Cloud and
+	// Tencent Cloud, and the data keys of its parameters, in its order.
+	SMS SMSTemplate `yaml:"sms"`
+}
+
+// SMSTemplate is a text template approved by an SMS provider.
+type SMSTemplate struct {
+	// Template is the provider's template code or ID.
+	Template string `yaml:"template"`
+	// Params are the data keys whose values fill the template, in its order.
+	Params []string `yaml:"params"`
+}
+
+// Category is a group of templates.
+type Category struct {
+	Name string `yaml:"name"`
+	// Required categories, such as sign-in codes and security notices,
+	// ignore users' opt-outs and quiet hours.
+	Required bool `yaml:"required"`
+}
+
+// The parts of each channel's text, the first of each required.
+var parts = map[notify.Channel][]string{
+	notify.Email:   {"subject", "text"},
+	notify.SMS:     {"text"},
+	notify.Push:    {"title", "body"},
+	notify.Inbox:   {"title", "body"},
+	notify.Webhook: {"title", "body"},
+}
+
+// The built-in templates, which words ward's texts, and their texts in
+// English and Simplified Chinese.
+var (
+	//go:embed builtin
+	builtin embed.FS
+
+	// WardCode words a one-time code that ward asks bell to text.
+	WardCode = Template{Name: "ward.sms.code", Category: "security", Channels: []notify.Channel{notify.SMS}, SMS: SMSTemplate{Params: []string{"code"}}}
+	// WardNotice words ward's notice to a number that an account left.
+	WardNotice = Template{Name: "ward.sms.notice", Category: "security", Channels: []notify.Channel{notify.SMS}}
+	// Security is the category of WardCode and WardNotice.
+	Security = Category{Name: "security", Required: true}
+)
+
+// Set holds the templates and their texts.
+type Set struct {
+	bundle     *glot.Bundle
+	keys       keys
+	templates  map[string]Template
+	categories map[string]Category
+}
+
+// Options configure Load.
+type Options struct {
+	// Default is the locale that holds every text. Empty is en.
+	Default string
+	// Templates and Categories are those of the configuration. A template
+	// or category named as a built-in one replaces it.
+	Templates  []Template
+	Categories []Category
+	// OnMissing receives texts that a language lacks. Nil logs them.
+	OnMissing func(glot.Missing)
+}
+
+// Load reads the locale files of sources, YAML or JSON, later ones
+// overriding earlier ones and the built-in texts, and checks that the
+// default locale words every part each template needs.
+func Load(opts Options, sources ...fs.FS) (*Set, error) {
+	builtinTexts, err := fs.Sub(builtin, "builtin")
+	if err != nil {
+		return nil, err
+	}
+	def := opts.Default
+	if def == "" {
+		def = "en"
+	}
+	bundle, err := glot.Load(glot.Options{Default: def, Decode: yaml.Unmarshal, NoBuiltin: true, OnMissing: opts.OnMissing},
+		append([]fs.FS{builtinTexts}, sources...)...)
+	if err != nil {
+		return nil, err
+	}
+	index := keys{}
+	for _, source := range append([]fs.FS{builtinTexts}, sources...) {
+		if err := index.add(source); err != nil {
+			return nil, err
+		}
+	}
+	s := &Set{
+		bundle:     bundle,
+		keys:       index,
+		templates:  map[string]Template{WardCode.Name: WardCode, WardNotice.Name: WardNotice},
+		categories: map[string]Category{Security.Name: Security},
+	}
+	for _, c := range opts.Categories {
+		s.categories[c.Name] = c
+	}
+	var problems []error
+	for _, t := range opts.Templates {
+		if base, ok := s.templates[t.Name]; ok && t.SMS.Params == nil {
+			t.SMS.Params = base.SMS.Params
+		}
+		if t.Category == "" {
+			t.Category = s.templates[t.Name].Category
+		}
+		if len(t.Channels) == 0 {
+			t.Channels = s.templates[t.Name].Channels
+		}
+		s.templates[t.Name] = t
+	}
+	for _, name := range slices.Sorted(maps.Keys(s.templates)) {
+		problems = append(problems, s.check(s.templates[name])...)
+	}
+	if len(problems) > 0 {
+		return nil, errors.Join(problems...)
+	}
+	return s, nil
+}
+
+// check reports what is wrong with t: unknown channels or category, and
+// texts the default locale lacks.
+func (s *Set) check(t Template) []error {
+	var problems []error
+	bad := func(format string, args ...any) {
+		problems = append(problems, fmt.Errorf("template %q: "+format, append([]any{t.Name}, args...)...))
+	}
+	if t.Name == "" || strings.ContainsAny(t.Name, " \t\n") {
+		bad("needs a name without spaces")
+	}
+	if _, ok := s.categories[t.Category]; !ok {
+		bad("category %q is not in categories", t.Category)
+	}
+	if len(t.Channels) == 0 {
+		bad("needs channels")
+	}
+	fallback := slices.Collect(maps.Keys(t.Fallback))
+	for _, c := range append(slices.Clone(t.Channels), fallback...) {
+		if !c.Valid() {
+			bad("unknown channel %q", c)
+		}
+	}
+	for from, to := range t.Fallback {
+		if !to.Valid() || to == from {
+			bad("fallback of %s must be another channel", from)
+		}
+	}
+	if chainLoops(t.Fallback) {
+		bad("fallbacks loop")
+	}
+	def := s.Locale()
+	for _, c := range s.Reachable(t) {
+		if !c.Valid() {
+			continue
+		}
+		required := parts[c][0]
+		if c == notify.Email {
+			if !s.has(def, t.Name+".email.subject") {
+				bad("the default locale lacks %s.email.subject", t.Name)
+			}
+			required = "text"
+		}
+		if c == notify.Webhook {
+			continue // a webhook takes the inbox's or push's texts.
+		}
+		if !s.has(def, t.Name+"."+string(c)+"."+required) {
+			bad("the default locale lacks %s.%s.%s", t.Name, c, required)
+		}
+	}
+	return problems
+}
+
+func chainLoops(fallback map[notify.Channel]notify.Channel) bool {
+	for start, c := range fallback {
+		seen := map[notify.Channel]bool{start: true}
+		for {
+			if seen[c] {
+				return true
+			}
+			seen[c] = true
+			next, ok := fallback[c]
+			if !ok {
+				break
+			}
+			c = next
+		}
+	}
+	return false
+}
+
+// Reachable lists the channels t may use: its own and their fallbacks.
+func (s *Set) Reachable(t Template) []notify.Channel {
+	out := slices.Clone(t.Channels)
+	for _, c := range t.Channels {
+		for next, ok := t.Fallback[c]; ok && !slices.Contains(out, next); next, ok = t.Fallback[next] {
+			out = append(out, next)
+		}
+	}
+	return out
+}
+
+// Template returns the template named name.
+func (s *Set) Template(name string) (Template, bool) {
+	t, ok := s.templates[name]
+	return t, ok
+}
+
+// Category returns the category named name.
+func (s *Set) Category(name string) Category { return s.categories[name] }
+
+// Locale returns the locale that serves the first of tags that one does,
+// such as a user's choice and then the app's default.
+func (s *Set) Locale(tags ...string) string { return s.bundle.For(tags...).Language() }
+
+// Content is a template worded for one channel.
+type Content struct {
+	// Subject and Text are an email's; Text is a text message's too.
+	Subject string
+	Text    string
+	// Title and Body are a push notification's, an inbox item's and a
+	// webhook's.
+	Title string
+	Body  string
+}
+
+// ErrNoText marks a template that has no text for a channel, or whose text
+// needs a value that the notification's data lacks.
+var ErrNoText = errors.New("templates: no text")
+
+// Render words template t for channel c in locale, with data.
+func (s *Set) Render(locale string, t Template, c notify.Channel, data map[string]string) (Content, error) {
+	l := s.bundle.For(locale)
+	params := make(map[string]any, len(data))
+	for k, v := range data {
+		params[k] = v
+	}
+	if c == notify.Webhook {
+		// A webhook carries its own words or else the inbox's or push's.
+		words := notify.Channel("")
+		for _, from := range []notify.Channel{notify.Webhook, notify.Inbox, notify.Push} {
+			if s.has(l.Language(), t.Name+"."+string(from)+".title") {
+				words = from
+				break
+			}
+		}
+		if words == "" {
+			return Content{}, nil
+		}
+		c = words
+	}
+	get := func(part string, required bool) (string, error) {
+		key := t.Name + "." + string(c) + "." + part
+		if !required && !s.has(l.Language(), key) {
+			return "", nil
+		}
+		text, ok := l.Lookup(key, params)
+		if !ok {
+			return "", fmt.Errorf("%w: %s in %s, or a value it needs", ErrNoText, key, l.Language())
+		}
+		return text, nil
+	}
+	var out Content
+	var err error
+	switch c {
+	case notify.Email:
+		out.Subject, err = get("subject", true)
+		if err == nil {
+			out.Text, err = get("text", true)
+		}
+	case notify.SMS:
+		out.Text, err = get("text", true)
+	default:
+		out.Title, err = get("title", true)
+		if err == nil {
+			out.Body, err = get("body", false)
+		}
+	}
+	return out, err
+}
+
+// has reports whether locale, or the default locale it falls back to, has
+// a text for key.
+func (s *Set) has(locale, key string) bool {
+	return s.keys[locale][key] || s.keys[s.Locale()][key]
+}
+
+// keys are the keys of each locale's files, as glot joins them.
+type keys map[string]map[string]bool
+
+func (k keys) add(source fs.FS) error {
+	entries, err := fs.ReadDir(source, ".")
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		name := e.Name()
+		if e.IsDir() || strings.HasPrefix(name, ".") {
+			continue
+		}
+		data, err := fs.ReadFile(source, name)
+		if err != nil {
+			return err
+		}
+		var values map[string]any
+		if err := yaml.Unmarshal(data, &values); err != nil {
+			return fmt.Errorf("%s: %w", name, err)
+		}
+		tag := strings.TrimSuffix(name, path.Ext(name))
+		if k[tag] == nil {
+			k[tag] = map[string]bool{}
+		}
+		flatten(k[tag], "", values)
+	}
+	return nil
+}
+
+var plurals = []string{"zero", "one", "two", "few", "many", "other"}
+
+func flatten(into map[string]bool, prefix string, values map[string]any) {
+	for key, v := range values {
+		full := key
+		if prefix != "" {
+			full = prefix + "." + key
+		}
+		table, ok := v.(map[string]any)
+		if !ok || isPlural(table) {
+			into[full] = true
+			continue
+		}
+		flatten(into, full, table)
+	}
+}
+
+func isPlural(table map[string]any) bool {
+	if _, ok := table["other"]; !ok {
+		return false
+	}
+	for k := range table {
+		if !slices.Contains(plurals, k) {
+			return false
+		}
+	}
+	return true
+}

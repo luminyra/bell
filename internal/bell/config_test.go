@@ -1,0 +1,177 @@
+package bell
+
+import (
+	"bytes"
+	"encoding/base64"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/luminyra/hail"
+)
+
+func lookup(env map[string]string) func(string) (string, bool) {
+	return func(k string) (string, bool) { v, ok := env[k]; return v, ok }
+}
+
+const minimal = `
+apps:
+  - id: shop
+    keys: [bk_0123456789abcdef0123456789abcdef]
+auth: {issuer: https://ward.test}
+database: {url: postgres://bell@localhost/bell}
+`
+
+// load loads config, the YAML of a configuration file, with env.
+func load(t *testing.T, config string, env map[string]string) (Config, error) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "bell.yaml")
+	if err := os.WriteFile(path, []byte(config), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	return Load([]string{"-config", path}, lookup(env), &out)
+}
+
+func TestLoad(t *testing.T) {
+	cfg, err := load(t, minimal, map[string]string{"BELL_DELIVERY_CONCURRENCY": "4"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Delivery.Concurrency != 4 || cfg.Ward.Texts.Path != "/hooks/ward/sms" || cfg.Templates.DefaultLocale != "en" || cfg.HTTP.Addr != ":8080" {
+		t.Errorf("defaults: %+v", cfg)
+	}
+	if ids := cfg.AppIDs(); len(ids) != 1 || ids[0] != "shop" {
+		t.Errorf("AppIDs: %v", ids)
+	}
+	if len(cfg.SecretKeys()) != 0 || len(cfg.Keys()["shop"]) != 1 {
+		t.Error("keys")
+	}
+	apps := cfg.apps(Options{})
+	if a := apps["shop"]; a.Email || a.SMS || a.Push || a.Webhook {
+		t.Errorf("apps: %+v", a)
+	}
+	if err := CheckTemplates(cfg); err != nil {
+		t.Error(err)
+	}
+	cfg.Templates.Dir = t.TempDir()
+	cfg.Templates.List = append(cfg.Templates.List, cfg.Templates.List...)
+	cfg.Templates.DefaultLocale = "fr"
+	if err := CheckTemplates(cfg); err == nil {
+		t.Error("templates without the default locale")
+	}
+	// Consul, when its key is set, is a source; an unreachable one fails.
+	program, triggers := Program(lookup(map[string]string{"BELL_CONSUL_KEY": "bell/config", "BELL_CONSUL_ADDR": "127.0.0.1:1"}))
+	if len(program.Sources) != 1 || len(triggers) != 1 {
+		t.Errorf("consul: %+v %v", program, triggers)
+	}
+	if program, _ := Program(nil); len(program.Sources) != 0 {
+		t.Error("consul without a key")
+	}
+	if _, err := WatchConfig([]string{"-config", filepath.Join(t.TempDir(), "none.yaml")}, lookup(nil), &bytes.Buffer{}); err == nil {
+		t.Error("watched a missing file")
+	}
+}
+
+func TestValidate(t *testing.T) {
+	secret := hail.NewSecret().Encode()
+	gateway := base64.StdEncoding.EncodeToString([]byte(strings.Repeat("g", 32)))
+	good := minimal + `
+ward:
+  address: ward:9090
+  texts: {secrets: [` + secret + `]}
+limits: [{channel: sms, per: recipient, limit: 5, window: 1h}]
+events: {enabled: true}
+auth:
+  issuer: https://ward.test
+  jwks_url: http://127.0.0.1:8081/.well-known/jwks.json
+  gateway_secrets: [` + gateway + `]
+`
+	good = strings.Replace(good, "    keys: [bk_0123456789abcdef0123456789abcdef]", `    keys: [bk_0123456789abcdef0123456789abcdef]
+    secret_key: sk_shop
+    email: {addr: "smtp.example.com:587", security: starttls, from: "Shop <noreply@example.com>"}
+    sms: {twilio: {account_sid: AC1, password: p, from: "+15005550006"}}
+    sms_countries: ["+86"]
+    push: {ttl: 1h}
+    webhook: {url: "https://shop.example.com/hooks", secrets: [`+secret+`], events: [delivery.finished, "inbox.*"]}`, 1)
+	good = strings.Replace(good, "auth: {issuer: https://ward.test}\n", "", 1)
+	cfg, err := load(t, good, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a := cfg.apps(Options{})["shop"]; !a.Email || !a.SMS || a.Push || !a.Webhook {
+		t.Errorf("apps: %+v", a)
+	}
+	if ep := cfg.Apps[0].Webhook.Endpoint(); len(ep.Secrets) != 1 || !ep.Accepts("notification") || !ep.Accepts("inbox.read") || ep.Accepts("other") {
+		t.Errorf("endpoint: %+v", ep)
+	}
+
+	for name, c := range map[string]struct{ config, field string }{
+		"no apps":         {"auth: {issuer: https://ward.test}\ndatabase: {url: postgres://x/y}\n", "apps"},
+		"app id":          {strings.Replace(minimal, "id: shop", "id: a/b", 1), "apps[0].id"},
+		"twice":           {strings.Replace(minimal, "apps:\n", "apps:\n  - {id: shop, keys: [bk_ffffffffffffffffffffffffffffffffff]}\n", 1), "apps[1].id"},
+		"no keys":         {strings.Replace(minimal, "keys: [bk_0123456789abcdef0123456789abcdef]", "keys: []", 1), "apps[0].keys"},
+		"short key":       {strings.Replace(minimal, "bk_0123456789abcdef0123456789abcdef", "bk_short", 1), "apps[0].keys[0]"},
+		"key twice":       {strings.Replace(minimal, "bk_0123456789abcdef0123456789abcdef", "bk_0123456789abcdef0123456789abcdef, bk_0123456789abcdef0123456789abcdef", 1), "apps[0].keys[1]"},
+		"secret key":      {strings.Replace(minimal, "    keys:", "    secret_key: nope\n    keys:", 1), "apps[0].secret_key"},
+		"ward address":    {strings.Replace(minimal, "    keys:", "    secret_key: sk_x\n    keys:", 1), "ward.address"},
+		"email":           {strings.Replace(minimal, "    keys:", "    email: {from: x}\n    keys:", 1), "apps[0].email"},
+		"sms":             {strings.Replace(minimal, "    keys:", "    sms: {}\n    keys:", 1), "apps[0].sms"},
+		"countries":       {strings.Replace(minimal, "    keys:", "    sms_countries: [\"86\"]\n    keys:", 1), "apps[0].sms_countries[0]"},
+		"apns":            {strings.Replace(minimal, "    keys:", "    push: {apns: {}}\n    keys:", 1), "apps[0].push.apns"},
+		"apns sandbox":    {strings.Replace(minimal, "    keys:", "    push: {apns_sandbox: {}}\n    keys:", 1), "apps[0].push.apns_sandbox"},
+		"fcm":             {strings.Replace(minimal, "    keys:", "    push: {fcm: {}}\n    keys:", 1), "apps[0].push.fcm"},
+		"wns":             {strings.Replace(minimal, "    keys:", "    push: {wns: {}}\n    keys:", 1), "apps[0].push.wns"},
+		"ttl":             {strings.Replace(minimal, "    keys:", "    push: {ttl: -1s}\n    keys:", 1), "apps[0].push.ttl"},
+		"webhook url":     {strings.Replace(minimal, "    keys:", "    webhook: {url: ftp://x, secrets: ["+secret+"]}\n    keys:", 1), "apps[0].webhook.url"},
+		"webhook secrets": {strings.Replace(minimal, "    keys:", "    webhook: {url: https://x}\n    keys:", 1), "apps[0].webhook.secrets"},
+		"webhook secret":  {strings.Replace(minimal, "    keys:", "    webhook: {url: https://x, secrets: [nope]}\n    keys:", 1), "apps[0].webhook.secrets[0]"},
+		"webhook events":  {strings.Replace(minimal, "    keys:", "    webhook: {url: https://x, secrets: ["+secret+"], events: [user.created]}\n    keys:", 1), "apps[0].webhook.events[0]"},
+		"ward timeout":    {minimal + "ward: {timeout: -1s}\n", "ward.timeout"},
+		"texts path":      {minimal + "ward: {texts: {path: hooks}}\n", "ward.texts.path"},
+		"texts secret":    {minimal + "ward: {texts: {secrets: [nope]}}\n", "ward.texts.secrets[0]"},
+		"texts internal":  {minimal + "ward: {texts: {secrets: [" + secret + "]}}\ninternal: {disabled: true}\n", "ward.texts"},
+		"limit channel":   {minimal + "limits: [{channel: fax, per: app, limit: 1, window: 1s}]\n", "limits[0].channel"},
+		"limit per":       {minimal + "limits: [{channel: sms, per: day, limit: 1, window: 1s}]\n", "limits[0].per"},
+		"limit":           {minimal + "limits: [{channel: sms, per: app}]\n", "limits[0]"},
+		"http":            {minimal + "http: {addr: nope}\n", "http.addr"},
+		"grpc":            {minimal + "grpc: {addr: nope}\n", "grpc.addr"},
+		"internal":        {minimal + "internal: {addr: nope}\n", "internal.addr"},
+		"issuer":          {strings.Replace(minimal, "https://ward.test", "ward", 1), "auth.issuer"},
+		"jwks url":        {strings.Replace(minimal, "{issuer: https://ward.test}", "{issuer: https://ward.test, jwks_url: nope}", 1), "auth.jwks_url"},
+		"jwks http":       {strings.Replace(minimal, "{issuer: https://ward.test}", "{issuer: https://ward.test, jwks_url: 'http://ward/jwks'}", 1), "auth.jwks_url"},
+		"leeway":          {strings.Replace(minimal, "{issuer: https://ward.test}", "{issuer: https://ward.test, leeway: -1s}", 1), "auth.leeway"},
+		"gateway":         {strings.Replace(minimal, "{issuer: https://ward.test}", "{issuer: https://ward.test, gateway_secrets: [c2hvcnQ=]}", 1), "auth.gateway_secrets[0]"},
+		"delivery":        {minimal + "delivery: {max_attempts: 0}\n", "delivery"},
+		"connections":     {strings.Replace(minimal, "database: {url: postgres://bell@localhost/bell}", "database: {url: postgres://x/y, max_open_conns: 4}", 1), "database.max_open_conns"},
+		"webhooks":        {minimal + "webhooks: {lifetime: -1s}\n", "webhooks"},
+		"events prefix":   {minimal + "events: {enabled: true, subject_prefix: 'a.*'}\n", "events.subject_prefix"},
+		"events stream":   {minimal + "events: {enabled: true, stream: 'a.b'}\n", "events.stream"},
+		"events":          {minimal + "events: {enabled: true, concurrency: 0}\n", "events"},
+		"events app":      {strings.Replace(minimal, "id: shop", "id: shop.eu", 1) + "events: {enabled: true}\n", "apps[0].id"},
+		"retention":       {minimal + "retention: {every: -1s}\n", "retention"},
+	} {
+		_, err := load(t, c.config, nil)
+		if err == nil || !strings.Contains(err.Error(), c.field) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+func TestHelpers(t *testing.T) {
+	for _, s := range []string{"YWJj", "YWJj", "YW-_", "YW+/"} {
+		if _, err := decodeSecret(s); err != nil {
+			t.Errorf("%s: %v", s, err)
+		}
+	}
+	if _, err := decodeSecret("!!"); err == nil {
+		t.Error("decoded !!")
+	}
+	if !loopback("localhost") || !loopback("::1") || loopback("ward") {
+		t.Error("loopback")
+	}
+	if !validSubject("bell.events") || validSubject("bell..events") || validSubject("bell.>") {
+		t.Error("validSubject")
+	}
+}

@@ -1,0 +1,159 @@
+syntax = "proto3";
+
+package bell.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/luminyra/bell/api/gen/go/bell/v1;bellv1";
+
+// Channel is a way a notification reaches someone.
+enum Channel {
+  CHANNEL_UNSPECIFIED = 0;
+  // A mail, over SMTP.
+  CHANNEL_EMAIL = 1;
+  // A text message, through the app's SMS provider.
+  CHANNEL_SMS = 2;
+  // A push notification to the devices of the user's open sessions,
+  // through APNs, FCM or WNS.
+  CHANNEL_PUSH = 3;
+  // An item in the user's inbox, which the app shows in its own screens.
+  CHANNEL_INBOX = 4;
+  // A signed webhook to the app's endpoint.
+  CHANNEL_WEBHOOK = 5;
+}
+
+// Recipient is whom a notification is for: a ward user, whose addresses,
+// devices, inbox and preferences bell looks up, or a bare email address or
+// phone number, which reach only the email or SMS channel.
+message Recipient {
+  // The ward user ID.
+  string user_id = 1;
+  // An email address, used in place of the user's.
+  string email = 2;
+  // A phone number in E.164 form, such as +8613800138000, used in place of
+  // the user's.
+  string phone = 3;
+}
+
+// NotificationState is how far a notification has gone.
+enum NotificationState {
+  NOTIFICATION_STATE_UNSPECIFIED = 0;
+  // Accepted and waiting to be planned: bell has not yet looked up the
+  // recipient and chosen its channels.
+  NOTIFICATION_STATE_ACCEPTED = 1;
+  // Planned: each channel has a delivery.
+  NOTIFICATION_STATE_PLANNED = 2;
+  // Planning failed for good, such as when ward could not be reached for
+  // longer than the retries last.
+  NOTIFICATION_STATE_FAILED = 3;
+}
+
+// DeliveryState is what became of a notification on one channel.
+enum DeliveryState {
+  DELIVERY_STATE_UNSPECIFIED = 0;
+  // Waiting to be sent, or to be sent again after a failure.
+  DELIVERY_STATE_PENDING = 1;
+  // Taken by the mail server, the SMS provider, a push service, or queued
+  // for the webhook endpoint.
+  DELIVERY_STATE_SENT = 2;
+  // In the inbox, or accepted by the webhook endpoint.
+  DELIVERY_STATE_DELIVERED = 3;
+  // Refused, or failed after every attempt.
+  DELIVERY_STATE_FAILED = 4;
+  // Not sent, for the reason in reason.
+  DELIVERY_STATE_SKIPPED = 5;
+  // Not sent because a rate limit was reached.
+  DELIVERY_STATE_THROTTLED = 6;
+  // Not sent before the notification's expire_time.
+  DELIVERY_STATE_EXPIRED = 7;
+}
+
+// Notification is something an app's backend asked bell to tell someone.
+message Notification {
+  string id = 1;
+  Recipient recipient = 2;
+  // The template that words it, and the template's category.
+  string template = 3;
+  string category = 4;
+  // The values of the template's placeholders.
+  map<string, string> data = 5;
+  // The locale it is worded in, once planned.
+  string locale = 6;
+  string idempotency_key = 7;
+  NotificationState state = 8;
+  google.protobuf.Timestamp create_time = 9;
+  // After this time nothing more of it is sent. Unset is never.
+  google.protobuf.Timestamp expire_time = 10;
+  // One per channel, in the order they were planned, fallbacks last.
+  repeated Delivery deliveries = 11;
+}
+
+// Delivery is a notification on one channel.
+message Delivery {
+  string id = 1;
+  Channel channel = 2;
+  DeliveryState state = 3;
+  // Where it goes, partly masked: a***@example.com, +86*******8000. Empty
+  // for push, inbox and webhook.
+  string address = 4;
+  // Why it was skipped or failed, as a lower-case word: opted_out,
+  // no_address, no_devices, not_configured, unknown_user, refused or
+  // error.
+  string reason = 5;
+  // The last error, when it failed.
+  string error = 6;
+  // How many times it was tried.
+  int32 attempts = 7;
+  // The ID that the provider gave the message, when it gave one.
+  string provider_id = 8;
+  // The delivery this one stands in for, when it is a fallback.
+  string fallback_of = 9;
+  google.protobuf.Timestamp create_time = 10;
+  google.protobuf.Timestamp update_time = 11;
+  // When it waits for the end of the user's quiet hours, the time it is due.
+  google.protobuf.Timestamp deliver_time = 12;
+}
+
+// InboxItem is a notification in a user's inbox.
+message InboxItem {
+  string id = 1;
+  string notification_id = 2;
+  string template = 3;
+  string category = 4;
+  string title = 5;
+  string body = 6;
+  // The notification's data, for the app to link the item to its screens.
+  map<string, string> data = 7;
+  google.protobuf.Timestamp create_time = 8;
+  // When the user read it; unset while unread.
+  google.protobuf.Timestamp read_time = 9;
+}
+
+// Preferences are what a user chose about their notifications.
+message Preferences {
+  // The BCP 47 tag of the language notifications are worded in, such as
+  // zh-CN. Empty takes the app's default.
+  string locale = 1;
+  // The IANA time zone of quiet_hours, such as Asia/Shanghai. Empty is UTC.
+  string time_zone = 2;
+  // While quiet, push notifications and texts wait, unless their category
+  // is one that cannot wait.
+  QuietHours quiet_hours = 3;
+  // The categories, or channels of a category, the user turned off.
+  repeated OptOut opt_outs = 4;
+}
+
+// QuietHours are a daily span of local time, which may cross midnight, such
+// as 22:00 to 07:00. Both empty is none.
+message QuietHours {
+  // HH:MM, 24-hour.
+  string start = 1;
+  string end = 2;
+}
+
+// OptOut turns off a category on one channel, or on every channel when
+// channel is unspecified.
+message OptOut {
+  string category = 1;
+  Channel channel = 2;
+}

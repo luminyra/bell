@@ -1,0 +1,79 @@
+services:
+  bell:
+    build:
+      # The Luminyra workspace root, so the build uses its go.work.
+      context: ../..
+      dockerfile: bell/Dockerfile
+      args:
+        GOPROXY: ${GOPROXY:-https://proxy.golang.org,direct}
+    # bell reads its whole configuration, secrets included, from one file:
+    # bell.local.yaml, which dev.sh writes for local development.
+    command: ["-config", "/etc/bell/bell.yaml"]
+    volumes:
+      - ./bell.local.yaml:/etc/bell/bell.yaml:ro
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:9090:9090"
+      # /metrics, the probes and ward's SMS hook, which clients must not
+      # reach.
+      - "127.0.0.1:9100:9100"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+      mailpit:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+    environment:
+      POSTGRES_DB: bell
+      POSTGRES_USER: bell
+      # The password in bell.local.yaml's database.password.
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets:
+      - postgres_password
+    ports:
+      - target: 5432
+        host_ip: 127.0.0.1
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "bell", "-d", "bell"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Where bell's events go, with events.enabled.
+  nats:
+    image: nats:2.12.15-alpine@sha256:b270f5e2428354c0335612694d7dd2fb588148e567a5757fdff325ef9c9332e6
+    command: ["--jetstream", "--store_dir", "/data", "--http_port", "8222"]
+    ports:
+      - "127.0.0.1:4222:4222"
+    volumes:
+      - nats:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8222/healthz?js-enabled-only=true"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # A mail server that keeps what it is sent, shown on http://localhost:8025.
+  mailpit:
+    image: axllent/mailpit:v1.29@sha256:757f22b56c1da03570afdb3d259effe5091018008a81bbedc8158cee7e16fdbc
+    ports:
+      - "127.0.0.1:8025:8025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+secrets:
+  postgres_password:
+    file: ./postgres-password
+
+volumes:
+  postgres:
+  nats:

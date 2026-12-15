@@ -1,0 +1,262 @@
+package bell
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"net"
+	"net/http"
+	"time"
+
+	"github.com/luminyra/bell/api/event"
+	bellv1 "github.com/luminyra/bell/api/gen/go/bell/v1"
+	"github.com/luminyra/bell/internal/adapter/outbound"
+	"github.com/luminyra/bell/internal/adapter/persistence/migrations"
+	"github.com/luminyra/bell/internal/application/notifications"
+	"github.com/luminyra/bell/internal/port/hook"
+	"github.com/luminyra/bell/internal/port/rpc"
+	"github.com/luminyra/cask"
+	"github.com/luminyra/conf"
+	dovenats "github.com/luminyra/dove/nats"
+	"github.com/luminyra/dove/outbox"
+	"github.com/luminyra/hail"
+	"github.com/luminyra/ioc"
+	"github.com/luminyra/obs/otelhail"
+	"github.com/luminyra/obs/otelresil"
+	"github.com/luminyra/obs/oteltrans"
+	"github.com/luminyra/obs/telemetry"
+	"github.com/luminyra/resil"
+	"github.com/luminyra/srv"
+	"github.com/luminyra/trans/rest"
+	wardsdk "github.com/luminyra/ward/sdk"
+	"github.com/nats-io/nats.go/jetstream"
+)
+
+// Service is the assembled bell process. srv runs it: the internal
+// listener first, so that bell answers /livez while it migrates; then the
+// migrations, the relays, the webhook dispatcher, housekeeping and the API
+// server. The container closes the resources after Run returns.
+type Service struct {
+	lifecycle *srv.App
+	logger    *slog.Logger
+}
+
+// Watch reports a changed configuration as one that waits for a restart.
+// Call Watch before Run.
+func (s *Service) Watch(live *conf.Live[Config]) {
+	live.OnError(func(err error) {
+		if errors.Is(err, conf.ErrRestart) {
+			s.logger.Warn("configuration change takes effect after a restart", slog.Any("error", err))
+			return
+		}
+		s.logger.Error("configuration not reloaded; the previous one stays", slog.Any("error", err))
+	})
+	s.lifecycle.Add(srv.Worker("config", live.Run))
+}
+
+// Run serves until ctx ends, then shuts down gracefully.
+func (s *Service) Run(ctx context.Context) error { return s.lifecycle.Run(ctx) }
+
+func registerService(c *ioc.Container) {
+	c.Provide(func(c *ioc.Container) (*Service, error) {
+		cfg, logger, db := c.Need[Config](), c.Need[*slog.Logger](), c.Need[*cask.DB]()
+		service := c.Need[*notifications.Service]()
+		life := cfg.Lifecycle
+		life.Logger = logger
+		lifecycle := srv.New(life)
+		lifecycle.Check("postgres", db.Ping)
+		s := &Service{lifecycle: lifecycle, logger: logger}
+
+		addrs := map[string]func() net.Addr{}
+		if !cfg.Internal.Disabled {
+			routes := map[string]http.Handler{"GET /metrics": c.Need[*telemetry.Instruments]().PrometheusHandler()}
+			if len(cfg.Ward.Texts.Secrets) > 0 {
+				routes["POST "+cfg.Ward.Texts.Path] = wardTexts(cfg, service, logger)
+			}
+			internal := lifecycle.InternalServer(cfg.Internal.Addr, routes)
+			addrs["internal"] = internal.Addr
+			lifecycle.Add(srv.Serve("internal", internal))
+		}
+		server, err := newServer(c, lifecycle)
+		if err != nil {
+			return nil, err
+		}
+		addrs["http"], addrs["grpc"] = server.HTTPAddr, server.GRPCAddr
+		dispatcher, err := newDispatcher(c)
+		if err != nil {
+			return nil, err
+		}
+		counters := c.Need[*resil.SQLCounterStore]()
+		lifecycle.Add(
+			srv.Hook("migrations", func(ctx context.Context) error { return db.Migrate(ctx, migrations.FS) }, nil),
+			srv.Serve("relay", newRelay(c)),
+			srv.Serve("webhooks", dispatcher),
+			srv.Worker("housekeeping", func(ctx context.Context) error {
+				return housekeep(ctx, cfg.Retention, logger, func(ctx context.Context) error {
+					if _, err := service.Housekeep(ctx, cfg.Retention.Notifications, cfg.Retention.ReadInbox); err != nil {
+						return err
+					}
+					_, err := counters.DeleteExpired(ctx)
+					return err
+				})
+			}),
+		)
+		if cfg.Events.Enabled {
+			nc := c.Need[natsConn]()
+			lifecycle.Check("nats", func(context.Context) error {
+				if !nc.IsConnected() {
+					return errors.New("not connected to NATS")
+				}
+				return nil
+			})
+			lifecycle.Add(srv.Serve("events", newEventRelay(c)))
+		}
+		lifecycle.Add(srv.Serve("server", server))
+		started := c.Need[Options]().Started
+		lifecycle.Add(srv.Hook("started", func(context.Context) error {
+			bound := map[string]net.Addr{}
+			for name, addr := range addrs {
+				if a := addr(); a != nil {
+					bound[name] = a
+					logger.Info("listening", slog.String("listener", name), slog.String("address", a.String()))
+				}
+			}
+			logger.Info("serving", slog.Any("apps", cfg.AppIDs()))
+			if started != nil {
+				started(bound)
+			}
+			return nil
+		}, nil))
+		return s, nil
+	})
+}
+
+func wardTexts(cfg Config, service *notifications.Service, logger *slog.Logger) http.Handler {
+	h := &hook.WardTexts{Sender: service, Apps: cfg.AppIDs(), Logger: logger}
+	for _, s := range cfg.Ward.Texts.Secrets {
+		if secret, err := hail.ParseSecret(s); err == nil {
+			h.Secrets = append(h.Secrets, secret)
+		}
+	}
+	return h
+}
+
+// newServer serves bell's API over gRPC and HTTP/JSON.
+func newServer(c *ioc.Container, lifecycle *srv.App) (*rest.Server, error) {
+	cfg, logger := c.Need[Config](), c.Need[*slog.Logger]()
+	auth := rpc.NewAuth(cfg.AppIDs(), cfg.Keys(), c.Need[*wardsdk.Verifier](), len(cfg.Auth.GatewaySecrets) > 0)
+	server := rest.NewServer(rest.ServerOptions{
+		GRPCAddr: cfg.GRPC.Addr, HTTPAddr: cfg.HTTP.Addr, Logger: logger,
+		Middleware:      rpc.Middleware(auth, logger),
+		Gateway:         rest.Options{ForwardHeaders: rpc.IdentityHeaders},
+		Ready:           lifecycle.ReadyHandler(),
+		Instrumentation: oteltrans.Instrumentation(c.Need[*telemetry.Instruments]()),
+		TrustedProxies:  cfg.HTTP.TrustedProxies,
+	})
+	service := c.Need[*notifications.Service]()
+	if err := bellv1.RegisterNotificationServiceTrans(server.Gateway(), &rpc.Notifications{Service: service, Auth: auth}); err != nil {
+		return nil, err
+	}
+	err := bellv1.RegisterInboxServiceTrans(server.Gateway(), &rpc.Inbox{Service: service, Auth: auth})
+	return server, err
+}
+
+// newRelay plans and delivers what the work outbox holds, and ends what it
+// gives up on.
+func newRelay(c *ioc.Container) *outbox.Relay {
+	cfg, service, box := c.Need[Config](), c.Need[*notifications.Service](), c.Need[workOutbox]()
+	d := cfg.Delivery
+	retry := c.Need[*otelresil.Metrics]().Retry("delivery", resil.Retry{Attempts: 1, Delay: d.RetryDelay, MaxDelay: d.MaxRetryDelay})
+	return box.Relay(&notifications.Relay{Service: service}, outbox.RelayConfig{
+		Interval: d.Interval, BatchSize: d.BatchSize, Concurrency: d.Concurrency, Retention: d.Retention,
+		MaxAttempts: d.MaxAttempts, Retry: retry, DeadLetter: &notifications.DeadLetters{Service: service},
+		Claimer: box.Claimer(), Logger: c.Need[*slog.Logger](),
+	})
+}
+
+// newEventRelay publishes the committed events of the events outbox to NATS
+// JetStream, each with the ID the outbox stamped as its message ID, which
+// JetStream deduplicates on.
+func newEventRelay(c *ioc.Container) *outbox.Relay {
+	cfg, box := c.Need[Config](), c.Need[eventOutbox]()
+	js := c.Need[jetstream.JetStream]()
+	pub := &outbound.StreamPublisher{Next: dovenats.NewPublisher(js), Ensure: func(ctx context.Context) error {
+		return outbound.EnsureStream(ctx, js, cfg.Events.Stream, cfg.Events.SubjectPrefix, cfg.Events.MaxAge)
+	}}
+	return box.Relay(pub, outbox.RelayConfig{
+		Interval: cfg.Events.Interval, Concurrency: cfg.Events.Concurrency, Retention: cfg.Events.Retention,
+		Retry:   c.Need[*otelresil.Metrics]().Retry("events", resil.Retry{Delay: 100 * time.Millisecond, MaxDelay: 30 * time.Second}),
+		Claimer: box.Claimer(), Logger: c.Need[baseLogger]().Logger,
+	})
+}
+
+// newDispatcher posts the queued webhooks to the apps' endpoints and records
+// what came of those of the webhook channel.
+func newDispatcher(c *ioc.Container) (*hail.Dispatcher, error) {
+	cfg, logger, service := c.Need[Config](), c.Need[*slog.Logger](), c.Need[*notifications.Service]()
+	ins := c.Need[*telemetry.Instruments]()
+	endpoints := map[string]hail.Endpoint{}
+	for _, a := range cfg.Apps {
+		if a.Webhook != nil {
+			endpoints[a.ID] = a.Webhook.Endpoint()
+		}
+	}
+	var send hail.Handler
+	if cfg.Webhooks.AllowPrivateNetworks {
+		// The operator names the URLs; hail's default client refuses
+		// internal addresses.
+		base := http.DefaultTransport.(*http.Transport).Clone()
+		base.MaxIdleConnsPerHost = hail.DefaultInFlight
+		sender := &hail.Sender{UserAgent: "bell", Client: &http.Client{
+			Transport:     base,
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		}}
+		send = sender.Send
+	} else {
+		send = (&hail.Sender{UserAgent: "bell"}).Send
+	}
+	return hail.NewDispatcher(c.Need[*hail.Queue](), hail.ResolverFunc(func(_ context.Context, app string) (hail.Endpoint, error) {
+		if ep, ok := endpoints[app]; ok {
+			return ep, nil
+		}
+		return hail.Endpoint{}, hail.ErrNoEndpoint
+	}), hail.DispatcherConfig{
+		Lifetime: cfg.Webhooks.Lifetime, Timeout: cfg.Webhooks.Timeout, Logger: logger, Send: send,
+		Middleware: []hail.Middleware{otelhail.Middleware(ins)}, Extract: otelhail.Extract(ins),
+		OnOutcome: otelhail.OnOutcome(ins, func(ctx context.Context, o hail.Outcome) {
+			if o.Event.Type != string(event.Notification) {
+				return
+			}
+			var err error
+			switch o.Result {
+			case hail.Delivered:
+				err = service.WebhookOutcome(ctx, o.Event.ID, true, "")
+			case hail.Expired, hail.Discarded, hail.Filtered:
+				cause := o.Result.String()
+				if o.Err != nil {
+					cause = o.Err.Error()
+				}
+				err = service.WebhookOutcome(ctx, o.Event.ID, false, cause)
+			}
+			if err != nil {
+				logger.WarnContext(ctx, "webhook outcome not recorded", slog.String("delivery", o.Event.ID), slog.Any("error", err))
+			}
+		}),
+	})
+}
+
+// housekeep runs clean every so often until ctx ends.
+func housekeep(ctx context.Context, r Retention, logger *slog.Logger, clean func(context.Context) error) error {
+	ticker := time.NewTicker(r.Every)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-ticker.C:
+			if err := clean(ctx); err != nil {
+				logger.Warn("old records not deleted", slog.Any("error", err))
+			}
+		}
+	}
+}

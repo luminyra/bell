@@ -1,0 +1,154 @@
+syntax = "proto3";
+
+package bell.v1;
+
+import "bell/v1/resources.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+import "trans/v1/access.proto";
+
+option go_package = "github.com/luminyra/bell/api/gen/go/bell/v1;bellv1";
+
+// NotificationService is bell's API for an app's backends. Call it with
+// Authorization: Bearer <one of the app's keys in bell's configuration>.
+// A backend sees only its own app's notifications.
+service NotificationService {
+  // Send accepts a notification and returns it at once, before anything is
+  // sent: bell looks up the recipient, plans the channels and delivers in
+  // the background. Sending the same idempotency_key again returns the
+  // first notification with duplicate set.
+  rpc Send(SendRequest) returns (SendResponse) {
+    option (google.api.http) = {
+      post: "/v1/notifications"
+      body: "*"
+    };
+    option (trans.v1.access) = {};
+  }
+
+  // GetNotification returns a notification of the caller's app, with what
+  // became of it on each channel.
+  rpc GetNotification(GetNotificationRequest) returns (Notification) {
+    option (google.api.http) = {get: "/v1/notifications/{id}"};
+    option (trans.v1.access) = {};
+  }
+}
+
+// InboxService is bell's API for a signed-in user. Call it with
+// Authorization: Bearer <ward access token>, or through a gateway that signs
+// the caller's identity.
+service InboxService {
+  // ListInbox lists the caller's inbox, newest first, with the unread count.
+  rpc ListInbox(ListInboxRequest) returns (ListInboxResponse) {
+    option (google.api.http) = {get: "/v1/inbox"};
+    option (trans.v1.access) = {};
+  }
+
+  // GetUnreadCount counts the caller's unread items, for a badge.
+  rpc GetUnreadCount(GetUnreadCountRequest) returns (GetUnreadCountResponse) {
+    option (google.api.http) = {get: "/v1/inbox:unreadCount"};
+    option (trans.v1.access) = {};
+  }
+
+  // MarkRead marks items of the caller's inbox read. IDs of no item of the
+  // caller's are ignored.
+  rpc MarkRead(MarkReadRequest) returns (GetUnreadCountResponse) {
+    option (google.api.http) = {
+      post: "/v1/inbox:markRead"
+      body: "*"
+    };
+    option (trans.v1.access) = {};
+  }
+
+  // MarkAllRead marks every item of the caller's inbox read.
+  rpc MarkAllRead(MarkAllReadRequest) returns (GetUnreadCountResponse) {
+    option (google.api.http) = {
+      post: "/v1/inbox:markAllRead"
+      body: "*"
+    };
+    option (trans.v1.access) = {};
+  }
+
+  // GetPreferences returns the caller's preferences, empty until they set
+  // any.
+  rpc GetPreferences(GetPreferencesRequest) returns (Preferences) {
+    option (google.api.http) = {get: "/v1/preferences"};
+    option (trans.v1.access) = {};
+  }
+
+  // UpdatePreferences replaces the caller's preferences.
+  rpc UpdatePreferences(UpdatePreferencesRequest) returns (Preferences) {
+    option (google.api.http) = {
+      put: "/v1/preferences"
+      body: "preferences"
+    };
+    option (trans.v1.access) = {};
+  }
+}
+
+message SendRequest {
+  Recipient recipient = 1;
+  // The name of a template in bell's configuration.
+  string template = 2;
+  // The values of the template's placeholders.
+  map<string, string> data = 3;
+  // The channels to use, in place of the template's. Each must be one of the
+  // template's.
+  repeated Channel channels = 4;
+  // Names the notification within the app: a second Send with the same key
+  // returns the first notification and sends nothing. Up to 200 bytes.
+  string idempotency_key = 5;
+  // The BCP 47 tag of the language to word it in, in place of the user's.
+  string locale = 6;
+  // After this time nothing more of it is sent, such as when a code stops
+  // working.
+  google.protobuf.Timestamp expire_time = 7;
+}
+
+message SendResponse {
+  Notification notification = 1;
+  // Set when the idempotency key named an earlier notification, which is
+  // returned.
+  bool duplicate = 2;
+}
+
+message GetNotificationRequest {
+  string id = 1;
+}
+
+message ListInboxRequest {
+  // At most 100; zero is 20.
+  int32 page_size = 1;
+  // The next_page_token of the previous page.
+  string page_token = 2;
+  // Lists only unread items.
+  bool unread_only = 3;
+}
+
+message ListInboxResponse {
+  repeated InboxItem items = 1;
+  // Empty on the last page.
+  string next_page_token = 2;
+  int64 unread_count = 3;
+}
+
+message GetUnreadCountRequest {}
+
+message GetUnreadCountResponse {
+  int64 unread_count = 1;
+}
+
+message MarkReadRequest {
+  repeated string ids = 1;
+}
+
+message MarkAllReadRequest {
+  // Marks only the items created up to this time, those the user has seen.
+  // Unset is every item.
+  google.protobuf.Timestamp before = 1;
+}
+
+message GetPreferencesRequest {}
+
+message UpdatePreferencesRequest {
+  Preferences preferences = 1;
+}

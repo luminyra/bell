@@ -1,0 +1,266 @@
+<img align="right" src="https://images.luminyra.dev/luminyra/github/bell/logo-v5.webp" alt="A hand bell with a small coral clapper and sound lines." width="96" height="96">
+
+# bell
+
+bell is the notification service of the Luminyra platform. Your backends ask it to notify someone, a [ward](https://github.com/luminyra/ward) user or a bare address, with a template and its data. bell words the notification in the user's language, honours the user's preferences, and delivers it by email, text message, push notification, in-app inbox or webhook. It retries failures and falls back from one channel to another, and keeps a record of every delivery that backends can look up.
+
+- **One call.** `Send` takes the recipient, a template, its data, optionally the channels, and an idempotency key. The same key returns the first notification and sends nothing again, so a retried event handler notifies once.
+- **Five channels.** Email through [dove/smtp](https://github.com/luminyra/dove). Text messages through Aliyun, Tencent Cloud or Twilio, with bell's own standard-library clients, signed as each documents. Push through [beam](https://github.com/luminyra/beam) to the devices that users register with ward, as [lark](https://github.com/luminyra/lark) does. An in-app inbox with unread counts and read marks. And webhooks through [hail](https://github.com/luminyra/hail), for an app that delivers in its own way.
+- **Templates per category and locale.** Texts are YAML files per language, rendered with [glot](https://github.com/luminyra/glot). The language is the sender's choice, else the user's, else the app's.
+- **Preferences.** Users opt out of a category, on one channel or all. Quiet hours in their own time zone hold back push and text messages until morning. Required categories, such as security, ignore both.
+- **Fallbacks.** A template says which channel takes over when another cannot deliver: push with no device falls back to email, a refused mail to a text.
+- **Reliable.** Notifications and deliveries are stored with a transactional outbox, delivered after commit, and retried with backoff up to `delivery.max_attempts`. Rate limits per recipient or per app, shared across replicas, keep a bug from flooding anyone.
+- **Records.** Every delivery has a state, a reason, its attempts and the provider's ID. Backends read them with `GetNotification`, or hear of them as `delivery.finished` events.
+- **ward's texts.** bell serves ward's `sms.url`. ward posts its sign-in codes and notices, signed as Standard Webhooks, and bell words them in the user's language and texts them, with no change to ward.
+- **Events.** Inbox items, read marks and finished deliveries go to NATS JetStream and, if the app asks, to its webhook. The Go SDK receives both.
+
+<p align="center"><img src="https://images.luminyra.dev/luminyra/github/bell/cover.webp" alt="A hand bell rings out letters, a phone and an inbox tray along curved lines." width="640"></p>
+
+## Contents
+
+- [Status](#status) · [Quick start](#quick-start) · [Sending](#sending) · [Channels](#channels) · [Templates](#templates) · [Preferences](#preferences) · [Delivery](#delivery)
+- [The inbox](#the-inbox) · [Texts for ward](#texts-for-ward) · [Events](#events) · [API](#api) · [Go SDK](#go-sdk) · [Configuration](#configuration) · [Limitations](#limitations) · [Development](#development)
+
+## Status
+
+Released as v0.x. The configuration, the API and the error codes may still change before 1.0.
+
+```sh
+go install github.com/luminyra/bell/cmd/bell@latest
+```
+
+| Module | What it is |
+|---|---|
+| `github.com/luminyra/bell` | The service |
+| [`github.com/luminyra/bell/api`](api) | The protobuf API, its Go bindings, and the event types in `api/event` |
+| [`github.com/luminyra/bell/sdk`](sdk) | The Go client and event receivers, package `bell` |
+
+## Quick start
+
+bell needs PostgreSQL, a ward, and NATS with JetStream if `events.enabled`. `make dev` runs bell, PostgreSQL, NATS and [Mailpit](https://mailpit.axllent.org) with Compose. The first time, it writes `deploy/bell.local.yaml` from [deploy/bell.yaml](deploy/bell.yaml). Fill in the app first:
+
+```sh
+make dev                        # Writes deploy/bell.local.yaml and stops
+$EDITOR deploy/bell.local.yaml  # The app's ID, a bk_ key, its ward sk_ key, templates
+make dev                        # bell on :8080 (HTTP), :9090 (gRPC) and :9100 (metrics, probes, ward's texts)
+```
+
+Then send, with the app's key:
+
+```sh
+curl -s localhost:8080/v1/notifications -H "Authorization: Bearer $BELL_KEY" -d '{
+  "recipient": {"userId": "the-user-id"},
+  "template": "order.shipped",
+  "data": {"order": "A-1042"},
+  "idempotencyKey": "order-shipped:A-1042"
+}'
+# {"notification":{"id":"01a2…","state":"NOTIFICATION_STATE_ACCEPTED",…}}
+curl -s localhost:8080/v1/notifications/01a2… -H "Authorization: Bearer $BELL_KEY"
+# {"id":"01a2…","state":"NOTIFICATION_STATE_PLANNED","deliveries":[{"channel":"CHANNEL_INBOX","state":"DELIVERY_STATE_DELIVERED",…},…]}
+```
+
+## Sending
+
+A backend calls `Send` with one of its app's `bk_` keys:
+
+| Field | Meaning |
+|---|---|
+| `recipient` | `userId`, a ward user of the app; or `email` or `phone` (E.164), an address of someone who need not be a user. A user's own addresses come from ward, verified ones only. |
+| `template` | A template of the configuration. Its category decides preferences. |
+| `data` | The values of the template's placeholders: at most 50, 16 KiB in all. |
+| `channels` | Optional: a subset of the channels the template may reach. Empty means the template's. |
+| `idempotencyKey` | Optional, up to 200 characters. The same key in the same app returns the first notification with `duplicate` set. |
+| `locale` | Optional: the language to word it in, before the user's. |
+| `expireTime` | Optional: after it nothing more is sent, and pending deliveries end as `expired`. |
+
+`Send` returns at once. bell then plans the notification: it looks the user up in ward, reads their preferences, picks a language, and makes one delivery per channel. Each delivery ends in one state:
+
+| State | Meaning |
+|---|---|
+| `sent` | The provider took it: the mail server, SMS provider, a push service, or the queue of a webhook. |
+| `delivered` | In the inbox, or the app's webhook answered 2xx. |
+| `failed` | Refused (`refused`), or every attempt failed (`error`). |
+| `skipped` | Not attempted: `opted_out`, `no_address`, `no_devices`, `not_configured`, `unknown_user` or `country_not_allowed`. |
+| `throttled` | A rate limit held it back (`rate_limited`). |
+| `expired` | The notification expired first. |
+
+A `failed`, `skipped` or `expired` delivery starts the template's fallback channel, unless the notification already used it.
+
+## Channels
+
+| Channel | Needs | Address |
+|---|---|---|
+| `email` | `apps[].email`, an SMTP server | `recipient.email`, else the user's verified email |
+| `sms` | `apps[].sms`: one of `aliyun`, `tencent`, `twilio` | `recipient.phone`, else the user's verified phone. `sms_countries` limits the calling codes |
+| `push` | `apps[].push`: APNs, FCM, WNS as in lark, and the app's ward `secret_key` | The push tokens of the user's open sessions, from ward. Tokens a push service no longer takes are unregistered at ward |
+| `inbox` | Nothing | The user's inbox in bell |
+| `webhook` | `apps[].webhook`: a URL and `whsec_` secrets | The app's endpoint gets a `notification` event with the worded texts |
+
+Aliyun and Tencent Cloud send a provider template with parameters: set the template's `sms.template` to the provider's template ID and `sms.params` to the data keys in order. Twilio sends the worded text.
+
+## Templates
+
+Templates are configured by name, with a category, channels and fallbacks:
+
+```yaml
+templates:
+  dir: /etc/bell/templates        # en.yaml, zh-CN.yaml, …
+  default_locale: en
+  categories:
+    - name: orders
+    - name: security
+      required: true              # Opt-outs and quiet hours do not apply
+  list:
+    - name: order.shipped
+      category: orders
+      channels: [inbox, push]
+      fallback: {push: email, email: sms}
+      sms: {template: SMS_123456, params: [order]}   # For Aliyun or Tencent
+```
+
+Their texts are keyed `<template>.<channel>.<part>` in each locale's file:
+
+```yaml
+order:
+  shipped:
+    email: {subject: "Order {order} shipped", text: "Your order {order} is on its way."}
+    sms: {text: "Order {order} shipped."}
+    push: {title: "Order {order} shipped", body: "Track it in the app."}
+    inbox: {title: "Order {order} shipped", body: "It is on its way."}
+```
+
+The default locale must word every part a template may reach; other locales fall back to it text by text. A webhook carries its own `webhook` texts, else the inbox's, else push's. `bell check -config bell.yaml` loads the templates and reports what is missing. The built-in `ward.sms.code` and `ward.sms.notice` templates, in the `security` category, word ward's texts in English and Simplified Chinese; a locale file may replace them.
+
+## Preferences
+
+Each user has preferences, which they set with their ward token and backends set for them:
+
+- `locale`: the language of their notifications.
+- `optOuts`: categories they do not want, on one channel or, without a channel, all.
+- `quietHours` with `timeZone`: push and text messages wait until the hours end. Spans across midnight, such as 22:00 to 07:00, work.
+
+## Delivery
+
+Notifications are planned and delivered from a transactional outbox in PostgreSQL: work staged in the transaction that stores it, relayed after it commits, and retried with backoff from `delivery.retry_delay` to `delivery.max_retry_delay` up to `delivery.max_attempts`, after which the delivery fails with `error`. Rate limits are counted in PostgreSQL across replicas:
+
+```yaml
+limits:
+  - {channel: sms, per: recipient, limit: 5, window: 1h}
+  - {channel: email, per: app, limit: 1000, window: 1m}
+```
+
+A delivery over a limit is `throttled` and not retried. Webhooks go through hail's queue with its own retries for `webhooks.lifetime`; endpoints on private addresses need `webhooks.allow_private_networks`. Notifications are kept for `retention.notifications` and read inbox items for `retention.read_inbox`.
+
+## The inbox
+
+The inbox channel stores an item per notification. Users call the inbox API with their ward access token, or through [quay](https://github.com/luminyra/quay) with its signed identity; backends call it with their key and the user in the `Bell-User-Id` header.
+
+| Call | HTTP |
+|---|---|
+| List, newest first, paged, optionally unread only | `GET /v1/inbox` |
+| Unread count | `GET /v1/inbox:unreadCount` |
+| Mark items read | `POST /v1/inbox:markRead` |
+| Mark all read, optionally up to a time | `POST /v1/inbox:markAllRead` |
+| Preferences | `GET` and `PUT /v1/preferences` |
+
+## Texts for ward
+
+ward sends no text messages itself: it posts them to its `sms.url`. Point it at bell's internal listener and give both the same secret:
+
+```yaml
+# ward.yaml
+sms:
+  url: http://bell.internal:9100/hooks/ward/sms
+  secret: whsec_…
+
+# bell.yaml
+ward:
+  texts:
+    path: /hooks/ward/sms
+    secrets: [whsec_…]
+```
+
+bell verifies each post, then sends `sms.code` with the `ward.sms.code` template and `sms.notice` with `ward.sms.notice`, in the language of ward's request, through the SMS provider of the app named in the post, until the code expires. ward's retries carry the same webhook ID and send nothing twice. Posts for apps that bell does not serve are acknowledged and dropped.
+
+## Events
+
+| Type | When |
+|---|---|
+| `inbox.created` | An item was added to an inbox, with the unread count |
+| `inbox.read` | Items were marked read, with the unread count |
+| `delivery.finished` | A delivery reached its final state |
+| `notification` | A notification for the app's webhook channel (webhook only) |
+
+With `events.enabled`, bell publishes them to NATS JetStream on `bell.events.<app>.<type>` in the `BELL_EVENTS` stream, which it creates, staged with the change in the same transaction. An app's webhook takes the types in `apps[].webhook.events`, such as `[delivery.finished, "inbox.*"]`. The types are in [`github.com/luminyra/bell/api/event`](api/event).
+
+## API
+
+gRPC on `grpc.addr` and HTTP/JSON on `http.addr`, from [api/proto/bell/v1](api/proto/bell/v1):
+
+| Service | Methods | Callers |
+|---|---|---|
+| `NotificationService` | `Send`, `GetNotification` | Backends, with a `bk_` key |
+| `InboxService` | `ListInbox`, `GetUnreadCount`, `MarkRead`, `MarkAllRead`, `GetPreferences`, `UpdatePreferences` | Users with ward tokens or quay's identity; backends with a key and `Bell-User-Id` |
+
+Errors carry the domain `bell.luminyra.dev` and a reason: `BELL_INVALID_ARGUMENT`, `BELL_NOT_FOUND`, `BELL_UNKNOWN_TEMPLATE`, `BELL_FORBIDDEN`, `BELL_UNKNOWN_APP`, `BELL_UNAUTHENTICATED`.
+
+## Go SDK
+
+```go
+import bell "github.com/luminyra/bell/sdk"
+
+client, err := bell.Dial(bell.ClientConfig{Address: "bell.internal:9090", Key: os.Getenv("BELL_KEY")})
+n, duplicate, err := client.Send(ctx, bell.Message{
+	UserID: userID, Template: "order.shipped",
+	Data: map[string]string{"order": order.ID}, IdempotencyKey: "order-shipped:" + order.ID,
+})
+unread, err := client.UnreadCount(ctx, userID)
+
+handler, err := bell.Webhook{Secrets: []string{secret}, Events: bell.Events{
+	DeliveryFinished: func(ctx context.Context, m event.Message[event.DeliveryData]) error { … },
+}}.Handler()
+```
+
+See [sdk](sdk).
+
+## Configuration
+
+Every setting is in [deploy/bell.yaml](deploy/bell.yaml) and can be set with a `BELL_` variable; `bell -h` lists them. With `BELL_CONSUL_KEY`, the configuration comes from Consul. Changes take effect on restart.
+
+| Section | What it sets |
+|---|---|
+| `apps` | Each app: `id`, backend `keys`, ward `secret_key`, `default_locale`, `email`, `sms`, `sms_countries`, `push`, `webhook` |
+| `auth` | ward's `issuer`, `jwks_url`, and quay's `gateway_secrets` |
+| `ward` | ward's gRPC `address`, and `texts` for its `sms.url` |
+| `templates`, `limits` | As above |
+| `database`, `nats`, `events` | Storage and events |
+| `delivery`, `webhooks`, `retention` | Relays, retries and cleanup |
+| `http`, `grpc`, `internal`, `log`, `telemetry` | Listeners and observability through [obs](https://github.com/luminyra/obs) |
+
+`bell check -config bell.yaml` validates the configuration and the templates.
+
+## Limitations
+
+- Email is plain text; there is no HTML.
+- An SMS provider's delivery receipts are not read: a text is `sent` once the provider takes it.
+- A notification to a user with no ward `secret_key` for the app gets only the inbox and webhook channels, unless it names an address.
+- Quiet hours delay a delivery when it is planned; changing them later does not move it.
+
+## Development
+
+bell needs Go 1.27 and builds against the other Luminyra modules through the workspace's `go.work`, which the Makefile finds by itself.
+
+```sh
+make check        # Formatting, module, vet, go fix and caskvet checks; race tests with coverage
+make integration  # Integration and end-to-end tests against a disposable PostgreSQL
+make lint         # golangci-lint with .golangci.yml
+make generate     # Regenerate the API bindings with buf
+make run          # Run bell with deploy/bell.local.yaml, or CONFIG=<file>
+make image        # The bell:dev image, built from the workspace root
+```
+
+The end-to-end tests run bell in process against PostgreSQL, an embedded NATS server and a fake ward, with fake mail, SMS and push providers. A backend uses the SDK, users call HTTP with ward tokens, ward posts its texts, and the app's webhook is the SDK's receiver.
+
+## License
+
+[MIT](LICENSE)
