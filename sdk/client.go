@@ -26,12 +26,12 @@ const (
 // ClientConfig says how a backend reaches bell.
 type ClientConfig struct {
 	// Address is bell's gRPC address, host:port.
-	Address string `yaml:"address" json:"address" env:"ADDRESS" required:"true" usage:"bell's gRPC address, host:port"`
+	Address string `toml:"address" json:"address" env:"ADDRESS" required:"true" usage:"bell's gRPC address, host:port"`
 	// Key is one of the app's bk_ keys in bell's configuration.
-	Key string `yaml:"key" json:"key" env:"KEY" secret:"true" required:"true" usage:"the app's bk_ key"`
+	Key string `toml:"key" json:"key" env:"KEY" secret:"true" required:"true" usage:"the app's bk_ key"`
 	// Insecure connects without TLS, inside a private network only: the key
 	// is sent in the clear.
-	Insecure bool `yaml:"insecure" json:"insecure" env:"INSECURE" usage:"connect without TLS, inside a private network only"`
+	Insecure bool `toml:"insecure" json:"insecure" env:"INSECURE" usage:"connect without TLS, inside a private network only"`
 }
 
 // Client calls bell as the backend of one app. It is safe for concurrent
