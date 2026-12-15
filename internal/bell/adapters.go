@@ -211,7 +211,7 @@ func providers(cfg Config, o Options, logger *slog.Logger) (map[string]channels.
 		case o.Mailers[a.ID] != nil:
 			app.Mailer = o.Mailers[a.ID]
 		case a.Email != nil:
-			mailer, err := smtp.New(*a.Email, logger.With(slog.String("app", a.ID)))
+			mailer, err := smtp.New(a.Email.SMTP(), logger.With(slog.String("app", a.ID)))
 			if err != nil {
 				return nil, fmt.Errorf("app %s: email: %w", a.ID, err)
 			}

@@ -81,6 +81,8 @@ const (
 	ReasonRateLimited   = "rate_limited"
 	ReasonExpired       = "expired"
 	ReasonCountry       = "country_not_allowed"
+	// ReasonUndelivered is a text the provider took but could not deliver.
+	ReasonUndelivered = "undelivered"
 )
 
 // Recipient is whom a notification is for: a ward user, or a bare email

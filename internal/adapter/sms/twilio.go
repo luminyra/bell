@@ -24,6 +24,24 @@ type TwilioConfig struct {
 	MessagingServiceSID string `yaml:"messaging_service_sid"`
 	// Endpoint is the API's base URL. Empty is https://api.twilio.com.
 	Endpoint string `yaml:"endpoint"`
+	// StatusCallback, when set, is the public URL of bell's
+	// /hooks/sms/twilio/<app> that Twilio posts delivery reports to; bell
+	// then polls none. Empty polls each text's status instead.
+	StatusCallback string `yaml:"status_callback"`
+	// AuthToken checks the callbacks' signatures. Empty is Password, which
+	// is the auth token when Username is empty.
+	AuthToken string `yaml:"auth_token" secret:"true"`
+}
+
+// CallbackToken is the token Twilio signs callbacks with.
+func (c TwilioConfig) CallbackToken() string {
+	if c.AuthToken != "" {
+		return c.AuthToken
+	}
+	if c.Username == "" {
+		return c.Password
+	}
+	return ""
 }
 
 // Validate reports a missing setting.
@@ -33,6 +51,14 @@ func (c TwilioConfig) Validate() error {
 	}
 	if (c.From == "") == (c.MessagingServiceSID == "") {
 		return errors.New("twilio needs one of from and messaging_service_sid")
+	}
+	if c.StatusCallback != "" {
+		if u, err := url.Parse(c.StatusCallback); err != nil || u.Scheme != "https" && u.Scheme != "http" || u.Host == "" {
+			return errors.New("status_callback must be an http or https URL")
+		}
+		if c.CallbackToken() == "" {
+			return errors.New("status_callback needs auth_token when username is an API key")
+		}
 	}
 	return validEndpoint(c.Endpoint)
 }
@@ -49,6 +75,9 @@ func (t *Twilio) Send(ctx context.Context, m Message) (string, error) {
 		return "", refused("twilio", "NoText", "the message has no text")
 	}
 	form := url.Values{"To": {m.To}, "Body": {m.Text}}
+	if t.Config.StatusCallback != "" {
+		form.Set("StatusCallback", t.Config.StatusCallback)
+	}
 	if t.Config.From != "" {
 		form.Set("From", t.Config.From)
 	} else {

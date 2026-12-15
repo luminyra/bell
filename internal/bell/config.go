@@ -58,6 +58,7 @@ type Config struct {
 	// NATS carries the events, with events.enabled.
 	NATS      dovenats.Connection `yaml:"nats" env:"NATS" reload:"restart"`
 	Retention Retention           `yaml:"retention" env:"RETENTION" reload:"restart"`
+	Reports   Reports             `yaml:"reports" env:"REPORTS" reload:"restart"`
 	HTTP      HTTP                `yaml:"http" env:"HTTP" reload:"restart"`
 	GRPC      GRPC                `yaml:"grpc" env:"GRPC" reload:"restart"`
 	Internal  Internal            `yaml:"internal" env:"INTERNAL" reload:"restart"`
@@ -82,7 +83,7 @@ type App struct {
 	// Empty is templates.default_locale.
 	DefaultLocale string `yaml:"default_locale"`
 	// Email sends the app's mail. Empty sends none.
-	Email *smtp.Config `yaml:"email"`
+	Email *Email `yaml:"email"`
 	// SMS sends the app's texts. Empty sends none.
 	SMS *sms.Config `yaml:"sms"`
 	// SMSCountries, when not empty, are the calling codes texts may go to,
@@ -92,6 +93,36 @@ type App struct {
 	// Webhook is the app's endpoint, for the webhook channel and the events
 	// it takes. Empty sends no webhook.
 	Webhook *AppWebhook `yaml:"webhook"`
+}
+
+// Email locates an app's mail server. Settings left empty take their
+// defaults, which configuration tags do not reach inside the list of apps.
+type Email struct {
+	// Addr is host:port.
+	Addr string `yaml:"addr"`
+	// Security is starttls, tls or none. Empty is starttls.
+	Security smtp.Security `yaml:"security"`
+	// Username, when set, logs in; Password is its password.
+	Username string `yaml:"username"`
+	Password string `yaml:"password" secret:"true"`
+	// From is the sender, such as "Shop <no-reply@shop.example>".
+	From string `yaml:"from"`
+	// Timeout bounds each delivery. Zero is 30 seconds.
+	Timeout time.Duration `yaml:"timeout"`
+	// LocalName is the host name sent in EHLO. Empty is the machine's.
+	LocalName string `yaml:"local_name"`
+}
+
+// SMTP returns the mailer's configuration, with the defaults filled in.
+func (e Email) SMTP() smtp.Config {
+	c := smtp.Config{Addr: e.Addr, Security: e.Security, Username: e.Username, Password: e.Password, From: e.From, Timeout: e.Timeout, LocalName: e.LocalName}
+	if c.Security == "" {
+		c.Security = smtp.StartTLS
+	}
+	if c.Timeout <= 0 {
+		c.Timeout = 30 * time.Second
+	}
+	return c
 }
 
 // AppPush configures the push services of an app, as lark's do. Each
@@ -236,6 +267,19 @@ type Retention struct {
 	ReadInbox time.Duration `yaml:"read_inbox" env:"READ_INBOX" default:"2160h"`
 	// Every is how often old records are deleted.
 	Every time.Duration `yaml:"every" env:"EVERY" default:"1h"`
+}
+
+// Reports configures how bell learns whether texts reached their phones.
+// Alibaba Cloud's and Tencent Cloud's reports, and Twilio's without a
+// status_callback, are polled.
+type Reports struct {
+	// Every is how often each app's provider is asked.
+	Every time.Duration `yaml:"every" env:"EVERY" default:"1m"`
+	// Window is how long after sending a text waits for its report; after
+	// that it stays sent.
+	Window time.Duration `yaml:"window" env:"WINDOW" default:"48h"`
+	// Batch is how many texts of an app are asked about at a time.
+	Batch int `yaml:"batch" env:"BATCH" default:"100"`
 }
 
 // HTTP serves the HTTP/JSON API.
@@ -428,6 +472,9 @@ func (c *Config) Validate() error {
 	if r.Notifications <= 0 || r.ReadInbox <= 0 || r.Every <= 0 {
 		p.add("retention", "notifications, read_inbox and every must be positive")
 	}
+	if c.Reports.Every <= 0 || c.Reports.Window <= 0 || c.Reports.Batch <= 0 {
+		p.add("reports", "every, window and batch must be positive")
+	}
 	if len(p.list) == 0 {
 		return nil
 	}
@@ -458,7 +505,11 @@ func (c *Config) validateApp(p *problems, field string, a App, seen, keys map[st
 		p.add(field+".secret_key", "must be a secret key that ward issued, starting with sk_")
 	}
 	if a.Email != nil {
-		p.check(field+".email", a.Email.Validate())
+		e := a.Email.SMTP()
+		if e.Addr == "" || e.From == "" {
+			p.add(field+".email", "needs addr and from")
+		}
+		p.check(field+".email", e.Validate())
 	}
 	if a.SMS != nil {
 		p.check(field+".sms", a.SMS.Validate())

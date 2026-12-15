@@ -66,8 +66,8 @@ github.com/luminyra/dove/nats v0.6.0 h1:r4fLnThGwFvgHcWHhFIhF608niXV8RHTx+p4na+n
 github.com/luminyra/dove/nats v0.6.0/go.mod h1:gWHOSyRnNcskHwaVln7D5pmwqJzEmbLPP/0Z4BXaarc=
 github.com/luminyra/dove/outbox v0.3.1 h1:BOZYae4NqmemTZR9Yppg1y/BIvMdxnq9gq7JhgHmrJg=
 github.com/luminyra/dove/outbox v0.3.1/go.mod h1:YviJSBFMs9A5nsmqa9BSJV1SRdEwjYPQfJDD/YWcHlU=
-github.com/luminyra/dove/smtp v0.1.1 h1:AFpKUJmgEtBgsn/bc3+Lq9YcidO7OLwZs0dx/OP1sg8=
-github.com/luminyra/dove/smtp v0.1.1/go.mod h1:FFoV2BrRNL88Iz+LkwhI3XENDMEdHcIZbnGMYg7FeBc=
+github.com/luminyra/dove/smtp v0.3.0 h1:G8hm6dxN7FeEONAeLoBRcF0pyjvd88OjLca8XT+qYVw=
+github.com/luminyra/dove/smtp v0.3.0/go.mod h1:FFoV2BrRNL88Iz+LkwhI3XENDMEdHcIZbnGMYg7FeBc=
 github.com/luminyra/errs v0.2.0 h1:PRsmHChQ80yEfVVqBaqJVEXpW9/qd+FQqdAO9VDayB8=
 github.com/luminyra/errs v0.2.0/go.mod h1:pRhRWQl+m3AOB/Z6OMiaKUYE9e4nETwJUPhWcsCWf9c=
 github.com/luminyra/fp v0.3.0 h1:1pTdDi2gYOiZmXLiSzztl6QW+Ug6bxKJWpCMPjlMT+E=

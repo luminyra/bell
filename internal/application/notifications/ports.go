@@ -33,6 +33,12 @@ type Store interface {
 	AddDeliveries(ctx context.Context, ds ...notify.Delivery) error
 	// Delivery returns a delivery, or notify.ErrNotFound.
 	Delivery(ctx context.Context, id string) (notify.Delivery, error)
+	// SMSByProvider returns the text of app that the provider calls id and
+	// that waits for its report, or notify.ErrNotFound.
+	SMSByProvider(ctx context.Context, app, id string) (notify.Delivery, error)
+	// SentSMS returns up to limit texts of app that wait for their report
+	// and were sent since since, the oldest first.
+	SentSMS(ctx context.Context, app string, since time.Time, limit int) ([]notify.Delivery, error)
 	// SaveDelivery updates what became of a delivery.
 	SaveDelivery(ctx context.Context, d notify.Delivery) error
 	// Preferences returns a user's preferences, empty when they set none.

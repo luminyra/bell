@@ -76,7 +76,7 @@ func (s *Senders) Email(ctx context.Context, app, to string, c templates.Content
 	if mailer == nil {
 		return errNotConfigured
 	}
-	msg, err := smtp.Message("bell.email", smtp.Mail{To: to, Subject: c.Subject, Text: c.Text})
+	msg, err := smtp.Message("bell.email", smtp.Mail{To: to, Subject: c.Subject, Text: c.Text, HTML: c.HTML})
 	if err != nil {
 		return fmt.Errorf("%w: %w", notifications.ErrRefused, err)
 	}

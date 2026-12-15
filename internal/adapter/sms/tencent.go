@@ -63,28 +63,7 @@ func (t *Tencent) Send(ctx context.Context, m Message) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	endpoint := or(t.Config.Endpoint, "https://sms.tencentcloudapi.com/")
-	u, err := url.Parse(endpoint)
-	if err != nil {
-		return "", err
-	}
-	now := time.Now
-	if t.Now != nil {
-		now = t.Now
-	}
-	const contentType = "application/json; charset=utf-8"
-	stamp := now().Unix()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(payload))
-	if err != nil {
-		return "", err
-	}
-	req.Header.Set("Content-Type", contentType)
-	req.Header.Set("Authorization", TencentAuthorization(t.Config.SecretID, t.Config.SecretKey, "sms", u.Host, "SendSms", contentType, payload, stamp))
-	req.Header.Set("X-TC-Action", "SendSms")
-	req.Header.Set("X-TC-Version", "2021-01-11")
-	req.Header.Set("X-TC-Timestamp", strconv.FormatInt(stamp, 10))
-	req.Header.Set("X-TC-Region", or(t.Config.Region, "ap-guangzhou"))
-	status, raw, err := do(t.Client, req)
+	status, raw, err := t.call(ctx, "SendSms", payload)
 	if err != nil {
 		return "", err
 	}
@@ -121,6 +100,32 @@ func (t *Tencent) Send(ctx context.Context, m Message) (string, error) {
 		return "", statusError("tencent", status, raw)
 	}
 	return "", refused("tencent", s.Code, s.Message)
+}
+
+// call posts payload as action, signed, and returns the status and body.
+func (t *Tencent) call(ctx context.Context, action string, payload []byte) (int, []byte, error) {
+	endpoint := or(t.Config.Endpoint, "https://sms.tencentcloudapi.com/")
+	u, err := url.Parse(endpoint)
+	if err != nil {
+		return 0, nil, err
+	}
+	now := time.Now
+	if t.Now != nil {
+		now = t.Now
+	}
+	const contentType = "application/json; charset=utf-8"
+	stamp := now().Unix()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(payload))
+	if err != nil {
+		return 0, nil, err
+	}
+	req.Header.Set("Content-Type", contentType)
+	req.Header.Set("Authorization", TencentAuthorization(t.Config.SecretID, t.Config.SecretKey, "sms", u.Host, action, contentType, payload, stamp))
+	req.Header.Set("X-TC-Action", action)
+	req.Header.Set("X-TC-Version", "2021-01-11")
+	req.Header.Set("X-TC-Timestamp", strconv.FormatInt(stamp, 10))
+	req.Header.Set("X-TC-Region", or(t.Config.Region, "ap-guangzhou"))
+	return do(t.Client, req)
 }
 
 func tencentRetryable(code string) bool {

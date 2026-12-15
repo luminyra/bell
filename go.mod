@@ -14,7 +14,7 @@ require (
 	github.com/luminyra/dove v0.5.0
 	github.com/luminyra/dove/nats v0.6.0
 	github.com/luminyra/dove/outbox v0.3.1
-	github.com/luminyra/dove/smtp v0.1.1
+	github.com/luminyra/dove/smtp v0.3.0
 	github.com/luminyra/errs v0.2.0
 	github.com/luminyra/glot v0.1.0
 	github.com/luminyra/hail v0.7.0

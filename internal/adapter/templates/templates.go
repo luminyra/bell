@@ -7,6 +7,7 @@ import (
 	"embed"
 	"errors"
 	"fmt"
+	"html"
 	"io/fs"
 	"maps"
 	"path"
@@ -248,6 +249,8 @@ type Content struct {
 	// Subject and Text are an email's; Text is a text message's too.
 	Subject string
 	Text    string
+	// HTML is an email's HTML version, when its template has one.
+	HTML string
 	// Title and Body are a push notification's, an inbox item's and a
 	// webhook's.
 	Title string
@@ -280,15 +283,16 @@ func (s *Set) Render(locale string, t Template, c notify.Channel, data map[strin
 		c = words
 	}
 	get := func(part string, required bool) (string, error) {
-		key := t.Name + "." + string(c) + "." + part
-		if !required && !s.has(l.Language(), key) {
-			return "", nil
+		return s.lookup(l, t.Name+"."+string(c)+"."+part, required, params)
+	}
+	// The HTML version gets the data escaped, so that a value cannot add
+	// markup.
+	getHTML := func() (string, error) {
+		escaped := make(map[string]any, len(data))
+		for k, v := range data {
+			escaped[k] = html.EscapeString(v)
 		}
-		text, ok := l.Lookup(key, params)
-		if !ok {
-			return "", fmt.Errorf("%w: %s in %s, or a value it needs", ErrNoText, key, l.Language())
-		}
-		return text, nil
+		return s.lookup(l, t.Name+".email.html", false, escaped)
 	}
 	var out Content
 	var err error
@@ -297,6 +301,9 @@ func (s *Set) Render(locale string, t Template, c notify.Channel, data map[strin
 		out.Subject, err = get("subject", true)
 		if err == nil {
 			out.Text, err = get("text", true)
+		}
+		if err == nil {
+			out.HTML, err = getHTML()
 		}
 	case notify.SMS:
 		out.Text, err = get("text", true)
@@ -307,6 +314,19 @@ func (s *Set) Render(locale string, t Template, c notify.Channel, data map[strin
 		}
 	}
 	return out, err
+}
+
+// lookup returns the text of key in l, or "" for an optional key that
+// neither l's locale nor the default has.
+func (s *Set) lookup(l *glot.Localizer, key string, required bool, params map[string]any) (string, error) {
+	if !required && !s.has(l.Language(), key) {
+		return "", nil
+	}
+	text, ok := l.Lookup(key, params)
+	if !ok {
+		return "", fmt.Errorf("%w: %s in %s, or a value it needs", ErrNoText, key, l.Language())
+	}
+	return text, nil
 }
 
 // has reports whether locale, or the default locale it falls back to, has

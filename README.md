@@ -78,8 +78,8 @@ A backend calls `Send` with one of its app's `bk_` keys:
 | State | Meaning |
 |---|---|
 | `sent` | The provider took it: the mail server, SMS provider, a push service, or the queue of a webhook. |
-| `delivered` | In the inbox, or the app's webhook answered 2xx. |
-| `failed` | Refused (`refused`), or every attempt failed (`error`). |
+| `delivered` | In the inbox, the app's webhook answered 2xx, or the SMS provider reported it delivered. |
+| `failed` | Refused (`refused`), every attempt failed (`error`), or the SMS provider reported it undelivered (`undelivered`, with the provider's code). |
 | `skipped` | Not attempted: `opted_out`, `no_address`, `no_devices`, `not_configured`, `unknown_user` or `country_not_allowed`. |
 | `throttled` | A rate limit held it back (`rate_limited`). |
 | `expired` | The notification expired first. |
@@ -97,6 +97,15 @@ A `failed`, `skipped` or `expired` delivery starts the template's fallback chann
 | `webhook` | `apps[].webhook`: a URL and `whsec_` secrets | The app's endpoint gets a `notification` event with the worded texts |
 
 Aliyun and Tencent Cloud send a provider template with parameters: set the template's `sms.template` to the provider's template ID and `sms.params` to the data keys in order. Twilio sends the worded text.
+
+`apps[].email.security` is `starttls` unless set to `tls` or `none`.
+
+### SMS delivery reports
+
+A text stays `sent` until its provider reports on it; then it becomes `delivered`, or `failed` with `undelivered`, which emits `delivery.finished` and starts the template's fallback channel.
+
+- **Aliyun** and **Tencent Cloud** are polled every `reports.every` (1m) for texts sent in the last `reports.window` (48h), `reports.batch` (100) at a time: Aliyun with `QuerySendDetails`, Tencent Cloud with `PullSmsSendStatus`, which needs pull mode for status reports enabled in its console. Their push callbacks are not signed, so bell does not take them.
+- **Twilio** is polled the same way, unless the app sets `sms.twilio.status_callback`. Then Twilio posts each status to that URL, which must reach bell's internal listener at `POST /hooks/sms/twilio/<app id>`, and bell checks its `X-Twilio-Signature` against that exact URL with the account's auth token: `auth_token`, or `password` when signing in with the account SID. A callback that is not signed gets 403.
 
 ## Templates
 
@@ -123,13 +132,16 @@ Their texts are keyed `<template>.<channel>.<part>` in each locale's file:
 ```yaml
 order:
   shipped:
-    email: {subject: "Order {order} shipped", text: "Your order {order} is on its way."}
+    email:
+      subject: "Order {order} shipped"
+      text: "Your order {order} is on its way."
+      html: "<p>Your order <b>{order}</b> is on its way.</p>"   # Optional
     sms: {text: "Order {order} shipped."}
     push: {title: "Order {order} shipped", body: "Track it in the app."}
     inbox: {title: "Order {order} shipped", body: "It is on its way."}
 ```
 
-The default locale must word every part a template may reach; other locales fall back to it text by text. A webhook carries its own `webhook` texts, else the inbox's, else push's. `bell check -config bell.yaml` loads the templates and reports what is missing. The built-in `ward.sms.code` and `ward.sms.notice` templates, in the `security` category, word ward's texts in English and Simplified Chinese; a locale file may replace them.
+An email with an `html` part is sent as `multipart/alternative` with its text; data in the HTML is escaped, so a value such as `<b>` shows as written. The default locale must word every part a template may reach; other locales fall back to it text by text. A webhook carries its own `webhook` texts, else the inbox's, else push's. `bell check -config bell.yaml` loads the templates and reports what is missing. The built-in `ward.sms.code` and `ward.sms.notice` templates, in the `security` category, word ward's texts in English and Simplified Chinese; a locale file may replace them.
 
 ## Preferences
 
@@ -235,14 +247,14 @@ Every setting is in [deploy/bell.yaml](deploy/bell.yaml) and can be set with a `
 | `templates`, `limits` | As above |
 | `database`, `nats`, `events` | Storage and events |
 | `delivery`, `webhooks`, `retention` | Relays, retries and cleanup |
+| `reports` | How often, how far back and how many SMS delivery reports are polled |
 | `http`, `grpc`, `internal`, `log`, `telemetry` | Listeners and observability through [obs](https://github.com/luminyra/obs) |
 
 `bell check -config bell.yaml` validates the configuration and the templates.
 
 ## Limitations
 
-- Email is plain text; there is no HTML.
-- An SMS provider's delivery receipts are not read: a text is `sent` once the provider takes it.
+- Aliyun's and Tencent Cloud's delivery reports are polled, not pushed, so a text can stay `sent` for up to `reports.every` after it arrives; one still unreported after `reports.window` stays `sent`.
 - A notification to a user with no ward `secret_key` for the app gets only the inbox and webhook channels, unless it names an address.
 - Quiet hours delay a delivery when it is planned; changing them later does not move it.
 

@@ -54,7 +54,12 @@ type senders struct{ err error }
 func (s senders) Email(context.Context, string, string, templates.Content, string) error {
 	return s.err
 }
-func (s senders) SMS(context.Context, string, sms.Message) (string, error) { return "", s.err }
+func (s senders) SMS(_ context.Context, _ string, m sms.Message) (string, error) {
+	if s.err != nil {
+		return "", s.err
+	}
+	return "pid-" + m.To, nil
+}
 func (s senders) Push(context.Context, string, string, templates.Content, notify.Notification) error {
 	return s.err
 }
@@ -72,15 +77,17 @@ func setup(t *testing.T) (*notifications.Service, *staged, *events) {
 	set, err := templates.Load(templates.Options{
 		Categories: []templates.Category{{Name: "c"}},
 		Templates: []templates.Template{{Name: "t", Category: "c", Channels: []notify.Channel{notify.Webhook},
-			Fallback: map[notify.Channel]notify.Channel{notify.Webhook: notify.Email}}},
-	}, fstest.MapFS{"en.yaml": {Data: []byte("t: {email: {subject: S, text: T}, webhook: {title: W}}")}})
+			Fallback: map[notify.Channel]notify.Channel{notify.Webhook: notify.Email}},
+			{Name: "s", Category: "c", Channels: []notify.Channel{notify.SMS},
+				Fallback: map[notify.Channel]notify.Channel{notify.SMS: notify.Email}}},
+	}, fstest.MapFS{"en.yaml": {Data: []byte("t: {email: {subject: S, text: T}, webhook: {title: W}}\ns: {email: {subject: S, text: T}, sms: {text: X}}")}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	st, ev := &staged{}, &events{}
 	return &notifications.Service{
 		Store: persistence.New(dbtest.DB(t)), Stage: st, Directory: directory{}, Senders: senders{}, Templates: set,
-		Events: ev, Apps: map[string]notifications.App{"a": {Email: true, Webhook: true}},
+		Events: ev, Apps: map[string]notifications.App{"a": {Email: true, Webhook: true, SMS: true}},
 	}, st, ev
 }
 
@@ -225,5 +232,80 @@ func TestExpiredAndFailures(t *testing.T) {
 	}
 	if n, err := s.Housekeep(ctx, -2*time.Hour, time.Hour); err != nil || n == 0 {
 		t.Errorf("housekeep: %d %v", n, err)
+	}
+}
+
+// poller answers with fixed reports and records what it was asked about.
+type poller struct {
+	reports []sms.Report
+	asked   []sms.Sent
+}
+
+func (p *poller) Poll(_ context.Context, sent []sms.Sent) ([]sms.Report, error) {
+	p.asked = append(p.asked, sent...)
+	return p.reports, nil
+}
+
+func TestSMSReports(t *testing.T) {
+	s, st, ev := setup(t)
+	ctx := t.Context()
+	send := func(phone string) string {
+		n, _, err := s.Send(ctx, "a", notifications.Draft{Recipient: notify.Recipient{Phone: phone, Email: "u@example.com"}, Template: "s"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		run(t, s, st)
+		return n.ID
+	}
+	ok, bad, quiet := send("+8613800138000"), send("+8613800138001"), send("+8613800138002")
+	if got := states(t, s, ok); !slices.Equal(got, []string{"sms sent "}) {
+		t.Fatalf("states: %v", got)
+	}
+	p := &poller{reports: []sms.Report{
+		{ProviderID: "pid-+8613800138000", Delivered: true},
+		{ProviderID: "pid-+8613800138001", Code: "MOBILE_NOT_ON_SERVICE"},
+		{ProviderID: "someone-elses"},
+	}}
+	n, err := s.PollSMS(ctx, "a", p, time.Hour, 100)
+	if err != nil || n != 3 || len(p.asked) != 3 || p.asked[0].To != "+8613800138000" || p.asked[0].Time.IsZero() {
+		t.Fatalf("poll: %d %v %+v", n, err, p.asked)
+	}
+	run(t, s, st)
+	if got := states(t, s, ok); !slices.Equal(got, []string{"sms delivered "}) {
+		t.Errorf("delivered: %v", got)
+	}
+	// An undelivered text falls back to email.
+	if got := states(t, s, bad); !slices.Equal(got, []string{"sms failed undelivered", "email sent "}) {
+		t.Errorf("undelivered: %v", got)
+	}
+	if got := states(t, s, quiet); !slices.Equal(got, []string{"sms sent "}) {
+		t.Errorf("no report: %v", got)
+	}
+	// Only the text without a report is asked about again; another app's
+	// texts and those outside the window are not.
+	p.asked, p.reports = nil, nil
+	if _, err := s.PollSMS(ctx, "a", p, time.Hour, 100); err != nil || len(p.asked) != 1 || p.asked[0].ProviderID != "pid-+8613800138002" {
+		t.Errorf("again: %v %+v", err, p.asked)
+	}
+	p.asked = nil
+	if _, err := s.PollSMS(ctx, "other", p, time.Hour, 100); err != nil || len(p.asked) != 0 {
+		t.Errorf("other app: %v %+v", err, p.asked)
+	}
+	s.Now = func() time.Time { return time.Now().Add(2 * time.Hour) }
+	if _, err := s.PollSMS(ctx, "a", p, time.Hour, 100); err != nil || len(p.asked) != 0 {
+		t.Errorf("outside the window: %v %+v", err, p.asked)
+	}
+	// A callback's report of the same text twice is recorded once.
+	if err := s.SMSReport(ctx, "a", sms.Report{ProviderID: "pid-+8613800138002", Delivered: true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SMSReport(ctx, "a", sms.Report{ProviderID: "pid-+8613800138002"}); err != nil {
+		t.Fatal(err)
+	}
+	if got := states(t, s, quiet); !slices.Equal(got, []string{"sms delivered "}) {
+		t.Errorf("callback: %v", got)
+	}
+	if !slices.Contains(ev.types, event.DeliveryFinished) {
+		t.Errorf("events: %v", ev.types)
 	}
 }

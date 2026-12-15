@@ -6,6 +6,19 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-16
+
+Released as `v0.2.0`; `api` and `sdk` are unchanged.
+
+### Added
+
+- SMS delivery reports: Aliyun, Tencent Cloud and Twilio are polled under `reports`, and Twilio's status callbacks are taken at `POST /hooks/sms/twilio/{app}` with their `X-Twilio-Signature` checked. A text becomes `delivered`, or `failed` with `undelivered`, emitting `delivery.finished` and starting the fallback.
+- HTML email: a template's optional `email.html` part, with escaped data, is sent as `multipart/alternative` with the text, through dove/smtp v0.3.0.
+
+### Fixed
+
+- `apps[].email.security` now defaults to `starttls`, as it does elsewhere, and is validated.
+
 ## [0.1.0] - 2026-12-15
 
 Released as `v0.1.0`, with `api/v0.1.0` and `sdk/v0.1.0`.

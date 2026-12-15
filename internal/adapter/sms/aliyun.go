@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -61,36 +62,13 @@ func (a *Aliyun) Send(ctx context.Context, m Message) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	now, nonce := time.Now, randomNonce
-	if a.Now != nil {
-		now = a.Now
-	}
-	if a.Nonce != nil {
-		nonce = a.Nonce
-	}
-	query := map[string]string{
-		"AccessKeyId":      a.Config.AccessKeyID,
-		"Action":           "SendSms",
-		"Format":           "JSON",
-		"PhoneNumbers":     aliyunNumber(m.To),
-		"RegionId":         or(a.Config.RegionID, "cn-hangzhou"),
-		"SignName":         a.Config.SignName,
-		"SignatureMethod":  "HMAC-SHA1",
-		"SignatureNonce":   nonce(),
-		"SignatureVersion": "1.0",
-		"TemplateCode":     m.Template,
-		"TemplateParam":    string(templateParam),
-		"Timestamp":        now().UTC().Format("2006-01-02T15:04:05Z"),
-		"Version":          "2017-05-25",
-	}
-	signature, canonical := AliyunSign(http.MethodPost, query, a.Config.AccessKeySecret)
-	body := canonical + "&Signature=" + aliyunEscape(signature)
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, or(a.Config.Endpoint, "https://dysmsapi.aliyuncs.com/"), strings.NewReader(body))
-	if err != nil {
-		return "", err
-	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	status, raw, err := do(a.Client, req)
+	status, raw, err := a.call(ctx, map[string]string{
+		"Action":        "SendSms",
+		"PhoneNumbers":  aliyunNumber(m.To),
+		"SignName":      a.Config.SignName,
+		"TemplateCode":  m.Template,
+		"TemplateParam": string(templateParam),
+	})
 	if err != nil {
 		return "", err
 	}
@@ -113,6 +91,37 @@ func (a *Aliyun) Send(ctx context.Context, m Message) (string, error) {
 		return "", statusError("aliyun", status, raw)
 	}
 	return "", refused("aliyun", resp.Code, resp.Message)
+}
+
+// call posts an RPC request of params, with the common parameters added
+// and signed, and returns the status and body.
+func (a *Aliyun) call(ctx context.Context, params map[string]string) (int, []byte, error) {
+	now, nonce := time.Now, randomNonce
+	if a.Now != nil {
+		now = a.Now
+	}
+	if a.Nonce != nil {
+		nonce = a.Nonce
+	}
+	query := map[string]string{
+		"AccessKeyId":      a.Config.AccessKeyID,
+		"Format":           "JSON",
+		"RegionId":         or(a.Config.RegionID, "cn-hangzhou"),
+		"SignatureMethod":  "HMAC-SHA1",
+		"SignatureNonce":   nonce(),
+		"SignatureVersion": "1.0",
+		"Timestamp":        now().UTC().Format("2006-01-02T15:04:05Z"),
+		"Version":          "2017-05-25",
+	}
+	maps.Copy(query, params)
+	signature, canonical := AliyunSign(http.MethodPost, query, a.Config.AccessKeySecret)
+	body := canonical + "&Signature=" + aliyunEscape(signature)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, or(a.Config.Endpoint, "https://dysmsapi.aliyuncs.com/"), strings.NewReader(body))
+	if err != nil {
+		return 0, nil, err
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	return do(a.Client, req)
 }
 
 // AliyunSign signs the parameters of an RPC request with secret, as Alibaba

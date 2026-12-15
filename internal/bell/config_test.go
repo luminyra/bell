@@ -7,7 +7,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/luminyra/dove/smtp"
 	"github.com/luminyra/hail"
 )
 
@@ -90,7 +92,7 @@ auth:
 `
 	good = strings.Replace(good, "    keys: [bk_0123456789abcdef0123456789abcdef]", `    keys: [bk_0123456789abcdef0123456789abcdef]
     secret_key: sk_shop
-    email: {addr: "smtp.example.com:587", security: starttls, from: "Shop <noreply@example.com>"}
+    email: {addr: "smtp.example.com:587", from: "Shop <noreply@example.com>"}
     sms: {twilio: {account_sid: AC1, password: p, from: "+15005550006"}}
     sms_countries: ["+86"]
     push: {ttl: 1h}
@@ -102,6 +104,10 @@ auth:
 	}
 	if a := cfg.apps(Options{})["shop"]; !a.Email || !a.SMS || a.Push || !a.Webhook {
 		t.Errorf("apps: %+v", a)
+	}
+	// Defaults apply inside the list of apps too.
+	if e := cfg.Apps[0].Email.SMTP(); e.Security != smtp.StartTLS || e.Timeout != 30*time.Second {
+		t.Errorf("email defaults: %+v", e)
 	}
 	if ep := cfg.Apps[0].Webhook.Endpoint(); len(ep.Secrets) != 1 || !ep.Accepts("notification") || !ep.Accepts("inbox.read") || ep.Accepts("other") {
 		t.Errorf("endpoint: %+v", ep)
@@ -117,6 +123,7 @@ auth:
 		"secret key":      {strings.Replace(minimal, "    keys:", "    secret_key: nope\n    keys:", 1), "apps[0].secret_key"},
 		"ward address":    {strings.Replace(minimal, "    keys:", "    secret_key: sk_x\n    keys:", 1), "ward.address"},
 		"email":           {strings.Replace(minimal, "    keys:", "    email: {from: x}\n    keys:", 1), "apps[0].email"},
+		"email security":  {strings.Replace(minimal, "    keys:", "    email: {addr: 'm:25', from: a@b.c, security: ssl}\n    keys:", 1), "apps[0].email"},
 		"sms":             {strings.Replace(minimal, "    keys:", "    sms: {}\n    keys:", 1), "apps[0].sms"},
 		"countries":       {strings.Replace(minimal, "    keys:", "    sms_countries: [\"86\"]\n    keys:", 1), "apps[0].sms_countries[0]"},
 		"apns":            {strings.Replace(minimal, "    keys:", "    push: {apns: {}}\n    keys:", 1), "apps[0].push.apns"},

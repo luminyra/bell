@@ -10,8 +10,10 @@ import (
 
 	"github.com/luminyra/bell/api/event"
 	bellv1 "github.com/luminyra/bell/api/gen/go/bell/v1"
+	"github.com/luminyra/bell/internal/adapter/channels"
 	"github.com/luminyra/bell/internal/adapter/outbound"
 	"github.com/luminyra/bell/internal/adapter/persistence/migrations"
+	"github.com/luminyra/bell/internal/adapter/sms"
 	"github.com/luminyra/bell/internal/application/notifications"
 	"github.com/luminyra/bell/internal/port/hook"
 	"github.com/luminyra/bell/internal/port/rpc"
@@ -73,6 +75,9 @@ func registerService(c *ioc.Container) {
 			if len(cfg.Ward.Texts.Secrets) > 0 {
 				routes["POST "+cfg.Ward.Texts.Path] = wardTexts(cfg, service, logger)
 			}
+			if h := twilioReports(cfg, service, logger); len(h.Apps) > 0 {
+				routes["POST /hooks/sms/twilio/{app}"] = h
+			}
 			internal := lifecycle.InternalServer(cfg.Internal.Addr, routes)
 			addrs["internal"] = internal.Addr
 			lifecycle.Add(srv.Serve("internal", internal))
@@ -101,6 +106,17 @@ func registerService(c *ioc.Container) {
 				})
 			}),
 		)
+		if pollers := smsPollers(cfg, c.Need[*channels.Senders]()); len(pollers) > 0 {
+			lifecycle.Add(srv.Worker("sms-reports", func(ctx context.Context) error {
+				return every(ctx, cfg.Reports.Every, func(ctx context.Context) {
+					for app, p := range pollers {
+						if _, err := service.PollSMS(ctx, app, p, cfg.Reports.Window, cfg.Reports.Batch); err != nil {
+							logger.WarnContext(ctx, "sms reports not polled", slog.String("app", app), slog.Any("error", err))
+						}
+					}
+				})
+			}))
+		}
 		if cfg.Events.Enabled {
 			nc := c.Need[natsConn]()
 			lifecycle.Check("nats", func(context.Context) error {
@@ -139,6 +155,46 @@ func wardTexts(cfg Config, service *notifications.Service, logger *slog.Logger) 
 		}
 	}
 	return h
+}
+
+// twilioReports takes the status callbacks of the apps whose Twilio
+// account has a status_callback.
+func twilioReports(cfg Config, service *notifications.Service, logger *slog.Logger) *hook.TwilioReports {
+	h := &hook.TwilioReports{Reporter: service, Apps: map[string]hook.TwilioApp{}, Logger: logger}
+	for _, a := range cfg.Apps {
+		if a.SMS != nil && a.SMS.Twilio != nil && a.SMS.Twilio.StatusCallback != "" {
+			h.Apps[a.ID] = hook.TwilioApp{URL: a.SMS.Twilio.StatusCallback, AuthToken: a.SMS.Twilio.CallbackToken()}
+		}
+	}
+	return h
+}
+
+// smsPollers are the SMS providers to ask about delivery reports: those of
+// Alibaba Cloud and Tencent Cloud, and Twilio's without a status callback.
+func smsPollers(cfg Config, senders *channels.Senders) map[string]sms.Poller {
+	out := map[string]sms.Poller{}
+	for _, a := range cfg.Apps {
+		p, ok := senders.Apps[a.ID].SMS.(sms.Poller)
+		if !ok || a.SMS != nil && a.SMS.Twilio != nil && a.SMS.Twilio.StatusCallback != "" {
+			continue
+		}
+		out[a.ID] = p
+	}
+	return out
+}
+
+// every runs fn every so often until ctx ends.
+func every(ctx context.Context, d time.Duration, fn func(context.Context)) error {
+	ticker := time.NewTicker(d)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-ticker.C:
+			fn(ctx)
+		}
+	}
 }
 
 // newServer serves bell's API over gRPC and HTTP/JSON.

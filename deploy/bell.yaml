@@ -16,13 +16,16 @@ apps:
     # Mail through the Mailpit of compose.yaml, shown on localhost:8025.
     email:
       addr: mailpit:1025
-      security: none
+      security: none              # starttls (the default), tls or none
       from: "Example <noreply@example.com>"
     # Texts through one of aliyun, tencent or twilio.
     # sms:
     #   aliyun: {access_key_id: ..., access_key_secret: ..., sign_name: ...}
     #   tencent: {secret_id: ..., secret_key: ..., sdk_app_id: ..., sign_name: ...}
     #   twilio: {account_sid: AC..., password: ..., from: "+15005550006"}
+    #   # Signed delivery reports instead of polling; the URL must reach
+    #   # bell's internal listener at /hooks/sms/twilio/<app id>.
+    #   #   status_callback: https://bell.example.com/hooks/sms/twilio/example
     # sms_countries: ["+86"]
     # Push, as lark's apps configure it; the devices come from ward.
     push: {}
@@ -86,6 +89,9 @@ events:
 
 nats:
   url: nats://nats:4222
+
+# How SMS delivery reports are polled.
+# reports: {every: 1m, window: 48h, batch: 100}
 
 http:
   addr: :8080

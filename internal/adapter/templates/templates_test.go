@@ -18,6 +18,7 @@ order:
     email:
       subject: "Order {order} shipped"
       text: "Your order {order} is on its way with {carrier}."
+      html: "<p>Your order <b>{order}</b> is on its way with {carrier}.</p>"
     push:
       title: "Order {order} shipped"
       body: "It is on its way."
@@ -87,14 +88,17 @@ func TestLoadAndRender(t *testing.T) {
 	if s.Locale("fr", "zh-CN") != "zh-CN" || s.Locale() != "en" || s.Locale("zh-Hans-CN") != "zh-CN" {
 		t.Errorf("Locale: %s %s", s.Locale("fr", "zh-CN"), s.Locale())
 	}
-	data := map[string]string{"order": "A-1", "carrier": "DHL"}
+	data := map[string]string{"order": "A-1", "carrier": "<script>D&L</script>"}
 	for _, c := range []struct {
 		locale  string
 		channel notify.Channel
 		t       templates.Template
 		want    templates.Content
 	}{
-		{"en", notify.Email, shipped, templates.Content{Subject: "Order A-1 shipped", Text: "Your order A-1 is on its way with DHL."}},
+		{"en", notify.Email, shipped, templates.Content{
+			Subject: "Order A-1 shipped", Text: "Your order A-1 is on its way with <script>D&L</script>.",
+			HTML: "<p>Your order <b>A-1</b> is on its way with &lt;script&gt;D&amp;L&lt;/script&gt;.</p>",
+		}},
 		{"en", notify.SMS, shipped, templates.Content{Text: "Order A-1 shipped."}},
 		{"en", notify.Push, shipped, templates.Content{Title: "Order A-1 shipped", Body: "It is on its way."}},
 		{"zh-CN", notify.Push, shipped, templates.Content{Title: "订单 A-1 已发货", Body: "It is on its way."}},

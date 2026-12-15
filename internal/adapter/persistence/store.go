@@ -196,6 +196,37 @@ func (s *Store) Delivery(ctx context.Context, id string) (notify.Delivery, error
 	return po.domain(), err
 }
 
+// SMSByProvider returns the text of app that the provider calls id and
+// that waits for its report, or notify.ErrNotFound.
+func (s *Store) SMSByProvider(ctx context.Context, app, id string) (notify.Delivery, error) {
+	po, err := s.db.Get[deliveryPO](ctx, `
+		SELECT d.`+strings.ReplaceAll(deliveryColumns, ", ", ", d.")+` FROM deliveries d JOIN notifications n ON n.id = d.notification_id
+		WHERE d.provider_id = @provider AND d.channel = 'sms' AND d.state = 'sent' AND n.app_id = @app`,
+		cask.Args{"provider": id, "app": app})
+	if errors.Is(err, cask.ErrNotFound) {
+		return notify.Delivery{}, notify.ErrNotFound
+	}
+	return po.domain(), err
+}
+
+// SentSMS returns up to limit texts of app that wait for their report and
+// were sent since since, the oldest first.
+func (s *Store) SentSMS(ctx context.Context, app string, since time.Time, limit int) ([]notify.Delivery, error) {
+	pos, err := s.db.List[deliveryPO](ctx, `
+		SELECT d.`+strings.ReplaceAll(deliveryColumns, ", ", ", d.")+` FROM deliveries d JOIN notifications n ON n.id = d.notification_id
+		WHERE d.provider_id <> '' AND d.channel = 'sms' AND d.state = 'sent' AND n.app_id = @app AND d.updated_at >= @since
+		ORDER BY d.updated_at, d.id LIMIT @limit`,
+		cask.Args{"app": app, "since": since, "limit": limit})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]notify.Delivery, len(pos))
+	for i, po := range pos {
+		out[i] = po.domain()
+	}
+	return out, nil
+}
+
 func (s *Store) SaveDelivery(ctx context.Context, d notify.Delivery) error {
 	_, err := s.db.Exec(ctx, `
 		UPDATE deliveries SET state = @state, reason = @reason, error = @error, attempts = @attempts,

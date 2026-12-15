@@ -43,6 +43,8 @@ CREATE TABLE deliveries (
 );
 
 CREATE INDEX deliveries_notification ON deliveries (notification_id, created_at, id);
+-- Texts that wait for the provider's delivery report.
+CREATE INDEX deliveries_reports ON deliveries (provider_id) WHERE channel = 'sms' AND state = 'sent';
 
 -- Users' inboxes. An item's ID is that of its delivery.
 CREATE TABLE inbox_items (
