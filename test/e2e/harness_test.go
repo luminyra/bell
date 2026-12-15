@@ -225,40 +225,35 @@ func (r *receiver) add(s string) error {
 
 // wait waits for an event whose description starts with prefix, and
 // forgets it.
-func (r *receiver) wait(t testing.TB, prefix string) string {
+func (r *receiver) wait(t testing.TB, prefix string) {
 	t.Helper()
-	var found string
 	eventually(t, "webhook event "+prefix, func() bool {
 		r.mu.Lock()
 		defer r.mu.Unlock()
 		for i, s := range r.events {
 			if strings.HasPrefix(s, prefix) {
-				found = s
 				r.events = slices.Delete(r.events, i, i+1)
 				return true
 			}
 		}
 		return false
 	})
-	return found
 }
 
 // env is a running bell with its dependencies.
 type env struct {
-	t        testing.TB
-	ward     *wardtest.Server
-	signer   *seal.Signer
-	mail     mailer
-	text     texter
-	push     *pusher
-	hook     *receiver
-	hookURL  string
-	textKey  hail.Secret
-	addrs    map[string]net.Addr
-	client   *bellsdk.Client
-	nc       *natsgo.Conn
-	log      *logBuffer
-	shopUser string
+	t       testing.TB
+	ward    *wardtest.Server
+	signer  *seal.Signer
+	mail    mailer
+	text    texter
+	push    *pusher
+	hook    *receiver
+	textKey hail.Secret
+	addrs   map[string]net.Addr
+	client  *bellsdk.Client
+	nc      *natsgo.Conn
+	log     *logBuffer
 }
 
 const english = `
@@ -316,16 +311,14 @@ func start(t testing.TB) *env {
 	hookSecret := hail.NewSecret()
 	handler, err := bellsdk.Webhook{
 		Secrets: []string{hookSecret.Encode()},
-		Events: bellsdk.Events{
-			Notification: func(_ context.Context, m event.Message[event.NotificationData]) error {
-				return e.hook.add("notification " + m.Data.Template + " " + m.Data.Title + " " + m.Data.Body)
-			},
-			InboxCreated: func(_ context.Context, m event.Message[event.InboxItemData]) error {
-				return e.hook.add("inbox.created " + m.Data.UserID + " " + m.Data.Title + " " + strconv.FormatInt(m.Data.UnreadCount, 10))
-			},
-			DeliveryFinished: func(_ context.Context, m event.Message[event.DeliveryData]) error {
-				return e.hook.add("delivery.finished " + m.Data.NotificationID + " " + m.Data.Channel + " " + m.Data.State + " " + m.Data.Reason)
-			},
+		Notification: func(_ context.Context, m event.Message[event.NotificationData]) error {
+			return e.hook.add("notification " + m.Data.Template + " " + m.Data.Title + " " + m.Data.Body)
+		},
+		InboxCreated: func(_ context.Context, m event.Message[event.InboxItemData]) error {
+			return e.hook.add("inbox.created " + m.Data.UserID + " " + m.Data.Title + " " + strconv.FormatInt(m.Data.UnreadCount, 10))
+		},
+		DeliveryFinished: func(_ context.Context, m event.Message[event.DeliveryData]) error {
+			return e.hook.add("delivery.finished " + m.Data.NotificationID + " " + m.Data.Channel + " " + m.Data.State + " " + m.Data.Reason)
 		},
 	}.Handler()
 	if err != nil {

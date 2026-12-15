@@ -108,7 +108,7 @@ func do(client *http.Client, req *http.Request) (int, []byte, error) {
 	if err != nil {
 		return 0, nil, fmt.Errorf("sms: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
 		return resp.StatusCode, nil, fmt.Errorf("sms: read response: %w", err)

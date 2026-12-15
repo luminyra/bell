@@ -39,7 +39,7 @@ const MaxOptOuts = 100
 // ErrInvalid.
 func (p Preferences) Validate() error {
 	if len(p.Locale) > 35 || strings.ContainsFunc(p.Locale, func(r rune) bool {
-		return !(r == '-' || r == '_' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9')
+		return r != '-' && r != '_' && (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && (r < '0' || r > '9')
 	}) {
 		return Invalid("locale", "The locale must be a language tag such as zh-CN.")
 	}

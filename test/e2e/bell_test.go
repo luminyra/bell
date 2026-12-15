@@ -282,7 +282,7 @@ func TestBell(t *testing.T) {
 	})
 
 	t.Run("refusals", func(t *testing.T) {
-		code := func(err error) codes.Code { return status.Code(err) }
+		code := status.Code
 		if _, _, err := e.client.Send(ctx, bellsdk.Message{UserID: "x", Template: "nope"}); code(err) != codes.NotFound {
 			t.Errorf("unknown template: %v", err)
 		}
@@ -325,7 +325,7 @@ func TestBell(t *testing.T) {
 			t.Fatal(err)
 		}
 		_ = resp.Body.Close()
-		if resp.StatusCode != 200 {
+		if resp.StatusCode != http.StatusOK {
 			t.Errorf("a backend over HTTP: %d", resp.StatusCode)
 		}
 	})
@@ -366,12 +366,13 @@ func TestBell(t *testing.T) {
 
 	t.Run("health", func(t *testing.T) {
 		for _, path := range []string{"/livez", "/readyz", "/metrics"} {
-			resp, err := http.Get("http://" + e.addrs["internal"].String() + path)
+			req, _ := http.NewRequestWithContext(ctx, http.MethodGet, "http://"+e.addrs["internal"].String()+path, nil)
+			resp, err := http.DefaultClient.Do(req)
 			if err != nil {
 				t.Fatal(err)
 			}
 			_ = resp.Body.Close()
-			if resp.StatusCode != 200 {
+			if resp.StatusCode != http.StatusOK {
 				t.Errorf("%s: %d", path, resp.StatusCode)
 			}
 		}
