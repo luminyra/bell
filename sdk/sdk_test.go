@@ -205,26 +205,24 @@ func TestWebhook(t *testing.T) {
 	handler, err := bell.Webhook{
 		Secrets: []string{raw},
 		Logger:  slog.New(slog.NewTextHandler(io.Discard, nil)),
-		Events: bell.Events{
-			InboxCreated: func(_ context.Context, m event.Message[event.InboxItemData]) error {
-				got = append(got, m.ID+" "+m.Data.Title)
-				if fail {
-					return errors.New("down")
-				}
-				return nil
-			},
-			InboxRead: func(_ context.Context, m event.Message[event.InboxReadData]) error {
-				got = append(got, "read "+strconv.FormatInt(m.Data.UnreadCount, 10))
-				return nil
-			},
-			DeliveryFinished: func(_ context.Context, m event.Message[event.DeliveryData]) error {
-				got = append(got, m.Data.Channel+" "+m.Data.State)
-				return nil
-			},
-			Notification: func(_ context.Context, m event.Message[event.NotificationData]) error {
-				got = append(got, "notification "+m.Data.Body)
-				return nil
-			},
+		InboxCreated: func(_ context.Context, m event.Message[event.InboxItemData]) error {
+			got = append(got, m.ID+" "+m.Data.Title)
+			if fail {
+				return errors.New("down")
+			}
+			return nil
+		},
+		InboxRead: func(_ context.Context, m event.Message[event.InboxReadData]) error {
+			got = append(got, "read "+strconv.FormatInt(m.Data.UnreadCount, 10))
+			return nil
+		},
+		DeliveryFinished: func(_ context.Context, m event.Message[event.DeliveryData]) error {
+			got = append(got, m.Data.Channel+" "+m.Data.State)
+			return nil
+		},
+		Notification: func(_ context.Context, m event.Message[event.NotificationData]) error {
+			got = append(got, "notification "+m.Data.Body)
+			return nil
 		},
 	}.Handler()
 	if err != nil {

@@ -53,15 +53,13 @@ func ExampleClient_ListInbox() {
 
 func ExampleWebhook() {
 	handler, err := bell.Webhook{
-		Events: bell.Events{
-			DeliveryFinished: func(_ context.Context, m event.Message[event.DeliveryData]) error {
-				log.Printf("%s by %s: %s %s", m.Data.NotificationID, m.Data.Channel, m.Data.State, m.Data.Reason)
-				return nil
-			},
-			InboxCreated: func(_ context.Context, m event.Message[event.InboxItemData]) error {
-				log.Printf("tell %s: %s (%d unread)", m.Data.UserID, m.Data.Title, m.Data.UnreadCount)
-				return nil
-			},
+		DeliveryFinished: func(_ context.Context, m event.Message[event.DeliveryData]) error {
+			log.Printf("%s by %s: %s %s", m.Data.NotificationID, m.Data.Channel, m.Data.State, m.Data.Reason)
+			return nil
+		},
+		InboxCreated: func(_ context.Context, m event.Message[event.InboxItemData]) error {
+			log.Printf("tell %s: %s (%d unread)", m.Data.UserID, m.Data.Title, m.Data.UnreadCount)
+			return nil
 		},
 		// The app's webhook.secrets in bell's configuration.
 		Secrets: []string{"whsec_c2VjcmV0c2VjcmV0c2VjcmV0c2VjcmV0"},
