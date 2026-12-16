@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/luminyra/bell/internal/application/notifications"
+	"github.com/luminyra/trans/rpc"
 	userv1 "github.com/luminyra/ward/api/gen/go/ward/user/v1"
 	wardsdk "github.com/luminyra/ward/sdk"
 	"google.golang.org/grpc/codes"
@@ -36,13 +37,14 @@ type Client struct {
 
 var _ notifications.Directory = (*Client)(nil)
 
-// Dial returns a client of the ward that cfg names, or one without ward when
-// cfg has no secret key. It connects when first used.
-func Dial(cfg wardsdk.ClientConfig, timeout time.Duration) (*Client, error) {
+// Dial returns a client of the ward that cfg names over a connection with
+// opts, or one without ward when cfg has no secret key. It connects when
+// first used.
+func Dial(cfg wardsdk.ClientConfig, opts rpc.ClientOptions, timeout time.Duration) (*Client, error) {
 	if len(cfg.SecretKeys) == 0 {
 		return &Client{timeout: timeout}, nil
 	}
-	api, err := wardsdk.Dial(cfg)
+	api, err := wardsdk.Connect(cfg, opts)
 	if err != nil {
 		return nil, err
 	}

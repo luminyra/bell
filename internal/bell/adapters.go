@@ -21,6 +21,8 @@ import (
 	"github.com/luminyra/bell/internal/adapter/ward"
 	"github.com/luminyra/bell/internal/application/notifications"
 	"github.com/luminyra/cask"
+	"github.com/luminyra/disc"
+	discovery "github.com/luminyra/disc/consul"
 	"github.com/luminyra/dove"
 	dovenats "github.com/luminyra/dove/nats"
 	"github.com/luminyra/dove/outbox"
@@ -31,6 +33,7 @@ import (
 	"github.com/luminyra/obs/otelcask"
 	"github.com/luminyra/obs/otelhail"
 	"github.com/luminyra/obs/otelresil"
+	"github.com/luminyra/obs/oteltrans"
 	"github.com/luminyra/obs/telemetry"
 	"github.com/luminyra/resil"
 	"github.com/luminyra/srv"
@@ -121,12 +124,22 @@ func registerAdapters(c *ioc.Container) {
 		}
 		return set, nil
 	})
+	c.Provide(func(c *ioc.Container) (membership, error) {
+		d, a, err := discovery.Join(c.Need[Config]().Discovery, "bell", nil, c.Need[*slog.Logger]())
+		if err != nil {
+			return membership{}, srv.UsageError(fmt.Errorf("discovery: %w", err))
+		}
+		return membership{discoverer: d, announcer: a}, nil
+	})
 	c.Provide(func(c *ioc.Container) (*ward.Client, error) {
 		cfg, o := c.Need[Config](), c.Need[Options]()
 		if o.Ward != nil {
 			return ward.New(o.Ward, cfg.SecretKeys(), cfg.Ward.Timeout), nil
 		}
-		client, err := ward.Dial(wardsdk.ClientConfig{Address: cfg.Ward.Address, SecretKeys: cfg.SecretKeys(), Insecure: cfg.Ward.Insecure}, cfg.Ward.Timeout)
+		opts := oteltrans.Client(c.Need[*telemetry.Instruments](), oteltrans.ClientConfig{
+			Name: "ward", Discoverer: c.Need[membership]().discoverer, Timeout: cfg.Ward.Timeout, Metrics: c.Need[*otelresil.Metrics](),
+		})
+		client, err := ward.Dial(wardsdk.ClientConfig{Address: cfg.Ward.Address, SecretKeys: cfg.SecretKeys(), Insecure: cfg.Ward.Insecure}, opts, cfg.Ward.Timeout)
 		if err != nil {
 			return nil, fmt.Errorf("ward: %w", err)
 		}
@@ -276,4 +289,12 @@ func pushRouter(a App) (*beam.Router, error) {
 		senders["wns"] = s
 	}
 	return &beam.Router{Senders: senders}, nil
+}
+
+// membership is bell's place in service discovery: the discoverer of the
+// disc:/// addresses it calls, and the announcer of its own, each nil
+// without discovery.
+type membership struct {
+	discoverer disc.Discoverer
+	announcer  *disc.Announcer
 }

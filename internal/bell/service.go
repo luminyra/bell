@@ -1,6 +1,7 @@
 package bell
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log/slog"
@@ -65,6 +66,12 @@ func registerService(c *ioc.Container) {
 		service := c.Need[*notifications.Service]()
 		life := cfg.Lifecycle
 		life.Logger = logger
+		announcer := c.Need[membership]().announcer
+		if announcer != nil && life.WithdrawTimeout == 0 {
+			// The announcer withdraws the registration before the service
+			// drains, within its own timeout.
+			life.WithdrawTimeout = cmp.Or(cfg.Discovery.Announce.Timeout, 5*time.Second)
+		}
 		lifecycle := srv.New(life)
 		lifecycle.Check("postgres", db.Ping)
 		s := &Service{lifecycle: lifecycle, logger: logger}
@@ -128,6 +135,10 @@ func registerService(c *ioc.Container) {
 			lifecycle.Add(srv.Serve("events", newEventRelay(c)))
 		}
 		lifecycle.Add(srv.Serve("server", server))
+		if announcer != nil {
+			// Last, so that the registration is withdrawn first.
+			lifecycle.Add(srv.Serve("announce", announcer))
+		}
 		started := c.Need[Options]().Started
 		lifecycle.Add(srv.Hook("started", func(context.Context) error {
 			bound := map[string]net.Addr{}

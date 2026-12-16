@@ -251,14 +251,17 @@ Every setting is in [deploy/bell.toml](deploy/bell.toml) and can be set with a `
 |---|---|
 | `apps` | Each app: `id`, backend `keys`, ward `secret_key`, `default_locale`, `email`, `sms`, `sms_countries`, `push`, `webhook` |
 | `auth` | ward's `issuer`, `jwks_url`, and quay's `gateway_secrets` |
-| `ward` | ward's gRPC `address`, and `texts` for its `sms.url` |
+| `ward` | ward's gRPC `address` (`host:port`, or `disc:///ward` with `discovery`), its `timeout`, and `texts` for its `sms.url` |
 | `templates`, `limits` | As above |
 | `database`, `nats`, `events` | Storage and events |
 | `delivery`, `webhooks`, `retention` | Relays, retries and cleanup |
 | `reports` | How often, how far back and how many SMS delivery reports are polled |
 | `http`, `grpc`, `internal`, `log`, `telemetry` | Listeners and observability through [obs](https://github.com/luminyra/obs) |
+| `discovery` | Registers bell's gRPC `address` in Consul while it is ready, and resolves `ward.address = "disc:///ward"`, through [disc](https://github.com/luminyra/disc) |
 
 `bell check -config bell.toml` validates the configuration and the templates.
+
+Calls to ward carry the trace of the request, get `ward.timeout` as their deadline, retry idempotent methods that ward reports unavailable, and stop for a while when ward keeps failing; `resil.*` metrics record the retries and the breaker.
 
 ## Limitations
 

@@ -31,6 +31,7 @@ import (
 	"github.com/luminyra/codec/toml"
 	"github.com/luminyra/conf"
 	"github.com/luminyra/conf/consul"
+	discovery "github.com/luminyra/disc/consul"
 	dovenats "github.com/luminyra/dove/nats"
 	"github.com/luminyra/dove/smtp"
 	"github.com/luminyra/hail"
@@ -65,6 +66,9 @@ type Config struct {
 	Log       sl.Config           `toml:"log" env:"LOG" reload:"restart"`
 	Telemetry telemetry.Config    `toml:"telemetry" env:"TELEMETRY" reload:"restart"`
 	Lifecycle srv.Config          `toml:"lifecycle" env:"LIFECYCLE" reload:"restart"`
+	// Discovery registers bell's gRPC address in Consul while it is ready,
+	// and resolves a disc:///ward address.
+	Discovery discovery.ServiceConfig `toml:"discovery" env:"DISCOVERY" reload:"restart"`
 }
 
 // App is a ward app that bell serves.
@@ -180,8 +184,8 @@ type Auth struct {
 
 // Ward is where bell looks users up, and where ward's texts come from.
 type Ward struct {
-	// Address is ward's gRPC address, host:port. Required when an app has a
-	// secret key.
+	// Address is ward's gRPC address, host:port, or disc:///ward with
+	// discovery.enabled. Required when an app has a secret key.
 	Address string `toml:"address" env:"ADDRESS"`
 	// Insecure calls ward without TLS, inside a private network only.
 	Insecure bool          `toml:"insecure" env:"INSECURE"`
@@ -395,6 +399,20 @@ func (p *problems) address(field, addr string) {
 	}
 }
 
+// target checks the address of a service that bell calls: host:port, or a
+// disc:/// name when discovery resolves it.
+func (p *problems) target(field, addr string, discovered bool) {
+	name, ok := strings.CutPrefix(addr, "disc:///")
+	switch {
+	case !ok:
+		p.address(field, addr)
+	case !discovered:
+		p.add(field, "disc:/// needs discovery.enabled")
+	case name == "" || strings.ContainsAny(name, "/?#"):
+		p.add(field, "must be disc:/// and a service name")
+	}
+}
+
 func at(list string, i int) string { return list + "[" + strconv.Itoa(i) + "]" }
 
 // Validate reports every invalid setting at once, as a *veto.Error.
@@ -408,7 +426,7 @@ func (c *Config) Validate() error {
 		c.validateApp(&p, at("apps", i), a, seen, keys)
 	}
 	if len(c.SecretKeys()) > 0 {
-		p.address("ward.address", c.Ward.Address)
+		p.target("ward.address", c.Ward.Address, c.Discovery.Enabled)
 	}
 	if c.Ward.Timeout <= 0 {
 		p.add("ward.timeout", "must be positive")
