@@ -8,9 +8,8 @@ import (
 	"time"
 
 	bellv1 "github.com/luminyra/bell/api/gen/go/bell/v1"
+	"github.com/luminyra/trans/rpc"
 	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials"
-	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -25,8 +24,8 @@ const (
 
 // ClientConfig says how a backend reaches bell.
 type ClientConfig struct {
-	// Address is bell's gRPC address, host:port.
-	Address string `toml:"address" json:"address" env:"ADDRESS" required:"true" usage:"bell's gRPC address, host:port"`
+	// Address is bell's gRPC address: host:port, or disc:///bell with a discoverer.
+	Address string `toml:"address" json:"address" env:"ADDRESS" required:"true" usage:"bell's gRPC address, host:port or disc:///bell"`
 	// Key is one of the app's bk_ keys in bell's configuration.
 	Key string `toml:"key" json:"key" env:"KEY" secret:"true" required:"true" usage:"the app's bk_ key"`
 	// Insecure connects without TLS, inside a private network only: the key
@@ -46,19 +45,31 @@ type Client struct {
 }
 
 // Dial returns a client of the bell that cfg names. It connects when first
-// used. opts add to the connection, such as interceptors.
+// used. opts add to the connection, such as interceptors. Statuses come back
+// as bell returned them.
 func Dial(cfg ClientConfig, opts ...grpc.DialOption) (*Client, error) {
+	return Connect(cfg, rpc.ClientOptions{DialOptions: opts, TrustStatus: true})
+}
+
+// Connect returns a client of the bell that cfg names over a connection that
+// github.com/luminyra/trans/rpc dials with opts. It connects when first
+// used. cfg.Address may be disc:///bell when opts.Discoverer can resolve it,
+// and opts carry the interceptors and stats handlers of the calls, such as
+// those that github.com/luminyra/obs/oteltrans.Client returns. The calls
+// use TLS, from opts.TLS when it is set, unless cfg.Insecure.
+func Connect(cfg ClientConfig, opts rpc.ClientOptions) (*Client, error) {
 	if cfg.Address == "" {
 		return nil, errors.New("bell: Address is required")
 	}
 	if !strings.HasPrefix(cfg.Key, "bk_") {
 		return nil, errors.New("bell: Key must be one of the app's keys, starting with bk_")
 	}
-	transport := credentials.NewTLS(&tls.Config{MinVersion: tls.VersionTLS12})
 	if cfg.Insecure {
-		transport = insecure.NewCredentials()
+		opts.TLS = nil
+	} else if opts.TLS == nil {
+		opts.TLS = &tls.Config{MinVersion: tls.VersionTLS12}
 	}
-	conn, err := grpc.NewClient(cfg.Address, append([]grpc.DialOption{grpc.WithTransportCredentials(transport)}, opts...)...)
+	conn, err := rpc.Dial(cfg.Address, opts)
 	if err != nil {
 		return nil, err
 	}

@@ -16,9 +16,11 @@ import (
 	"github.com/luminyra/bell/api/event"
 	bellv1 "github.com/luminyra/bell/api/gen/go/bell/v1"
 	bell "github.com/luminyra/bell/sdk"
+	"github.com/luminyra/disc"
 	"github.com/luminyra/dove"
 	"github.com/luminyra/hail"
 	"github.com/luminyra/resil"
+	"github.com/luminyra/trans/rpc"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/metadata"
 )
@@ -310,5 +312,34 @@ func TestDove(t *testing.T) {
 	}
 	if bell.Subjects("", "") != "bell.events.>" || bell.Subjects("acme.bell", "shop") != "acme.bell.shop.>" {
 		t.Error("Subjects")
+	}
+}
+
+// Connect reaches bell through a disc:/// target.
+func TestConnect(t *testing.T) {
+	var lc net.ListenConfig
+	listener, err := lc.Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	server, calls := grpc.NewServer(), make(chan call, 1)
+	bellv1.RegisterInboxServiceServer(server, fake{calls: calls})
+	go func() { _ = server.Serve(listener) }()
+	t.Cleanup(server.Stop)
+	client, err := bell.Connect(bell.ClientConfig{Address: "disc:///bell", Key: "bk_shop", Insecure: true}, rpc.ClientOptions{
+		Discoverer: disc.NewStatic(disc.Instance{Service: "bell", Addr: listener.Addr().String()}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = client.Close() })
+	if _, err := client.UnreadCount(t.Context(), "u"); err != nil {
+		t.Fatal(err)
+	}
+	if c := <-calls; strings.Join(c.md.Get("authorization"), "|") != "Bearer bk_shop" {
+		t.Errorf("as %v", c.md)
+	}
+	if _, err := bell.Connect(bell.ClientConfig{Address: "disc:///bell", Key: "bk_shop"}, rpc.ClientOptions{}); err == nil {
+		t.Error("a disc:/// target without a discoverer")
 	}
 }

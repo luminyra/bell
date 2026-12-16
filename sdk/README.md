@@ -14,7 +14,7 @@ import bell "github.com/luminyra/bell/sdk"
 
 | To | Use |
 |---|---|
-| Call bell with one of the app's `bk_` keys | `Dial(ClientConfig)`, `Client.Notifications`, `Client.Inbox` |
+| Call bell with one of the app's `bk_` keys | `Dial(ClientConfig)`, `Connect(ClientConfig, rpc.ClientOptions)`, `Client.Notifications`, `Client.Inbox` |
 | Send a notification, once per idempotency key | `Client.Send(ctx, Message)` |
 | Look up what became of it | `Client.Notification` |
 | Read and change a user's inbox | `Client.ListInbox`, `UnreadCount`, `MarkRead`, `MarkAllRead`, or `ForUser` with the raw clients |
@@ -35,6 +35,8 @@ n, duplicate, err := client.Send(ctx, bell.Message{
 	IdempotencyKey: "order-shipped:" + order.ID,
 })
 ```
+
+`Connect` takes the options of [trans/rpc](https://github.com/luminyra/trans) instead of gRPC dial options: with a discoverer, `Address` may be `disc:///bell`, and [obs/oteltrans](https://github.com/luminyra/obs) `Client` adds tracing, a default deadline, retries of idempotent methods and a breaker.
 
 ```go
 handler, err := bell.Webhook{
