@@ -48,7 +48,7 @@ make dev                        # bell on :8080 (HTTP), :9090 (gRPC) and :9100 (
 Then send, with the app's key:
 
 ```sh
-curl -s localhost:8080/v1/notifications -H "Authorization: Bearer $BELL_KEY" -d '{
+curl -s localhost:8080/v1/notifications -H "Authorization: Bearer $BELL_KEY" -H "Content-Type: application/json" -d '{
   "recipient": {"userId": "the-user-id"},
   "template": "order.shipped",
   "data": {"order": "A-1042"},
