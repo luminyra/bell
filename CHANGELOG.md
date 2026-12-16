@@ -6,6 +6,19 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-16
+
+Released as `v0.5.0`.
+
+### Added
+
+- `[till]` turns till's events into notices to its customers. bell consumes till's JetStream stream (`TILL_EVENTS` on `till.events.>`) with a durable consumer its replicas share, and sends receipts for `payment.succeeded` and paid invoices, `refund.succeeded`, `invoice.payment_failed`, `subscription.trial_ending` and `subscription.canceled` by email, push and the inbox, once per event.
+- Built-in templates `till.payment.receipt`, `till.refund.succeeded`, `till.invoice.payment_failed`, `till.subscription.trial_ending` and `till.subscription.canceled`, in English and Simplified Chinese, in the new `billing` category that users may opt out of.
+
+### Changed
+
+- Requires till api/v0.3.0 and sdk/v0.5.0, obs oteldove/v0.2.1 and codec v0.5.0.
+
 ## [0.4.0] - 2026-12-16
 
 Released as `v0.4.0`.

@@ -44,6 +44,9 @@ func TestLoad(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if tl := cfg.Till; tl.Enabled || tl.Stream != "TILL_EVENTS" || tl.SubjectPrefix != "till.events" || tl.Group != "bell" || tl.Concurrency != 4 {
+		t.Errorf("till defaults: %+v", tl)
+	}
 	if cfg.Delivery.Concurrency != 4 || cfg.Ward.Texts.Path != "/hooks/ward/sms" || cfg.Templates.DefaultLocale != "en" || cfg.HTTP.Addr != ":8080" {
 		t.Errorf("defaults: %+v", cfg)
 	}
@@ -154,6 +157,11 @@ events = { enabled = true }
 		"webhooks":          {minimal + `webhooks = { lifetime = "-1s" }` + "\n", "webhooks"},
 		"events prefix":     {minimal + `events = { enabled = true, subject_prefix = "a.*" }` + "\n", "events.subject_prefix"},
 		"events stream":     {minimal + `events = { enabled = true, stream = "a.b" }` + "\n", "events.stream"},
+		"till prefix":       {minimal + `till = { enabled = true, subject_prefix = "a.>" }` + "\n", "till.subject_prefix"},
+		"till stream":       {minimal + `till = { enabled = true, stream = "" }` + "\n", "till.stream"},
+		"till group":        {minimal + `till = { enabled = true, group = "a b" }` + "\n", "till.group"},
+		"till events":       {minimal + `till = { enabled = true, events = ["payment.failed"] }` + "\n", "till.events[0]"},
+		"till concurrency":  {minimal + `till = { enabled = true, concurrency = 0 }` + "\n", "till.concurrency"},
 		"events":            {minimal + "events = { enabled = true, concurrency = 0 }\n", "events"},
 		"events app":        {strings.Replace(minimal, `id = "shop"`, `id = "shop.eu"`, 1) + "events = { enabled = true }\n", "apps[0].id"},
 		"retention":         {minimal + `retention = { every = "-1s" }` + "\n", "retention"},

@@ -63,8 +63,8 @@ var parts = map[notify.Channel][]string{
 	notify.Webhook: {"title", "body"},
 }
 
-// The built-in templates, which words ward's texts, and their texts in
-// English and Simplified Chinese.
+// The built-in templates, which word ward's texts and till's billing
+// notices, and their texts in English and Simplified Chinese.
 var (
 	//go:embed builtin
 	builtin embed.FS
@@ -75,7 +75,41 @@ var (
 	WardNotice = Template{Name: "ward.sms.notice", Category: "security", Channels: []notify.Channel{notify.SMS}}
 	// Security is the category of WardCode and WardNotice.
 	Security = Category{Name: "security", Required: true}
+
+	// The notices of till's events, in the billing category, by mail, push
+	// and the inbox.
+	//
+	// TillReceipt words a payment received: data amount, currency,
+	// description and payment.
+	TillReceipt = billing("till.payment.receipt")
+	// TillRefund words a refund made: data amount, currency, description
+	// and payment.
+	TillRefund = billing("till.refund.succeeded")
+	// TillPaymentFailed words an invoice of a subscription that could not
+	// be collected: data amount, currency, plan, url (the invoice's page)
+	// and next_attempt (a date, or empty when Stripe tries no more).
+	TillPaymentFailed = billing("till.invoice.payment_failed")
+	// TillTrialEnding words a trial that ends soon: data plan and
+	// trial_end, a date.
+	TillTrialEnding = billing("till.subscription.trial_ending")
+	// TillCanceled words a subscription that ended: data plan.
+	TillCanceled = billing("till.subscription.canceled")
+	// Billing is the category of the till templates. Users may opt out.
+	Billing = Category{Name: "billing"}
 )
+
+func billing(name string) Template {
+	return Template{Name: name, Category: Billing.Name, Channels: []notify.Channel{notify.Email, notify.Push, notify.Inbox}}
+}
+
+// builtins are the built-in templates by name.
+func builtins() map[string]Template {
+	out := map[string]Template{}
+	for _, t := range []Template{WardCode, WardNotice, TillReceipt, TillRefund, TillPaymentFailed, TillTrialEnding, TillCanceled} {
+		out[t.Name] = t
+	}
+	return out
+}
 
 // Set holds the templates and their texts.
 type Set struct {
@@ -123,8 +157,8 @@ func Load(opts Options, sources ...fs.FS) (*Set, error) {
 	s := &Set{
 		bundle:     bundle,
 		keys:       index,
-		templates:  map[string]Template{WardCode.Name: WardCode, WardNotice.Name: WardNotice},
-		categories: map[string]Category{Security.Name: Security},
+		templates:  builtins(),
+		categories: map[string]Category{Security.Name: Security, Billing.Name: Billing},
 	}
 	for _, c := range opts.Categories {
 		s.categories[c.Name] = c

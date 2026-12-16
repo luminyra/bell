@@ -6,9 +6,9 @@ require (
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/luminyra/beam v0.2.0
 	github.com/luminyra/bell/api v0.1.0
-	github.com/luminyra/bell/sdk v0.2.0
+	github.com/luminyra/bell/sdk v0.3.0
 	github.com/luminyra/cask v0.5.0
-	github.com/luminyra/codec v0.4.0
+	github.com/luminyra/codec v0.5.0
 	github.com/luminyra/conf v0.5.0
 	github.com/luminyra/conf/consul v0.5.0
 	github.com/luminyra/disc v0.4.0
@@ -22,6 +22,7 @@ require (
 	github.com/luminyra/hail v0.7.0
 	github.com/luminyra/ioc v0.2.0
 	github.com/luminyra/obs/otelcask v0.1.2
+	github.com/luminyra/obs/oteldove v0.2.1
 	github.com/luminyra/obs/otelhail v0.1.0
 	github.com/luminyra/obs/otelresil v0.2.0
 	github.com/luminyra/obs/oteltrans v0.2.0
@@ -30,6 +31,8 @@ require (
 	github.com/luminyra/seal v0.7.0
 	github.com/luminyra/sl v0.7.0
 	github.com/luminyra/srv v0.7.0
+	github.com/luminyra/till/api v0.3.0
+	github.com/luminyra/till/sdk v0.5.0
 	github.com/luminyra/trans v0.6.0
 	github.com/luminyra/trans/rest v0.4.0
 	github.com/luminyra/trans/rpc v0.5.1
@@ -93,8 +96,8 @@ require (
 	golang.org/x/text v0.45.0 // indirect
 	golang.org/x/time v0.16.0 // indirect
 	golang.org/x/tools v0.53.0 // indirect
-	google.golang.org/genproto/googleapis/api v0.0.0-20261208174415-ec42e8b014cb // indirect
-	google.golang.org/genproto/googleapis/rpc v0.0.0-20261202194610-22e8acf14972 // indirect
+	google.golang.org/genproto/googleapis/api v0.0.0-20261214173527-5f09e1c32006 // indirect
+	google.golang.org/genproto/googleapis/rpc v0.0.0-20261208174415-ec42e8b014cb // indirect
 )
 
 tool github.com/luminyra/cask/caskvet/cmd/caskvet

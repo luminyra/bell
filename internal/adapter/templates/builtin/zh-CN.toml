@@ -3,3 +3,65 @@ text = "【{app}】验证码 {code}，{minutes} 分钟内有效，请勿告诉�
 
 [ward.sms.notice.sms]
 text = "【{app}】您的账号已不再使用此手机号。如非本人操作，请联系我们。"
+
+# till 的账单通知。
+
+[till.payment.receipt.email]
+subject = "付款成功：{amount} {currency}"
+text = "我们已收到您为 {description} 支付的 {amount} {currency}。\n\n付款编号 {payment}。感谢您的支持。"
+
+[till.payment.receipt.push]
+title = "付款成功"
+body = "{description}：{amount} {currency}"
+
+[till.payment.receipt.inbox]
+title = "付款成功：{amount} {currency}"
+body = "用于 {description}，付款编号 {payment}。"
+
+[till.refund.succeeded.email]
+subject = "已退款 {amount} {currency}"
+text = "您为 {description} 支付的款项已退还 {amount} {currency}，银行入账可能需要几天。\n\n付款编号 {payment}。"
+
+[till.refund.succeeded.push]
+title = "已退款 {amount} {currency}"
+body = "{description}"
+
+[till.refund.succeeded.inbox]
+title = "已退款 {amount} {currency}"
+body = "您为 {description} 支付的款项已退还，银行入账可能需要几天。"
+
+[till.invoice.payment_failed.email]
+subject = "{plan} 订阅扣款失败"
+text = "您的 {plan} 订阅本期 {amount} {currency} 扣款失败。请在此支付账单或更换付款方式：\n\n{url}"
+
+[till.invoice.payment_failed.push]
+title = "扣款失败"
+body = "您的 {plan} 订阅本期 {amount} {currency} 扣款失败。"
+
+[till.invoice.payment_failed.inbox]
+title = "{plan} 订阅扣款失败"
+body = "本期 {amount} {currency} 扣款失败，请支付账单或更换付款方式：{url}"
+
+[till.subscription.trial_ending.email]
+subject = "您的 {plan} 试用将于 {trial_end} 结束"
+text = "您的 {plan} 试用将于 {trial_end} 结束，届时将扣除首期费用。如不想继续，请在此之前取消。"
+
+[till.subscription.trial_ending.push]
+title = "试用将于 {trial_end} 结束"
+body = "届时将扣除 {plan} 的首期费用。"
+
+[till.subscription.trial_ending.inbox]
+title = "您的 {plan} 试用将于 {trial_end} 结束"
+body = "届时将扣除首期费用，如不想继续，请在此之前取消。"
+
+[till.subscription.canceled.email]
+subject = "您的 {plan} 订阅已结束"
+text = "您的 {plan} 订阅已结束，随时可以重新订阅。"
+
+[till.subscription.canceled.push]
+title = "订阅已结束"
+body = "您的 {plan} 订阅已结束。"
+
+[till.subscription.canceled.inbox]
+title = "您的 {plan} 订阅已结束"
+body = "随时可以重新订阅。"

@@ -85,6 +85,15 @@ stream = "BELL_EVENTS"
 [nats]
 url = "nats://nats:4222"
 
+# Notices of till's events to its customers: receipts, refunds, failed
+# invoices, trials that end and subscriptions that ended.
+[till]
+enabled = false
+stream = "TILL_EVENTS"
+subject_prefix = "till.events"
+group = "bell"
+# events = ["invoice.*", "subscription.*"]
+
 # How SMS delivery reports are polled:
 #   [reports]
 #   every = "1m"

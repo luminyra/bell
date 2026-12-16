@@ -12,6 +12,7 @@ bell is the notification service of the Luminyra platform. Your backends ask it 
 - **Reliable.** Notifications and deliveries are stored with a transactional outbox, delivered after commit, and retried with backoff up to `delivery.max_attempts`. Rate limits per recipient or per app, shared across replicas, keep a bug from flooding anyone.
 - **Records.** Every delivery has a state, a reason, its attempts and the provider's ID. Backends read them with `GetNotification`, or hear of them as `delivery.finished` events.
 - **ward's texts.** bell serves ward's `sms.url`. ward posts its sign-in codes and notices, signed as Standard Webhooks, and bell words them in the user's language and texts them, with no change to ward.
+- **Billing notices from till.** bell reads [till](https://github.com/luminyra/till)'s events from NATS and tells customers of their receipts, refunds, failed invoices, trials that end and subscriptions that ended, so that no backend words billing mail.
 - **Events.** Inbox items, read marks and finished deliveries go to NATS JetStream and, if the app asks, to its webhook. The Go SDK receives both.
 
 <p align="center"><img src="https://images.luminyra.dev/luminyra/github/bell/cover.webp" alt="Envelopes fan out from a brass bell with a red bow." width="640"></p>
@@ -19,7 +20,7 @@ bell is the notification service of the Luminyra platform. Your backends ask it 
 ## Contents
 
 - [Status](#status) · [Quick start](#quick-start) · [Sending](#sending) · [Channels](#channels) · [Templates](#templates) · [Preferences](#preferences) · [Delivery](#delivery)
-- [The inbox](#the-inbox) · [Texts for ward](#texts-for-ward) · [Events](#events) · [API](#api) · [Go SDK](#go-sdk) · [Configuration](#configuration) · [Limitations](#limitations) · [Development](#development)
+- [The inbox](#the-inbox) · [Texts for ward](#texts-for-ward) · [Billing notices from till](#billing-notices-from-till) · [Events](#events) · [API](#api) · [Go SDK](#go-sdk) · [Configuration](#configuration) · [Limitations](#limitations) · [Development](#development)
 
 ## Status
 
@@ -202,6 +203,32 @@ secrets = ["whsec_…"]
 
 bell verifies each post, then sends `sms.code` with the `ward.sms.code` template and `sms.notice` with `ward.sms.notice`, in the language of ward's request, through the SMS provider of the app named in the post, until the code expires. ward's retries carry the same webhook ID and send nothing twice. Posts for apps that bell does not serve are acknowledged and dropped.
 
+## Billing notices from till
+
+[till](https://github.com/luminyra/till), the payment service, publishes its events to NATS JetStream. With `till.enabled`, bell consumes them from till's stream on bell's `nats`, once across its replicas, and tells the customer, a user of the ward app of the same ID, through the built-in templates of the `billing` category:
+
+| till event | Template | Data |
+|---|---|---|
+| `payment.succeeded`, `invoice.paid` (not a free invoice) | `till.payment.receipt` | `amount`, `currency`, `description`, `payment`, `purpose`, `reference` |
+| `refund.succeeded` | `till.refund.succeeded` | `amount`, `currency`, `description`, `payment`, `refund` |
+| `invoice.payment_failed` | `till.invoice.payment_failed` | `amount`, `currency`, `plan`, `url` (the invoice's page), `next_attempt`, `invoice`, `subscription` |
+| `subscription.trial_ending` | `till.subscription.trial_ending` | `plan`, `trial_end`, `subscription` |
+| `subscription.canceled` (not one that never started) | `till.subscription.canceled` | `plan`, `subscription` |
+
+```toml
+[nats]
+url = "nats://nats:4222"     # the NATS that till publishes to
+
+[till]
+enabled = true
+# stream = "TILL_EVENTS"         # till's events.stream
+# subject_prefix = "till.events" # till's events.subject_prefix
+# group = "bell"                 # the durable consumer of bell's replicas
+# events = ["invoice.*", "subscription.*"]   # default: all of the table
+```
+
+Amounts are written in the currency's major unit, as Stripe counts its decimals: 1999 USD is `19.99`, 1500 JPY is `1500`. Dates are days in UTC. The templates go by email, push and the inbox, in English and Simplified Chinese; a locale file or `[[templates.list]]` entry of the same name rewords them or changes their channels, and users may opt out of `billing`. Each event sends one notification, keyed `till:<event ID>`, so redeliveries send nothing twice. Events of apps bell does not serve are dropped. `description` is the payment's description, else the plan of a subscription's payment, else its reference.
+
 ## Events
 
 | Type | When |
@@ -251,6 +278,7 @@ Every setting is in [deploy/bell.toml](deploy/bell.toml) and can be set with a `
 |---|---|
 | `apps` | Each app: `id`, backend `keys`, ward `secret_key`, `default_locale`, `email`, `sms`, `sms_countries`, `push`, `webhook` |
 | `auth` | ward's `issuer`, `jwks_url`, and quay's `gateway_secrets` |
+| `till` | Notices of till's events: `enabled`, till's `stream` and `subject_prefix`, the consumer `group`, `events`, `concurrency` |
 | `ward` | ward's gRPC `address` (`host:port`, or `disc:///ward` with `discovery`), its `timeout`, and `texts` for its `sms.url` |
 | `templates`, `limits` | As above |
 | `database`, `nats`, `events` | Storage and events |

@@ -389,6 +389,9 @@ url = "%[12]s"
 [events]
 enabled = true
 
+[till]
+enabled = true
+
 [webhooks]
 allow_private_networks = true
 

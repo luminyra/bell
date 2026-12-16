@@ -27,6 +27,7 @@ import (
 	"github.com/luminyra/bell/internal/adapter/sms"
 	"github.com/luminyra/bell/internal/adapter/templates"
 	"github.com/luminyra/bell/internal/application/notifications"
+	tillport "github.com/luminyra/bell/internal/port/till"
 	"github.com/luminyra/cask"
 	"github.com/luminyra/codec/toml"
 	"github.com/luminyra/conf"
@@ -56,7 +57,10 @@ type Config struct {
 	Delivery  Delivery         `toml:"delivery" env:"DELIVERY" reload:"restart"`
 	Webhooks  Webhooks         `toml:"webhooks" env:"WEBHOOKS" reload:"restart"`
 	Events    Events           `toml:"events" env:"EVENTS" reload:"restart"`
-	// NATS carries the events, with events.enabled.
+	// Till words till's events as notices to its customers.
+	Till Till `toml:"till" env:"TILL" reload:"restart"`
+	// NATS carries bell's events, with events.enabled, and till's, with
+	// till.enabled.
 	NATS      dovenats.Connection `toml:"nats" env:"NATS" reload:"restart"`
 	Retention Retention           `toml:"retention" env:"RETENTION" reload:"restart"`
 	Reports   Reports             `toml:"reports" env:"REPORTS" reload:"restart"`
@@ -260,6 +264,27 @@ type Events struct {
 	Interval    time.Duration `toml:"interval" env:"INTERVAL" default:"500ms"`
 	Concurrency int           `toml:"concurrency" env:"CONCURRENCY" default:"2"`
 	Retention   time.Duration `toml:"retention" env:"RETENTION" default:"1h"`
+}
+
+// Till reads the events of till, the payment service, from its JetStream
+// stream on bell's NATS, and words those of the apps bell serves as notices
+// to the customer: receipts, refunds, failed invoices, trials that end and
+// subscriptions that ended.
+type Till struct {
+	Enabled bool `toml:"enabled" env:"ENABLED"`
+	// SubjectPrefix is till's events.subject_prefix.
+	SubjectPrefix string `toml:"subject_prefix" env:"SUBJECT_PREFIX" default:"till.events"`
+	// Stream is till's events.stream.
+	Stream string `toml:"stream" env:"STREAM" default:"TILL_EVENTS"`
+	// Group names the durable consumer that bell's replicas share.
+	Group string `toml:"group" env:"GROUP" default:"bell"`
+	// Events are the event types worded: exact, or a prefix ending in *.
+	// Empty is all of payment.succeeded, invoice.paid, refund.succeeded,
+	// invoice.payment_failed, subscription.trial_ending and
+	// subscription.canceled.
+	Events []string `toml:"events" env:"EVENTS"`
+	// Concurrency is how many events are handled at once.
+	Concurrency int `toml:"concurrency" env:"CONCURRENCY" default:"4"`
 }
 
 // Retention says how long records are kept.
@@ -484,6 +509,25 @@ func (c *Config) Validate() error {
 			if a.ID != "" && !validToken(a.ID) {
 				p.add(at("apps", i)+".id", "must be a NATS subject token, without '.', '*' or '>', with events on")
 			}
+		}
+	}
+	if t := c.Till; t.Enabled {
+		if !validSubject(t.SubjectPrefix) {
+			p.add("till.subject_prefix", "must be a NATS subject without wildcards")
+		}
+		if !validToken(t.Stream) {
+			p.add("till.stream", "must be a stream name without '.', '*', '>' or spaces")
+		}
+		if !validToken(t.Group) {
+			p.add("till.group", "must be a consumer name without '.', '*', '>' or spaces")
+		}
+		for i, e := range t.Events {
+			if !tillport.Known(e) {
+				p.add(at("till.events", i), "names no event type that bell words")
+			}
+		}
+		if t.Concurrency < 1 {
+			p.add("till.concurrency", "must be positive")
 		}
 	}
 	r := c.Retention

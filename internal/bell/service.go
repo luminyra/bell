@@ -18,12 +18,15 @@ import (
 	"github.com/luminyra/bell/internal/application/notifications"
 	"github.com/luminyra/bell/internal/port/hook"
 	"github.com/luminyra/bell/internal/port/rpc"
+	tillport "github.com/luminyra/bell/internal/port/till"
 	"github.com/luminyra/cask"
 	"github.com/luminyra/conf"
+	"github.com/luminyra/dove"
 	dovenats "github.com/luminyra/dove/nats"
 	"github.com/luminyra/dove/outbox"
 	"github.com/luminyra/hail"
 	"github.com/luminyra/ioc"
+	"github.com/luminyra/obs/oteldove"
 	"github.com/luminyra/obs/otelhail"
 	"github.com/luminyra/obs/otelresil"
 	"github.com/luminyra/obs/oteltrans"
@@ -124,7 +127,7 @@ func registerService(c *ioc.Container) {
 				})
 			}))
 		}
-		if cfg.Events.Enabled {
+		if cfg.Events.Enabled || cfg.Till.Enabled {
 			nc := c.Need[natsConn]()
 			lifecycle.Check("nats", func(context.Context) error {
 				if !nc.IsConnected() {
@@ -132,7 +135,12 @@ func registerService(c *ioc.Container) {
 				}
 				return nil
 			})
+		}
+		if cfg.Events.Enabled {
 			lifecycle.Add(srv.Serve("events", newEventRelay(c)))
+		}
+		if cfg.Till.Enabled {
+			lifecycle.Add(srv.Worker("till", newTillConsumer(c).Run))
 		}
 		lifecycle.Add(srv.Serve("server", server))
 		if announcer != nil {
@@ -255,6 +263,21 @@ func newEventRelay(c *ioc.Container) *outbox.Relay {
 		Retry:   c.Need[*otelresil.Metrics]().Retry("events", resil.Retry{Delay: 100 * time.Millisecond, MaxDelay: 30 * time.Second}),
 		Claimer: box.Claimer(), Logger: c.Need[baseLogger]().Logger,
 	})
+}
+
+// newTillConsumer words till's events as notices to its customers.
+func newTillConsumer(c *ioc.Container) *tillport.Consumer {
+	cfg, logger := c.Need[Config](), c.Need[*slog.Logger]()
+	t := cfg.Till
+	return &tillport.Consumer{
+		JS: c.Need[jetstream.JetStream](),
+		Config: tillport.Config{
+			Stream: t.Stream, SubjectPrefix: t.SubjectPrefix, Group: t.Group, Concurrency: t.Concurrency,
+			Middleware: []dove.Middleware{oteldove.Middleware(c.Need[*telemetry.Instruments]())},
+		},
+		Notices: &tillport.Notices{Sender: c.Need[*notifications.Service](), Apps: cfg.AppIDs(), Events: t.Events, Logger: logger},
+		Logger:  logger,
+	}
 }
 
 // newDispatcher posts the queued webhooks to the apps' endpoints and records

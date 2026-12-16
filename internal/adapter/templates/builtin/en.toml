@@ -6,3 +6,65 @@ text = "{app}: your code is {code}. It expires in {minutes} minutes. Do not shar
 
 [ward.sms.notice.sms]
 text = "{app}: your account no longer uses this phone number. If you did not change it, contact us."
+
+# till's billing notices.
+
+[till.payment.receipt.email]
+subject = "Payment received: {amount} {currency}"
+text = "We received your payment of {amount} {currency} for {description}.\n\nPayment {payment}. Thank you."
+
+[till.payment.receipt.push]
+title = "Payment received"
+body = "{amount} {currency} for {description}"
+
+[till.payment.receipt.inbox]
+title = "Payment received: {amount} {currency}"
+body = "For {description}. Payment {payment}."
+
+[till.refund.succeeded.email]
+subject = "Refund of {amount} {currency}"
+text = "We refunded {amount} {currency} of your payment for {description}. Your bank may take a few days to show it.\n\nPayment {payment}."
+
+[till.refund.succeeded.push]
+title = "Refund of {amount} {currency}"
+body = "For {description}"
+
+[till.refund.succeeded.inbox]
+title = "Refund of {amount} {currency}"
+body = "Of your payment for {description}. Your bank may take a few days to show it."
+
+[till.invoice.payment_failed.email]
+subject = "Payment failed for your {plan} subscription"
+text = "We could not collect {amount} {currency} for your {plan} subscription. Pay the invoice or update your payment method here:\n\n{url}"
+
+[till.invoice.payment_failed.push]
+title = "Payment failed"
+body = "We could not collect {amount} {currency} for your {plan} subscription."
+
+[till.invoice.payment_failed.inbox]
+title = "Payment failed for your {plan} subscription"
+body = "We could not collect {amount} {currency}. Pay the invoice or update your payment method: {url}"
+
+[till.subscription.trial_ending.email]
+subject = "Your {plan} trial ends on {trial_end}"
+text = "Your trial of {plan} ends on {trial_end}. The first payment is taken then, unless you cancel before."
+
+[till.subscription.trial_ending.push]
+title = "Your trial ends on {trial_end}"
+body = "The first payment for {plan} is taken then."
+
+[till.subscription.trial_ending.inbox]
+title = "Your {plan} trial ends on {trial_end}"
+body = "The first payment is taken then, unless you cancel before."
+
+[till.subscription.canceled.email]
+subject = "Your {plan} subscription has ended"
+text = "Your {plan} subscription has ended. You can subscribe again at any time."
+
+[till.subscription.canceled.push]
+title = "Subscription ended"
+body = "Your {plan} subscription has ended."
+
+[till.subscription.canceled.inbox]
+title = "Your {plan} subscription has ended"
+body = "You can subscribe again at any time."
