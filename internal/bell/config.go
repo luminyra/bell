@@ -39,6 +39,7 @@ import (
 	"github.com/luminyra/obs/telemetry"
 	"github.com/luminyra/seal"
 	"github.com/luminyra/seal/pass"
+	"github.com/luminyra/seal/workload"
 	"github.com/luminyra/sl"
 	"github.com/luminyra/srv"
 	"github.com/luminyra/veto"
@@ -73,6 +74,9 @@ type Config struct {
 	// Discovery registers bell's gRPC address in Consul while it is ready,
 	// and resolves a disc:///ward address.
 	Discovery discovery.ServiceConfig `toml:"discovery" env:"DISCOVERY" reload:"restart"`
+	// Identity is bell's identity among the platform's services: both
+	// listeners serve mutual TLS with it, and bell calls ward with it.
+	Identity workload.Config `toml:"identity" env:"IDENTITY" reload:"restart"`
 }
 
 // App is a ward app that bell serves.

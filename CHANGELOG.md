@@ -6,6 +6,14 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-16
+
+Released as `v0.6.0`.
+
+### Added
+
+- `[identity]`: both listeners serve mutual TLS with bell's seal/workload identity and learn the calling service, and bell calls ward and reads its keys with it, adding a service token when it has a secret. Requires seal v0.8.0, trans/rest v0.5.0, trans/rpc v0.6.0 and obs/oteltrans v0.3.0.
+
 ## [0.5.0] - 2026-12-16
 
 Released as `v0.5.0`.

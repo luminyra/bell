@@ -286,6 +286,7 @@ Every setting is in [deploy/bell.toml](deploy/bell.toml) and can be set with a `
 | `reports` | How often, how far back and how many SMS delivery reports are polled |
 | `http`, `grpc`, `internal`, `log`, `telemetry` | Listeners and observability through [obs](https://github.com/luminyra/obs) |
 | `discovery` | Registers bell's gRPC `address` in Consul while it is ready, and resolves `ward.address = "disc:///ward"`, through [disc](https://github.com/luminyra/disc) |
+| `identity` | bell's identity among the platform's services ([seal/workload](https://github.com/luminyra/seal/tree/main/workload)): both listeners serve mutual TLS as `spiffe://<trust_domain>/bell` and learn the calling service from its certificate or a service token; bell calls ward, and reads ward's keys, with its certificate, adding a service token with `tokens.client_secret` |
 
 `bell check -config bell.toml` validates the configuration and the templates.
 

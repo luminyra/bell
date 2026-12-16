@@ -36,6 +36,7 @@ import (
 	"github.com/luminyra/obs/oteltrans"
 	"github.com/luminyra/obs/telemetry"
 	"github.com/luminyra/resil"
+	"github.com/luminyra/seal/workload"
 	"github.com/luminyra/srv"
 	wardsdk "github.com/luminyra/ward/sdk"
 	natsgo "github.com/nats-io/nats.go"
@@ -125,11 +126,16 @@ func registerAdapters(c *ioc.Container) {
 		return set, nil
 	})
 	c.Provide(func(c *ioc.Container) (membership, error) {
-		d, a, err := discovery.Join(c.Need[Config]().Discovery, "bell", nil, c.Need[*slog.Logger]())
+		cfg, logger := c.Need[Config](), c.Need[*slog.Logger]()
+		d, a, err := discovery.Join(cfg.Discovery, "bell", nil, logger)
 		if err != nil {
 			return membership{}, srv.UsageError(fmt.Errorf("discovery: %w", err))
 		}
-		return membership{discoverer: d, announcer: a}, nil
+		id, err := workload.New(cfg.Identity, "bell", logger)
+		if err != nil {
+			return membership{}, srv.UsageError(fmt.Errorf("identity: %w", err))
+		}
+		return membership{discoverer: d, announcer: a, identity: id}, nil
 	})
 	c.Provide(func(c *ioc.Container) (*ward.Client, error) {
 		cfg, o := c.Need[Config](), c.Need[Options]()
@@ -138,6 +144,7 @@ func registerAdapters(c *ioc.Container) {
 		}
 		opts := oteltrans.Client(c.Need[*telemetry.Instruments](), oteltrans.ClientConfig{
 			Name: "ward", Discoverer: c.Need[membership]().discoverer, Timeout: cfg.Ward.Timeout, Metrics: c.Need[*otelresil.Metrics](),
+			Identity: c.Need[membership]().identity,
 		})
 		client, err := ward.Dial(wardsdk.ClientConfig{Address: cfg.Ward.Address, SecretKeys: cfg.SecretKeys(), Insecure: cfg.Ward.Insecure}, opts, cfg.Ward.Timeout)
 		if err != nil {
@@ -147,8 +154,13 @@ func registerAdapters(c *ioc.Container) {
 	})
 	c.Provide(func(c *ioc.Container) (*wardsdk.Verifier, error) {
 		cfg := c.Need[Config]()
+		jwks := cfg.Auth.JWKS
+		if id := c.Need[membership]().identity; id != nil {
+			// ward's keys come from ward itself, over mutual TLS.
+			jwks.Client = id.HTTPClient("ward")
+		}
 		v, err := wardsdk.NewVerifier(wardsdk.VerifierConfig{
-			Issuer: cfg.Auth.Issuer, Apps: cfg.AppIDs(), JWKSURL: cfg.Auth.JWKSURL, JWKS: cfg.Auth.JWKS, Leeway: cfg.Auth.Leeway,
+			Issuer: cfg.Auth.Issuer, Apps: cfg.AppIDs(), JWKSURL: cfg.Auth.JWKSURL, JWKS: jwks, Leeway: cfg.Auth.Leeway,
 			GatewaySecrets: cfg.Auth.GatewaySecrets,
 		})
 		if err != nil {
@@ -291,10 +303,11 @@ func pushRouter(a App) (*beam.Router, error) {
 	return &beam.Router{Senders: senders}, nil
 }
 
-// membership is bell's place in service discovery: the discoverer of the
+// membership is bell's place among the services: the discoverer of the
 // disc:/// addresses it calls, and the announcer of its own, each nil
-// without discovery.
+// without discovery, and its identity, nil without one.
 type membership struct {
 	discoverer disc.Discoverer
 	announcer  *disc.Announcer
+	identity   *workload.Identity
 }

@@ -34,6 +34,7 @@ import (
 	"github.com/luminyra/resil"
 	"github.com/luminyra/srv"
 	"github.com/luminyra/trans/rest"
+	"github.com/luminyra/trans/rpc/mw"
 	wardsdk "github.com/luminyra/ward/sdk"
 	"github.com/nats-io/nats.go/jetstream"
 )
@@ -220,9 +221,20 @@ func every(ctx context.Context, d time.Duration, fn func(context.Context)) error
 func newServer(c *ioc.Container, lifecycle *srv.App) (*rest.Server, error) {
 	cfg, logger := c.Need[Config](), c.Need[*slog.Logger]()
 	auth := rpc.NewAuth(cfg.AppIDs(), cfg.Keys(), c.Need[*wardsdk.Verifier](), len(cfg.Auth.GatewaySecrets) > 0)
+	id := c.Need[membership]().identity
+	middleware := rpc.Middleware(auth, logger)
+	var httpMiddleware []func(http.Handler) http.Handler
+	if id != nil {
+		// The calling service, such as the gateway, by its certificate or
+		// service token, apart from the app or user in authorization.
+		middleware = append([]mw.Server{mw.Workload(id.Authenticate)}, middleware...)
+		httpMiddleware = append(httpMiddleware, id.HTTP)
+		lifecycle.Add(srv.Worker("identity", id.Run))
+	}
 	server := rest.NewServer(rest.ServerOptions{
 		GRPCAddr: cfg.GRPC.Addr, HTTPAddr: cfg.HTTP.Addr, Logger: logger,
-		Middleware:      rpc.Middleware(auth, logger),
+		GRPCTLS: id.ServerTLS(), TLSConfig: id.ServerTLS(), HTTPMiddleware: httpMiddleware,
+		Middleware:      middleware,
 		Gateway:         rest.Options{ForwardHeaders: rpc.IdentityHeaders},
 		Ready:           lifecycle.ReadyHandler(),
 		Instrumentation: oteltrans.Instrumentation(c.Need[*telemetry.Instruments]()),
