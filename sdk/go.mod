@@ -7,14 +7,14 @@ require (
 	github.com/luminyra/disc v0.5.0
 	github.com/luminyra/dove v0.5.0
 	github.com/luminyra/hail v0.7.0
-	github.com/luminyra/resil v0.6.1
+	github.com/luminyra/resil v0.6.2
 	github.com/luminyra/trans/rpc v0.6.0
 	google.golang.org/grpc v1.86.0
 	google.golang.org/protobuf v1.36.12
 )
 
 require (
-	github.com/luminyra/codec v0.5.0 // indirect
+	github.com/luminyra/codec v0.5.1 // indirect
 	github.com/luminyra/coll v0.1.2 // indirect
 	github.com/luminyra/conc v0.4.0 // indirect
 	github.com/luminyra/errs v0.2.0 // indirect
@@ -23,7 +23,7 @@ require (
 	github.com/luminyra/trans v0.6.0 // indirect
 	github.com/luminyra/trans/proto v0.3.3 // indirect
 	github.com/luminyra/trans/rest v0.5.0 // indirect
-	github.com/luminyra/veto v0.3.1 // indirect
+	github.com/luminyra/veto v0.3.2 // indirect
 	golang.org/x/net v0.64.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/text v0.45.0 // indirect

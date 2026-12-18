@@ -4,7 +4,7 @@ go 1.27.0
 
 require (
 	github.com/jackc/pgx/v5 v5.13.0
-	github.com/luminyra/beam v0.2.0
+	github.com/luminyra/beam v0.2.1
 	github.com/luminyra/bell/api v0.1.0
 	github.com/luminyra/bell/sdk v0.3.0
 	github.com/luminyra/cask v0.5.0
@@ -63,7 +63,7 @@ require (
 	github.com/luminyra/coll v0.1.2 // indirect
 	github.com/luminyra/conc v0.4.0 // indirect
 	github.com/luminyra/fp v0.3.0 // indirect
-	github.com/luminyra/memo v0.7.0 // indirect
+	github.com/luminyra/memo v0.8.0 // indirect
 	github.com/luminyra/mint v0.2.0 // indirect
 	github.com/luminyra/obs v0.1.3 // indirect
 	github.com/luminyra/rx v0.3.0 // indirect
