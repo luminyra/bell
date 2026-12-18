@@ -76,7 +76,10 @@ func registerService(c *ioc.Container) {
 			// drains, within its own timeout.
 			life.WithdrawTimeout = cmp.Or(cfg.Discovery.Announce.Timeout, 5*time.Second)
 		}
-		lifecycle := srv.New(life)
+		lifecycle, err := srv.New(life)
+		if err != nil {
+			return nil, srv.UsageError(err)
+		}
 		lifecycle.Check("postgres", db.Ping)
 		s := &Service{lifecycle: lifecycle, logger: logger}
 

@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"runtime/debug"
 	_ "time/tzdata" // quiet hours in any time zone, in images without zoneinfo
 
 	"github.com/luminyra/bell/internal/bell"
@@ -32,10 +31,10 @@ func run(ctx context.Context, args []string, stdout io.Writer, lookup func(strin
 	case "check":
 		return check(args[1:], stdout, lookup)
 	case "version":
-		_, err := fmt.Fprintln(stdout, version())
+		_, err := fmt.Fprintln(stdout, srv.Version())
 		return err
 	}
-	return bell.Run(ctx, args, bell.Options{Version: version(), Lookup: lookup})
+	return bell.Run(ctx, args, bell.Options{Version: srv.Version(), Lookup: lookup})
 }
 
 func check(args []string, stdout io.Writer, lookup func(string) (string, bool)) error {
@@ -51,11 +50,4 @@ func check(args []string, stdout io.Writer, lookup func(string) (string, bool)) 
 	}
 	_, err = fmt.Fprintf(stdout, "configuration ok: %d apps\n", len(cfg.Apps))
 	return err
-}
-
-func version() string {
-	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" {
-		return info.Main.Version
-	}
-	return "devel"
 }
