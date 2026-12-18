@@ -19,13 +19,13 @@ require (
 	github.com/luminyra/dove/smtp v0.3.0
 	github.com/luminyra/errs v0.2.0
 	github.com/luminyra/glot v0.1.1
-	github.com/luminyra/hail v0.8.0
+	github.com/luminyra/hail v0.8.1
 	github.com/luminyra/ioc v0.3.1
 	github.com/luminyra/obs/otelcask v0.1.2
 	github.com/luminyra/obs/oteldove v0.2.1
 	github.com/luminyra/obs/otelhail v0.1.0
 	github.com/luminyra/obs/otelresil v0.3.0
-	github.com/luminyra/obs/oteltrans v0.3.1
+	github.com/luminyra/obs/oteltrans v0.4.0
 	github.com/luminyra/obs/telemetry v0.8.0
 	github.com/luminyra/resil v0.7.0
 	github.com/luminyra/seal v0.8.0
@@ -33,8 +33,8 @@ require (
 	github.com/luminyra/srv v0.8.1
 	github.com/luminyra/till/api v0.3.0
 	github.com/luminyra/till/sdk v0.5.0
-	github.com/luminyra/trans v0.6.0
-	github.com/luminyra/trans/rest v0.5.0
+	github.com/luminyra/trans v0.7.0
+	github.com/luminyra/trans/rest v0.6.0
 	github.com/luminyra/trans/rpc v0.7.0
 	github.com/luminyra/veto v0.3.2
 	github.com/luminyra/ward/api v0.3.1
@@ -68,7 +68,7 @@ require (
 	github.com/luminyra/obs v0.1.3 // indirect
 	github.com/luminyra/rx v0.3.0 // indirect
 	github.com/luminyra/tick v0.3.0 // indirect
-	github.com/luminyra/trans/proto v0.3.3 // indirect
+	github.com/luminyra/trans/proto v0.3.4 // indirect
 	github.com/luminyra/ward/event v0.1.0 // indirect
 	github.com/minio/highwayhash v1.0.4 // indirect
 	github.com/nats-io/jwt/v2 v2.9.1 // indirect
