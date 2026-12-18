@@ -6,6 +6,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Built against the latest Luminyra libraries: memo v0.8.0 logs a Loader panic no caller waits for instead of crashing, beam v0.2.1 keeps sending with a still-valid token when a refresh fails, and dove outbox v0.4.1 sanitizes dead-letter error headers.
+
 ## [0.6.0] - 2026-12-16
 
 Released as `v0.6.0`.
