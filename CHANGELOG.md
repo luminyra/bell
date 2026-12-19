@@ -6,6 +6,14 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [sdk 0.3.1, api 0.1.1] - 2026-12-19
+
+Released as `sdk/v0.3.1`, `api/v0.1.1`.
+
+### Changed
+
+- sdk and api require the latest luminyra releases: disc v0.5.1, hail v0.8.1, resil v0.7.0, trans rpc v0.7.0, proto v0.3.4 and rest v0.6.0.
+
 ## [0.7.1] - 2026-12-19
 
 Released as `v0.7.1`.
