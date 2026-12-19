@@ -6,6 +6,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- `deploy/compose.yaml` mounts `deploy/templates` at `/etc/bell/templates`, which holds an `en.toml` for the quick start, and `make dev-check` runs `bell check` in the Compose image.
+
 ## [0.7.0] - 2026-12-18
 
 Released as `v0.7.0`.

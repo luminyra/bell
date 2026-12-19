@@ -9,7 +9,7 @@ WORKSPACE := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))../go.work)
 export GOWORK ?= $(if $(wildcard $(WORKSPACE)),$(WORKSPACE),off)
 
 .DEFAULT_GOAL := help
-.PHONY: help generate fmt fmt-check tidy vet fix caskvet lint test cover check integration dev run build image
+.PHONY: help generate fmt fmt-check tidy vet fix caskvet lint test cover check integration dev dev-check run build image
 
 help: ## List the available targets
 	@awk 'BEGIN { FS = ":.*## " } /^[a-z-]+:.*## / { printf "  %-12s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -64,6 +64,9 @@ integration: ## Run integration and end-to-end tests against a disposable Postgr
 dev: ## Run bell, PostgreSQL, NATS and Mailpit with Compose, with local secrets from deploy/dev.sh
 	./deploy/dev.sh
 	docker compose --file deploy/compose.yaml up --build --wait
+
+dev-check: ## Validate deploy/bell.local.toml and its templates in the Compose image
+	docker compose --file deploy/compose.yaml run --build --rm --no-deps bell check -config /etc/bell/bell.toml
 
 run: ## Run bell with the configuration file CONFIG, deploy/bell.local.toml by default
 	$(GO) run ./cmd/bell -config $(or $(CONFIG),deploy/bell.local.toml)

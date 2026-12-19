@@ -52,6 +52,7 @@ path = "/hooks/ward/sms"
 secrets = []
 
 # Templates by name, in a category; their texts are in <dir>/<locale>.toml.
+# compose.yaml mounts deploy/templates at /etc/bell/templates.
 [templates]
 # dir = "/etc/bell/templates"
 default_locale = "en"

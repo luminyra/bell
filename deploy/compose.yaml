@@ -11,6 +11,8 @@ services:
     command: ["-config", "/etc/bell/bell.toml"]
     volumes:
       - ./bell.local.toml:/etc/bell/bell.toml:ro
+      # Texts per locale, for [templates] dir = "/etc/bell/templates".
+      - ./templates:/etc/bell/templates:ro
     ports:
       - "127.0.0.1:8080:8080"
       - "127.0.0.1:9090:9090"

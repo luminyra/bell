@@ -1,0 +1,12 @@
+# Texts of the default locale, mounted at /etc/bell/templates by
+# compose.yaml. Set dir = "/etc/bell/templates" under [templates] in
+# bell.local.toml to use them, and add a file per locale, such as zh-CN.toml.
+# A template needs a text for each of its channels; bell check lists the
+# missing ones.
+
+[order.shipped]
+inbox = { title = "Order {order} shipped", body = "It is on its way." }
+
+[order.shipped.email]
+subject = "Order {order} shipped"
+text = "Your order {order} is on its way."
