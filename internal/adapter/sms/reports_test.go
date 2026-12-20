@@ -134,3 +134,70 @@ func TestTwilioCallbackConfig(t *testing.T) {
 		t.Error("bad callback URL")
 	}
 }
+
+// A text that cannot be asked about does not keep the others from being
+// asked about.
+func TestPollGoesOnAfterAnError(t *testing.T) {
+	aliyun := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = r.ParseForm()
+		if r.PostForm.Get("BizId") == "bad" {
+			http.Error(w, `{"Code":"isv.BUSINESS_LIMIT_CONTROL"}`, http.StatusBadRequest)
+			return
+		}
+		w.Write([]byte(`{"Code":"OK","SmsSendDetailDTOs":{"SmsSendDetailDTO":[{"SendStatus":3}]}}`))
+	}))
+	defer aliyun.Close()
+	a := &Aliyun{Config: AliyunConfig{AccessKeyID: "id", AccessKeySecret: "s", SignName: "Shop", Endpoint: aliyun.URL}, Client: aliyun.Client()}
+	got, err := a.Poll(t.Context(), []Sent{{"bad", "+8613800138000", time.Now()}, {"good", "+8613800138001", time.Now()}})
+	if err == nil || !strings.Contains(err.Error(), "bad") || len(got) != 1 || got[0] != (Report{ProviderID: "good", Delivered: true}) {
+		t.Errorf("aliyun: %+v %v", got, err)
+	}
+
+	twilio := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/SM1.json") {
+			http.Error(w, "boom", http.StatusInternalServerError)
+			return
+		}
+		w.Write([]byte(`{"status":"delivered"}`))
+	}))
+	defer twilio.Close()
+	tw := &Twilio{Config: TwilioConfig{AccountSID: "AC1", Password: "p", From: "+1", Endpoint: twilio.URL}, Client: twilio.Client()}
+	var sent []Sent
+	for range 2 * maxPollErrors {
+		sent = append(sent, Sent{ProviderID: "SM1"})
+	}
+	sent = append(sent, Sent{ProviderID: "SM2"})
+	got, err = tw.Poll(t.Context(), sent)
+	if err == nil || !strings.Contains(err.Error(), "more texts not asked about") || len(got) != 1 || got[0] != (Report{ProviderID: "SM2", Delivered: true}) {
+		t.Errorf("twilio: %+v %v", got, err)
+	}
+}
+
+// Tencent Cloud is pulled again while a pull comes back full, and the
+// reports of the pulls before an error are kept.
+func TestTencentPullsUntilEmpty(t *testing.T) {
+	pulls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		pulls++
+		if pulls == 3 {
+			http.Error(w, "down", http.StatusServiceUnavailable)
+			return
+		}
+		var b strings.Builder
+		b.WriteString(`{"Response":{"PullSmsSendStatusSet":[`)
+		for i := range tencentPullLimit {
+			if i > 0 {
+				b.WriteString(",")
+			}
+			b.WriteString(`{"SerialNo":"s","ReportStatus":"SUCCESS"}`)
+		}
+		b.WriteString(`]}}`)
+		w.Write([]byte(b.String()))
+	}))
+	defer srv.Close()
+	tc := &Tencent{Config: TencentConfig{SecretID: "id", SecretKey: "k", SDKAppID: "1400", Endpoint: srv.URL}, Client: srv.Client()}
+	got, err := tc.Poll(t.Context(), []Sent{{ProviderID: "s"}})
+	if err == nil || pulls != 3 || len(got) != 2*tencentPullLimit {
+		t.Errorf("pulls %d, %d reports, %v", pulls, len(got), err)
+	}
+}

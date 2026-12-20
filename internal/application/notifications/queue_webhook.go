@@ -47,5 +47,5 @@ func (h queueWebhook) Handle(ctx context.Context, c QueueWebhook) (struct{}, err
 	if err := s.Senders.Webhook(ctx, n.App, e); err != nil {
 		return struct{}{}, err
 	}
-	return struct{}{}, s.finish(ctx, n, &d, notify.Sent, "", "")
+	return struct{}{}, s.finish(ctx, n, &d, notify.Sent, "", "", nil)
 }

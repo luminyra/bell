@@ -25,6 +25,7 @@ import (
 	"github.com/luminyra/bell/internal/domain/notify"
 	"github.com/luminyra/dove"
 	dovenats "github.com/luminyra/dove/nats"
+	"github.com/luminyra/resil"
 	"github.com/luminyra/till/api/event"
 	tillsdk "github.com/luminyra/till/sdk"
 	"github.com/nats-io/nats.go/jetstream"
@@ -234,9 +235,7 @@ func (c *Consumer) Run(ctx context.Context) error {
 		}
 		delay = min(2*delay, 30*time.Second)
 	}
-	consumer := tillsdk.NewConsumer(src, c.Notices.Handlers(), dove.ConsumerConfig{
-		Concurrency: cmp.Or(c.Config.Concurrency, 4), MaxAttempts: 10, Middleware: c.Config.Middleware, Logger: log,
-	})
+	consumer := tillsdk.NewConsumer(src, c.Notices.Handlers(), consumerConfig(c.Config, log))
 	if err := consumer.Start(ctx); err != nil {
 		_ = src.Close()
 		return fmt.Errorf("till events: %w", err)
@@ -253,4 +252,23 @@ func (c *Consumer) Run(ctx context.Context) error {
 	stop, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
 	return errors.Join(consumer.Shutdown(stop), consumer.Close())
+}
+
+// Retries of an event whose notice could not be accepted, such as while
+// bell's database is down: a second, doubling up to five minutes, 100
+// attempts in all, about eight hours. An event that fails every attempt is
+// logged and dropped, since till's stream is till's to configure and has
+// no subject for dead letters.
+const (
+	maxAttempts = 100
+	firstRetry  = time.Second
+	maxRetry    = 5 * time.Minute
+)
+
+// consumerConfig is the configuration of the consumer of till's events.
+func consumerConfig(c Config, log *slog.Logger) dove.ConsumerConfig {
+	return dove.ConsumerConfig{
+		Concurrency: cmp.Or(c.Concurrency, 4), MaxAttempts: maxAttempts, Middleware: c.Middleware, Logger: log,
+		Backoff: resil.Retry{Delay: firstRetry, MaxDelay: maxRetry, Multiplier: 2, Jitter: 0.2},
+	}
 }

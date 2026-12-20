@@ -41,5 +41,5 @@ func (h addToInbox) Handle(ctx context.Context, c AddToInbox) (struct{}, error) 
 		return struct{}{}, err
 	}
 	writ.Raise(ctx, notify.ItemAdded(item, unread))
-	return struct{}{}, s.finish(ctx, n, &d, notify.Delivered, "", "")
+	return struct{}{}, s.finish(ctx, n, &d, notify.Delivered, "", "", nil)
 }

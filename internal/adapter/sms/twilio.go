@@ -1,6 +1,7 @@
 package sms
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -83,14 +84,14 @@ func (t *Twilio) Send(ctx context.Context, m Message) (string, error) {
 	} else {
 		form.Set("MessagingServiceSid", t.Config.MessagingServiceSID)
 	}
-	endpoint := strings.TrimSuffix(or(t.Config.Endpoint, "https://api.twilio.com"), "/") +
+	endpoint := strings.TrimSuffix(cmp.Or(t.Config.Endpoint, "https://api.twilio.com"), "/") +
 		"/2010-04-01/Accounts/" + url.PathEscape(t.Config.AccountSID) + "/Messages.json"
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(form.Encode()))
 	if err != nil {
 		return "", err
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.SetBasicAuth(or(t.Config.Username, t.Config.AccountSID), t.Config.Password)
+	req.SetBasicAuth(cmp.Or(t.Config.Username, t.Config.AccountSID), t.Config.Password)
 	status, raw, err := do(t.Client, req)
 	if err != nil {
 		return "", err

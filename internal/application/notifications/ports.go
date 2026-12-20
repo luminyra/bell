@@ -54,8 +54,9 @@ type Store interface {
 	// that waits for its report, or notify.ErrNotFound.
 	SMSByProvider(ctx context.Context, app, id string) (notify.Delivery, error)
 	// SentSMS returns up to limit texts of app that wait for their report
-	// and were sent since since, the oldest first.
-	SentSMS(ctx context.Context, app string, since time.Time, limit int) ([]notify.Delivery, error)
+	// and were sent since since, the oldest first, after the text at after
+	// unless it is zero.
+	SentSMS(ctx context.Context, app string, since time.Time, after Cursor, limit int) ([]notify.Delivery, error)
 	// SaveDelivery updates what became of a delivery where it still has the
 	// version it was loaded at, and tracks it with writ.Track, or returns
 	// writ.ErrConflict.

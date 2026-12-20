@@ -230,13 +230,19 @@ func (s *Store) SMSByProvider(ctx context.Context, app, id string) (notify.Deliv
 }
 
 // SentSMS returns up to limit texts of app that wait for their report and
-// were sent since since, the oldest first.
-func (s *Store) SentSMS(ctx context.Context, app string, since time.Time, limit int) ([]notify.Delivery, error) {
-	pos, err := s.db.List[deliveryPO](ctx, `
-		SELECT d.`+strings.ReplaceAll(deliveryColumns, ", ", ", d.")+` FROM deliveries d JOIN notifications n ON n.id = d.notification_id
-		WHERE d.provider_id <> '' AND d.channel = 'sms' AND d.state = 'sent' AND n.app_id = @app AND d.updated_at >= @since
-		ORDER BY d.updated_at, d.id LIMIT @limit`,
-		cask.Args{"app": app, "since": since, "limit": limit})
+// were sent since since, the oldest first, after the text at after unless
+// it is zero.
+func (s *Store) SentSMS(ctx context.Context, app string, since time.Time, after notifications.Cursor, limit int) ([]notify.Delivery, error) {
+	query := `
+		SELECT d.` + strings.ReplaceAll(deliveryColumns, ", ", ", d.") + ` FROM deliveries d JOIN notifications n ON n.id = d.notification_id
+		WHERE d.provider_id <> '' AND d.channel = 'sms' AND d.state = 'sent' AND n.app_id = @app AND d.updated_at >= @since`
+	args := cask.Args{"app": app, "since": since, "limit": limit}
+	if after != (notifications.Cursor{}) {
+		query += ` AND (d.updated_at, d.id) > (@after_time, @after_id)`
+		args["after_time"], args["after_id"] = after.Time, after.ID
+	}
+	pos, err := s.db.List[deliveryPO](ctx, query+`
+		ORDER BY d.updated_at, d.id LIMIT @limit`, args)
 	if err != nil {
 		return nil, err
 	}

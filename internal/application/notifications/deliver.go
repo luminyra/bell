@@ -37,7 +37,11 @@ func (h deliverNotification) deliver(ctx context.Context, id string) error {
 		return err
 	}
 	finish := func(state notify.DeliveryState, reason, cause string) error {
-		_, err := s.useCases().finish.Handle(ctx, FinishDelivery{Notification: n, Delivery: d, State: state, Reason: reason, Cause: cause})
+		who, err := s.fallbackRecipient(ctx, n, d.Channel, state)
+		if err != nil {
+			return err
+		}
+		_, err = s.useCases().finish.Handle(ctx, FinishDelivery{Notification: n, Delivery: d, State: state, Reason: reason, Cause: cause, who: who})
 		return err
 	}
 	if n.Expired(s.now()) {

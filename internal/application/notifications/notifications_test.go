@@ -60,10 +60,26 @@ func (s *staged) take() []dove.Message {
 	return out
 }
 
-type directory struct{ err error }
+// inTx marks the context of a command's transaction.
+type inTx struct{}
 
-func (d directory) Contact(context.Context, string, string) (notifications.Contact, error) {
-	return notifications.Contact{Found: true, Email: "u@example.com"}, d.err
+// directory is a fake ward. It fails the test when called inside a
+// transaction, which a call to ward must not hold open.
+type directory struct {
+	t       *testing.T
+	err     error
+	contact *notifications.Contact
+}
+
+func (d directory) Contact(ctx context.Context, _, _ string) (notifications.Contact, error) {
+	if d.t != nil && ctx.Value(inTx{}) != nil {
+		d.t.Error("ward called inside a transaction")
+	}
+	c := notifications.Contact{Found: true, Email: "u@example.com"}
+	if d.contact != nil {
+		c = *d.contact
+	}
+	return c, d.err
 }
 
 type senders struct{ err error }
@@ -95,8 +111,12 @@ func setup(t *testing.T) (*notifications.Service, *staged) {
 		t.Fatal(err)
 	}
 	st, store := &staged{}, persistence.New(dbtest.DB(t))
+	commit := st.commit(store)
 	return &notifications.Service{
-		Store: store, Commit: st.commit(store), Directory: directory{}, Senders: senders{}, Templates: set,
+		Store: store, Directory: directory{t: t}, Senders: senders{}, Templates: set,
+		Commit: writ.Middleware(func(ctx context.Context, call writ.Call, next func(context.Context) error) error {
+			return commit(context.WithValue(ctx, inTx{}, true), call, next)
+		}),
 		Apps: map[string]notifications.App{"a": {Email: true, Webhook: true, SMS: true}},
 	}, st
 }
@@ -224,7 +244,7 @@ func TestExpiredAndFailures(t *testing.T) {
 		t.Errorf("states: %v", got)
 	}
 	// A failing directory fails the plan, to be tried again.
-	s.Directory = directory{err: errors.New("down")}
+	s.Directory = directory{t: t, err: errors.New("down")}
 	if _, _, err := s.Send(ctx, "a", notifications.Draft{Recipient: notify.Recipient{UserID: "u"}, Template: "t"}); err != nil {
 		t.Fatal(err)
 	}
@@ -423,5 +443,99 @@ func TestConcurrentReports(t *testing.T) {
 	}
 	if finished != 2 { // the text, then its email fallback
 		t.Errorf("finished %d times: %v", finished, st.names())
+	}
+}
+
+// TestDisabledUser checks that a user ward does not have, or has disabled,
+// gets nothing at the addresses ward knows, only at one the notification
+// names.
+func TestDisabledUser(t *testing.T) {
+	s, st := setup(t)
+	ctx := t.Context()
+	for name, c := range map[string]notifications.Contact{
+		"disabled": {Found: true, Disabled: true, Email: "u@example.com", Phone: "+8613800138000"},
+		"unknown":  {},
+	} {
+		s.Directory = directory{t: t, contact: &c}
+		n, _, err := s.Send(ctx, "a", notifications.Draft{Recipient: notify.Recipient{UserID: "u"}, Template: "s"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		run(t, s, st)
+		if got := states(t, s, n.ID); !slices.Equal(got, []string{"sms skipped unknown_user", "email skipped unknown_user"}) {
+			t.Errorf("%s: %v", name, got)
+		}
+		n, _, err = s.Send(ctx, "a", notifications.Draft{Recipient: notify.Recipient{UserID: "u", Phone: "+8613800138009"}, Template: "s"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		run(t, s, st)
+		if got := states(t, s, n.ID); !slices.Equal(got, []string{"sms sent "}) {
+			t.Errorf("%s, a named phone: %v", name, got)
+		}
+	}
+}
+
+// pollerFunc polls with a function.
+type pollerFunc func([]sms.Sent) ([]sms.Report, error)
+
+func (f pollerFunc) Poll(_ context.Context, sent []sms.Sent) ([]sms.Report, error) { return f(sent) }
+
+// TestSMSPollRotates checks that each poll goes on from the last text the
+// previous one asked about, so texts without a report do not keep the
+// newer ones from being asked about, and that a report that cannot be
+// recorded does not stop the others.
+func TestSMSPollRotates(t *testing.T) {
+	s, st := setup(t)
+	ctx := t.Context()
+	var phones, ids []string
+	for i := range 3 {
+		phone := "+861380013800" + string(rune('0'+i))
+		n, _, err := s.Send(ctx, "a", notifications.Draft{Recipient: notify.Recipient{UserID: "u", Phone: phone}, Template: "s"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		run(t, s, st)
+		phones, ids = append(phones, phone), append(ids, n.ID)
+	}
+	var asked [][]string
+	quiet := pollerFunc(func(sent []sms.Sent) ([]sms.Report, error) {
+		var to []string
+		for _, x := range sent {
+			to = append(to, x.To)
+		}
+		asked = append(asked, to)
+		return nil, nil
+	})
+	for range 3 {
+		if _, err := s.PollSMS(ctx, "a", quiet, time.Hour, 2); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := [][]string{phones[:2], phones[2:], phones[:2]}
+	if !slices.EqualFunc(asked, want, slices.Equal) {
+		t.Errorf("asked %v, want %v", asked, want)
+	}
+
+	// The first report cannot be recorded, as ward is down for the
+	// fallback of an undelivered text; the second still is.
+	s.Directory = directory{t: t, err: errors.New("down")}
+	reports := pollerFunc(func([]sms.Sent) ([]sms.Report, error) {
+		return []sms.Report{{ProviderID: "pid-" + phones[0], Code: "UNDELIV"}, {ProviderID: "pid-" + phones[1], Delivered: true}}, nil
+	})
+	n, err := s.PollSMS(ctx, "a", reports, time.Hour, 10)
+	if err == nil || n != 1 {
+		t.Fatalf("poll: %d %v", n, err)
+	}
+	s.Directory = directory{t: t}
+	if n, err := s.PollSMS(ctx, "a", reports, time.Hour, 10); err != nil || n != 2 {
+		t.Fatalf("poll again: %d %v", n, err)
+	}
+	run(t, s, st)
+	if got := states(t, s, ids[0]); !slices.Equal(got, []string{"sms failed undelivered", "email sent "}) {
+		t.Errorf("undelivered: %v", got)
+	}
+	if got := states(t, s, ids[1]); !slices.Equal(got, []string{"sms delivered "}) {
+		t.Errorf("delivered: %v", got)
 	}
 }

@@ -16,6 +16,10 @@ type GiveUp struct {
 	Topic string
 	ID    string
 	Cause string
+
+	// who is the recipient that the fallback of a delivery needs, looked
+	// up before the transaction.
+	who *recipient
 }
 
 type giveUp struct{ s *Service }
@@ -45,7 +49,7 @@ func (h giveUp) Handle(ctx context.Context, c GiveUp) (struct{}, error) {
 		if err != nil {
 			return struct{}{}, err
 		}
-		return struct{}{}, s.finish(ctx, n, &d, notify.Failed, notify.ReasonError, c.Cause)
+		return struct{}{}, s.finish(ctx, n, &d, notify.Failed, notify.ReasonError, c.Cause, c.who)
 	}
 	return struct{}{}, nil
 }
@@ -53,6 +57,21 @@ func (h giveUp) Handle(ctx context.Context, c GiveUp) (struct{}, error) {
 // GiveUp ends what the relay gave up on: a notification that could not be
 // planned, or a delivery that failed every attempt.
 func (s *Service) GiveUp(ctx context.Context, topic, id, cause string) error {
-	_, err := s.useCases().giveUp.Handle(ctx, GiveUp{Topic: topic, ID: id, Cause: cause})
+	c := GiveUp{Topic: topic, ID: id, Cause: cause}
+	if topic == TopicDeliver {
+		d, err := s.Store.Delivery(ctx, id)
+		if errors.Is(err, notify.ErrNotFound) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if !d.State.Final() {
+			if c.who, err = s.deliveryRecipient(ctx, d.NotificationID, d.Channel, notify.Failed); err != nil {
+				return err
+			}
+		}
+	}
+	_, err := s.useCases().giveUp.Handle(ctx, c)
 	return err
 }

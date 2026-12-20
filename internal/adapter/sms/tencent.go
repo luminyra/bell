@@ -2,6 +2,7 @@ package sms
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
@@ -104,7 +105,7 @@ func (t *Tencent) Send(ctx context.Context, m Message) (string, error) {
 
 // call posts payload as action, signed, and returns the status and body.
 func (t *Tencent) call(ctx context.Context, action string, payload []byte) (int, []byte, error) {
-	endpoint := or(t.Config.Endpoint, "https://sms.tencentcloudapi.com/")
+	endpoint := cmp.Or(t.Config.Endpoint, "https://sms.tencentcloudapi.com/")
 	u, err := url.Parse(endpoint)
 	if err != nil {
 		return 0, nil, err
@@ -124,7 +125,7 @@ func (t *Tencent) call(ctx context.Context, action string, payload []byte) (int,
 	req.Header.Set("X-TC-Action", action)
 	req.Header.Set("X-TC-Version", "2021-01-11")
 	req.Header.Set("X-TC-Timestamp", strconv.FormatInt(stamp, 10))
-	req.Header.Set("X-TC-Region", or(t.Config.Region, "ap-guangzhou"))
+	req.Header.Set("X-TC-Region", cmp.Or(t.Config.Region, "ap-guangzhou"))
 	return do(t.Client, req)
 }
 

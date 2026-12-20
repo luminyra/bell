@@ -2,17 +2,22 @@ package outbound_test
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"github.com/luminyra/bell/internal/adapter/outbound"
 	"github.com/luminyra/dove"
+	"github.com/nats-io/nats.go/jetstream"
 )
 
-type capture struct{ msgs []dove.Message }
+type capture struct {
+	msgs []dove.Message
+	err  error
+}
 
 func (c *capture) Publish(_ context.Context, msgs ...dove.Message) error {
 	c.msgs = append(c.msgs, msgs...)
-	return nil
+	return c.err
 }
 
 // TestStreamPublisher ensures the stream once, before the first event.
@@ -31,5 +36,15 @@ func TestStreamPublisher(t *testing.T) {
 	}
 	if p.System() != "nats" {
 		t.Error(p.System())
+	}
+	// A publication that finds no stream, as when it was deleted, makes the
+	// next one ensure it again.
+	next.err = fmt.Errorf("publish: %w", jetstream.ErrNoStreamResponse)
+	if err := p.Publish(t.Context(), in); err == nil {
+		t.Fatal("published without a stream")
+	}
+	next.err = nil
+	if err := p.Publish(t.Context(), in); err != nil || ensured != 2 {
+		t.Errorf("ensured %d: %v", ensured, err)
 	}
 }

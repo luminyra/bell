@@ -17,6 +17,10 @@ type FinishDelivery struct {
 	State        notify.DeliveryState
 	Reason       string
 	Cause        string
+
+	// who is the recipient that the fallback needs, looked up before the
+	// transaction.
+	who *recipient
 }
 
 // Validate checks that there is a delivery and a final state.
@@ -31,5 +35,5 @@ type finishDelivery struct{ s *Service }
 
 func (h finishDelivery) Handle(ctx context.Context, c FinishDelivery) (struct{}, error) {
 	d := c.Delivery
-	return struct{}{}, h.s.finish(ctx, c.Notification, &d, c.State, c.Reason, c.Cause)
+	return struct{}{}, h.s.finish(ctx, c.Notification, &d, c.State, c.Reason, c.Cause, c.who)
 }

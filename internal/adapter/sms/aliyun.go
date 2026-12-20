@@ -1,6 +1,7 @@
 package sms
 
 import (
+	"cmp"
 	"context"
 	"crypto/hmac"
 	"crypto/rand"
@@ -106,7 +107,7 @@ func (a *Aliyun) call(ctx context.Context, params map[string]string) (int, []byt
 	query := map[string]string{
 		"AccessKeyId":      a.Config.AccessKeyID,
 		"Format":           "JSON",
-		"RegionId":         or(a.Config.RegionID, "cn-hangzhou"),
+		"RegionId":         cmp.Or(a.Config.RegionID, "cn-hangzhou"),
 		"SignatureMethod":  "HMAC-SHA1",
 		"SignatureNonce":   nonce(),
 		"SignatureVersion": "1.0",
@@ -116,7 +117,7 @@ func (a *Aliyun) call(ctx context.Context, params map[string]string) (int, []byt
 	maps.Copy(query, params)
 	signature, canonical := AliyunSign(http.MethodPost, query, a.Config.AccessKeySecret)
 	body := canonical + "&Signature=" + aliyunEscape(signature)
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, or(a.Config.Endpoint, "https://dysmsapi.aliyuncs.com/"), strings.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cmp.Or(a.Config.Endpoint, "https://dysmsapi.aliyuncs.com/"), strings.NewReader(body))
 	if err != nil {
 		return 0, nil, err
 	}
@@ -167,13 +168,6 @@ func randomNonce() string {
 	b := make([]byte, 16)
 	_, _ = rand.Read(b)
 	return hex.EncodeToString(b)
-}
-
-func or(s, fallback string) string {
-	if s == "" {
-		return fallback
-	}
-	return s
 }
 
 func validEndpoint(endpoint string) error {

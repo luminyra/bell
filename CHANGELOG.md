@@ -6,6 +6,24 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.8.3] - 2026-12-20
+
+Released as `v0.8.3`.
+
+### Fixed
+
+- A user ward has disabled no longer gets email or SMS at the verified addresses ward returns: every channel is skipped with `unknown_user`, except an address the notification names in `recipient`.
+- SMS report polling no longer sticks on the oldest texts: each poll goes on from where the previous one stopped and wraps around, a text Aliyun or Twilio cannot answer for no longer ends the poll, and a report that cannot be recorded no longer drops the rest, which Tencent Cloud hands out only once. Tencent Cloud is pulled again while a pull comes back full, up to 1000 reports a poll.
+- The fallback of a failed delivery looks the user up in ward before the transaction that records the outcome, not inside it, so a slow or failing ward no longer holds the transaction and its row locks open.
+- till's events that bell cannot accept, as while its database is down, are retried with backoff for about eight hours (100 attempts, up to five minutes apart) instead of being dropped after about a minute.
+- ward's `sms.code` without an `expireTime` is dropped instead of being texted with a huge negative number of minutes; a body of ward's texts that cannot be read is 400, not 413.
+- The events publisher makes sure of the stream again after a publication finds none, as when it was deleted, and no longer holds a lock while it does.
+
+### Changed
+
+- Quiet hours cache each time zone instead of reading the zone database on every plan.
+- Requires dove v0.5.2, dove/nats v0.7.2, dove/outbox v0.5.1, dove/smtp v0.3.2 and codec v0.6.0.
+
 ## [0.8.2] - 2026-12-20
 
 Released as `v0.8.2`.

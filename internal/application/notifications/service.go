@@ -3,9 +3,12 @@ package notifications
 import (
 	"cmp"
 	"context"
+	"errors"
+	"fmt"
 	"log/slog"
 	"maps"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 	"uuid"
@@ -47,6 +50,10 @@ type Service struct {
 
 	once sync.Once
 	uc   useCases
+
+	// smsMu guards smsCursors, where each app's next PollSMS goes on from.
+	smsMu      sync.Mutex
+	smsCursors map[string]Cursor
 }
 
 // useCases are the commands and queries, built once.
@@ -196,23 +203,28 @@ func (s *Service) plan(n notify.Notification, who recipient, c notify.Channel, n
 	app := s.Apps[n.App]
 	user := n.Recipient.UserID
 	required := s.Templates.Category(n.Category).Required
+	// named is the address the notification itself gives for c, which is
+	// used even for a user ward does not have or has disabled.
+	var named string
 	switch c {
 	case notify.Email:
-		d.Address = cmp.Or(n.Recipient.Email, who.contact.Email)
+		named = n.Recipient.Email
+		d.Address = cmp.Or(named, who.contact.Email)
 	case notify.SMS:
-		d.Address = cmp.Or(n.Recipient.Phone, who.contact.Phone)
+		named = n.Recipient.Phone
+		d.Address = cmp.Or(named, who.contact.Phone)
 	}
 	switch {
 	case !app.has(c):
 		return skip(notify.ReasonNotConfigured)
-	case user != "" && d.Address == "" && (!who.contact.Found || who.contact.Disabled):
+	case user != "" && named == "" && (!who.contact.Found || who.contact.Disabled):
 		return skip(notify.ReasonUnknownUser)
 	case (c == notify.Email || c == notify.SMS) && d.Address == "", c.NeedsUser() && user == "":
 		return skip(notify.ReasonNoAddress)
 	case user != "" && !required && who.prefs.OptedOut(n.Category, c):
 		return skip(notify.ReasonOptedOut)
 	case c == notify.SMS && len(app.SMSCountries) > 0 && !slices.ContainsFunc(app.SMSCountries, func(code string) bool {
-		return len(d.Address) > len(code) && d.Address[:len(code)] == code
+		return len(d.Address) > len(code) && strings.HasPrefix(d.Address, code)
 	}):
 		return skip(notify.ReasonCountry)
 	}
@@ -224,8 +236,11 @@ func (s *Service) plan(n notify.Notification, who recipient, c notify.Channel, n
 
 // finish ends a delivery of n, in the transaction of the command in ctx,
 // and, when it did not reach its recipient, plans the fallback of its
-// channel, unless the notification already used that channel.
-func (s *Service) finish(ctx context.Context, n notify.Notification, d *notify.Delivery, state notify.DeliveryState, reason, cause string) error {
+// channel, unless the notification already used that channel. who is the
+// recipient that [Service.fallbackRecipient] looked up before the
+// transaction began, so that no call to ward holds it open; a fallback to
+// plan without it is an error.
+func (s *Service) finish(ctx context.Context, n notify.Notification, d *notify.Delivery, state notify.DeliveryState, reason, cause string, who *recipient) error {
 	d.Finish(n, state, reason, cause, s.now())
 	if err := s.Store.SaveDelivery(ctx, d); err != nil {
 		return err
@@ -233,24 +248,69 @@ func (s *Service) finish(ctx context.Context, n notify.Notification, d *notify.D
 	if !state.Failing() {
 		return nil
 	}
-	t, ok := s.Templates.Template(n.Template)
-	next, has := t.Fallback[d.Channel]
-	if !ok || !has {
+	t, next, ok := s.fallback(n, d.Channel)
+	if !ok {
 		return nil
 	}
+	if who == nil {
+		return fmt.Errorf("notifications: the fallback of delivery %s was not looked up", d.ID())
+	}
+	planned := s.chain(n, t, *who, next, d.ID(), s.now(), usedChannels(n))
+	return s.Store.AddDeliveries(ctx, planned...)
+}
+
+// fallback returns the template of n and the channel that a failed
+// delivery on c falls back to, false when it plans none: the template has
+// no fallback for c, or n already used it.
+func (s *Service) fallback(n notify.Notification, c notify.Channel) (templates.Template, notify.Channel, bool) {
+	t, ok := s.Templates.Template(n.Template)
+	next, has := t.Fallback[c]
+	if !ok || !has || slices.Contains(usedChannels(n), next) {
+		return templates.Template{}, "", false
+	}
+	return t, next, true
+}
+
+// fallbackRecipient looks up, outside any transaction, the recipient that
+// the fallback of a delivery of n on c would need if it ended in state;
+// nil when it would plan none.
+func (s *Service) fallbackRecipient(ctx context.Context, n notify.Notification, c notify.Channel, state notify.DeliveryState) (*recipient, error) {
+	if !state.Failing() {
+		return nil, nil
+	}
+	if _, _, ok := s.fallback(n, c); !ok {
+		return nil, nil
+	}
+	who, err := s.lookUp(ctx, n)
+	if err != nil {
+		return nil, err
+	}
+	return &who, nil
+}
+
+// deliveryRecipient is fallbackRecipient for a delivery on c of the
+// notification ID, which it loads; nil when that is gone.
+func (s *Service) deliveryRecipient(ctx context.Context, id string, c notify.Channel, state notify.DeliveryState) (*recipient, error) {
+	if !state.Failing() {
+		return nil, nil
+	}
+	n, err := s.Store.Notification(ctx, id)
+	if errors.Is(err, notify.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return s.fallbackRecipient(ctx, n, c, state)
+}
+
+// usedChannels returns the channels of the deliveries of n.
+func usedChannels(n notify.Notification) []notify.Channel {
 	used := make([]notify.Channel, 0, len(n.Deliveries))
 	for _, x := range n.Deliveries {
 		used = append(used, x.Channel)
 	}
-	if slices.Contains(used, next) {
-		return nil
-	}
-	who, err := s.lookUp(ctx, n)
-	if err != nil {
-		return err
-	}
-	planned := s.chain(n, t, who, next, d.ID(), s.now(), used)
-	return s.Store.AddDeliveries(ctx, planned...)
+	return used
 }
 
 // cloneData copies a notification's data for the parameters of a text.

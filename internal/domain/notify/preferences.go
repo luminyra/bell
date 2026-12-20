@@ -5,8 +5,29 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
+
+// locations caches the zones that location loaded, by name.
+var locations sync.Map
+
+// location returns the IANA zone name, UTC for an empty or unknown one. It
+// reads the zone database once per zone.
+func location(name string) *time.Location {
+	if name == "" {
+		return time.UTC
+	}
+	if l, ok := locations.Load(name); ok {
+		return l.(*time.Location)
+	}
+	l, err := time.LoadLocation(name)
+	if err != nil {
+		return time.UTC
+	}
+	locations.Store(name, l)
+	return l
+}
 
 // Preferences are what a user chose about their notifications.
 type Preferences struct {
@@ -104,12 +125,7 @@ func (p Preferences) QuietUntil(now time.Time) time.Time {
 	if !ok1 || !ok2 || start == end {
 		return time.Time{}
 	}
-	loc := time.UTC
-	if p.TimeZone != "" {
-		if l, err := time.LoadLocation(p.TimeZone); err == nil {
-			loc = l
-		}
-	}
+	loc := location(p.TimeZone)
 	local := now.In(loc)
 	midnight := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, loc)
 	minute := local.Hour()*60 + local.Minute()

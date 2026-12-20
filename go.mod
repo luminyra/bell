@@ -8,15 +8,15 @@ require (
 	github.com/luminyra/bell/api v0.1.0
 	github.com/luminyra/bell/sdk v0.3.0
 	github.com/luminyra/cask v0.6.0
-	github.com/luminyra/codec v0.5.1
+	github.com/luminyra/codec v0.6.0
 	github.com/luminyra/conf v0.5.0
 	github.com/luminyra/conf/consul v0.5.1
 	github.com/luminyra/disc v0.5.1
 	github.com/luminyra/disc/consul v0.5.1
-	github.com/luminyra/dove v0.5.0
-	github.com/luminyra/dove/nats v0.7.0
-	github.com/luminyra/dove/outbox v0.4.2
-	github.com/luminyra/dove/smtp v0.3.0
+	github.com/luminyra/dove v0.5.2
+	github.com/luminyra/dove/nats v0.7.2
+	github.com/luminyra/dove/outbox v0.5.1
+	github.com/luminyra/dove/smtp v0.3.2
 	github.com/luminyra/errs v0.2.0
 	github.com/luminyra/glot v0.1.1
 	github.com/luminyra/hail v0.8.1
@@ -69,7 +69,7 @@ require (
 	github.com/luminyra/memo v0.9.1 // indirect
 	github.com/luminyra/mint v0.2.0 // indirect
 	github.com/luminyra/obs v0.1.3 // indirect
-	github.com/luminyra/rx v0.3.0 // indirect
+	github.com/luminyra/rx v0.3.1 // indirect
 	github.com/luminyra/tick v0.3.0 // indirect
 	github.com/luminyra/trans/proto v0.3.4 // indirect
 	github.com/luminyra/ward/event v0.1.0 // indirect

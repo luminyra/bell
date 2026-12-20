@@ -13,7 +13,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/luminyra/bell/api/event"
@@ -26,6 +26,7 @@ import (
 	"github.com/luminyra/resil"
 	"github.com/luminyra/writ"
 	"github.com/luminyra/writ/writsql"
+	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 )
 
@@ -140,27 +141,30 @@ func outward(ev writ.Event) (outwardEvent, bool, error) {
 
 // StreamPublisher makes sure that the stream of the events exists before it
 // publishes the first, and tries again on the next publication when it could
-// not.
+// not. A publication that finds no stream, as when it was deleted, makes the
+// next one make sure again.
 type StreamPublisher struct {
 	Next   dove.Publisher
 	Ensure func(context.Context) error
 
-	mu    sync.Mutex
-	ready bool
+	ready atomic.Bool
 }
 
-// Publish publishes msgs once the stream exists.
+// Publish publishes msgs once the stream exists. Ensure runs without a
+// lock: publications that find the stream unchecked at once each check it,
+// which is harmless.
 func (p *StreamPublisher) Publish(ctx context.Context, msgs ...dove.Message) error {
-	p.mu.Lock()
-	if !p.ready {
+	if !p.ready.Load() {
 		if err := p.Ensure(ctx); err != nil {
-			p.mu.Unlock()
 			return err
 		}
-		p.ready = true
+		p.ready.Store(true)
 	}
-	p.mu.Unlock()
-	return p.Next.Publish(ctx, msgs...)
+	err := p.Next.Publish(ctx, msgs...)
+	if errors.Is(err, jetstream.ErrNoStreamResponse) || errors.Is(err, nats.ErrNoResponders) {
+		p.ready.Store(false)
+	}
+	return err
 }
 
 // System returns "nats", for the telemetry of the relay.

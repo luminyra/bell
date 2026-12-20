@@ -1,12 +1,14 @@
 package sms
 
 import (
+	"cmp"
 	"context"
 	"crypto/hmac"
 	"crypto/sha1" //nolint:gosec // Twilio signs its callbacks with HMAC-SHA1.
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
@@ -36,6 +38,8 @@ type Sent struct {
 
 // Poller asks the provider what became of texts. It returns reports only
 // for texts that reached their end; the others are asked about again later.
+// A text it cannot ask about does not keep it from asking about the
+// others: it returns the reports it got with the errors, joined.
 type Poller interface {
 	Poll(ctx context.Context, sent []Sent) ([]Report, error)
 }
@@ -46,7 +50,11 @@ type Poller interface {
 func (a *Aliyun) Poll(ctx context.Context, sent []Sent) ([]Report, error) {
 	china := time.FixedZone("CST", 8*3600)
 	var out []Report
+	var errs pollErrors
 	for _, s := range sent {
+		if ctx.Err() != nil {
+			return out, errs.join(ctx.Err())
+		}
 		status, raw, err := a.call(ctx, map[string]string{
 			"Action":      "QuerySendDetails",
 			"PhoneNumber": aliyunNumber(s.To),
@@ -56,7 +64,8 @@ func (a *Aliyun) Poll(ctx context.Context, sent []Sent) ([]Report, error) {
 			"CurrentPage": "1",
 		})
 		if err != nil {
-			return out, err
+			errs.add(s.ProviderID, err)
+			continue
 		}
 		var resp struct {
 			Code    string `json:"Code"`
@@ -69,7 +78,8 @@ func (a *Aliyun) Poll(ctx context.Context, sent []Sent) ([]Report, error) {
 			} `json:"SmsSendDetailDTOs"`
 		}
 		if err := json.Unmarshal(raw, &resp); err != nil || resp.Code != "OK" {
-			return out, statusError("aliyun", status, raw)
+			errs.add(s.ProviderID, statusError("aliyun", status, raw))
+			continue
 		}
 		for _, d := range resp.Details.Detail {
 			switch d.SendStatus {
@@ -80,18 +90,40 @@ func (a *Aliyun) Poll(ctx context.Context, sent []Sent) ([]Report, error) {
 			}
 		}
 	}
-	return out, nil
+	return out, errs.join(nil)
 }
 
+// tencentPulls is how many times a Tencent Poll pulls, while each pull
+// comes back full.
+const tencentPulls = 10
+
 // Poll pulls the delivery reports that Tencent Cloud holds for the SMS
-// application, up to 100, with PullSmsSendStatus, which needs pulling
-// turned on for the application in the console. Each report is handed out
-// once, so only one service should pull an application's reports.
+// application with PullSmsSendStatus, which needs pulling turned on for
+// the application in the console: 100 at a time, again while a pull comes
+// back full, up to 1000. Each report is handed out once, so only one
+// service should pull an application's reports, and the reports of the
+// pulls before an error are returned with it.
 func (t *Tencent) Poll(ctx context.Context, sent []Sent) ([]Report, error) {
 	if len(sent) == 0 {
 		return nil, nil
 	}
-	payload, err := json.Marshal(map[string]any{"Limit": 100, "SmsSdkAppId": t.Config.SDKAppID})
+	var out []Report
+	for range tencentPulls {
+		reports, err := t.pull(ctx)
+		out = append(out, reports...)
+		if err != nil || len(reports) < tencentPullLimit {
+			return out, err
+		}
+	}
+	return out, nil
+}
+
+// tencentPullLimit is the most reports one PullSmsSendStatus returns.
+const tencentPullLimit = 100
+
+// pull pulls up to 100 reports once.
+func (t *Tencent) pull(ctx context.Context) ([]Report, error) {
+	payload, err := json.Marshal(map[string]any{"Limit": tencentPullLimit, "SmsSdkAppId": t.Config.SDKAppID})
 	if err != nil {
 		return nil, err
 	}
@@ -126,17 +158,23 @@ func (t *Tencent) Poll(ctx context.Context, sent []Sent) ([]Report, error) {
 // or undelivered and failed for good. Other statuses report nothing yet.
 func (t *Twilio) Poll(ctx context.Context, sent []Sent) ([]Report, error) {
 	var out []Report
+	var errs pollErrors
 	for _, s := range sent {
-		endpoint := strings.TrimSuffix(or(t.Config.Endpoint, "https://api.twilio.com"), "/") +
+		if ctx.Err() != nil {
+			return out, errs.join(ctx.Err())
+		}
+		endpoint := strings.TrimSuffix(cmp.Or(t.Config.Endpoint, "https://api.twilio.com"), "/") +
 			"/2010-04-01/Accounts/" + url.PathEscape(t.Config.AccountSID) + "/Messages/" + url.PathEscape(s.ProviderID) + ".json"
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 		if err != nil {
-			return out, err
+			errs.add(s.ProviderID, err)
+			continue
 		}
-		req.SetBasicAuth(or(t.Config.Username, t.Config.AccountSID), t.Config.Password)
+		req.SetBasicAuth(cmp.Or(t.Config.Username, t.Config.AccountSID), t.Config.Password)
 		status, raw, err := do(t.Client, req)
 		if err != nil {
-			return out, err
+			errs.add(s.ProviderID, err)
+			continue
 		}
 		if status == http.StatusNotFound {
 			continue
@@ -146,13 +184,40 @@ func (t *Twilio) Poll(ctx context.Context, sent []Sent) ([]Report, error) {
 			ErrorCode *int   `json:"error_code"`
 		}
 		if err := json.Unmarshal(raw, &resp); err != nil || status/100 != 2 {
-			return out, statusError("twilio", status, raw)
+			errs.add(s.ProviderID, statusError("twilio", status, raw))
+			continue
 		}
 		if r, ok := twilioReport(s.ProviderID, resp.Status, resp.ErrorCode); ok {
 			out = append(out, r)
 		}
 	}
-	return out, nil
+	return out, errs.join(nil)
+}
+
+// maxPollErrors is how many errors of texts a Poll returns; it counts the
+// rest.
+const maxPollErrors = 5
+
+// pollErrors gathers the errors of the texts a Poll could not ask about.
+type pollErrors struct {
+	errs []error
+	n    int
+}
+
+func (e *pollErrors) add(id string, err error) {
+	e.n++
+	if len(e.errs) < maxPollErrors {
+		e.errs = append(e.errs, fmt.Errorf("%s: %w", id, err))
+	}
+}
+
+// join returns the errors gathered and last, joined.
+func (e *pollErrors) join(last error) error {
+	errs := e.errs
+	if e.n > len(e.errs) {
+		errs = append(errs, fmt.Errorf("%d more texts not asked about", e.n-len(e.errs)))
+	}
+	return errors.Join(append(errs, last)...)
 }
 
 func twilioReport(sid, status string, code *int) (Report, bool) {

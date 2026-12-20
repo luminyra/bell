@@ -87,6 +87,8 @@ A backend calls `Send` with one of its app's `bk_` keys:
 
 A `failed`, `skipped` or `expired` delivery starts the template's fallback channel, unless the notification already used it.
 
+A user ward does not have, or has disabled, gets nothing at the addresses ward knows: every channel is `skipped` with `unknown_user`, except email or SMS to an address the notification itself names in `recipient.email` or `recipient.phone`.
+
 ## Channels
 
 | Channel | Needs | Address |
@@ -105,7 +107,8 @@ Aliyun and Tencent Cloud send a provider template with parameters: set the templ
 
 A text stays `sent` until its provider reports on it; then it becomes `delivered`, or `failed` with `undelivered`, which emits `delivery.finished` and starts the template's fallback channel.
 
-- **Aliyun** and **Tencent Cloud** are polled every `reports.every` (1m) for texts sent in the last `reports.window` (48h), `reports.batch` (100) at a time: Aliyun with `QuerySendDetails`, Tencent Cloud with `PullSmsSendStatus`, which needs pull mode for status reports enabled in its console. Their push callbacks are not signed, so bell does not take them.
+- **Aliyun** and **Tencent Cloud** are polled every `reports.every` (1m) for texts sent in the last `reports.window` (48h), `reports.batch` (100) at a time: Aliyun with `QuerySendDetails`, Tencent Cloud with `PullSmsSendStatus`, which needs pull mode for status reports enabled in its console, pulling again while a pull comes back full, up to 1000 reports a poll. Their push callbacks are not signed, so bell does not take them.
+- Each poll goes on from the last text the previous one asked about, and starts over from the oldest once it has asked about the newest, so texts that never get a report do not keep newer ones waiting. A text the provider cannot answer for, or a report bell cannot record, is logged and does not stop the others.
 - **Twilio** is polled the same way, unless the app sets `sms.twilio.status_callback`. Then Twilio posts each status to that URL, which must reach bell's internal listener at `POST /hooks/sms/twilio/<app id>`, and bell checks its `X-Twilio-Signature` against that exact URL with the account's auth token: `auth_token`, or `password` when signing in with the account SID. A callback that is not signed gets 403.
 
 ## Templates
@@ -229,7 +232,7 @@ enabled = true
 # events = ["invoice.*", "subscription.*"]   # default: all of the table
 ```
 
-Amounts are written in the currency's major unit, as Stripe counts its decimals: 1999 USD is `19.99`, 1500 JPY is `1500`. Dates are days in UTC. The templates go by email, push and the inbox, in English and Simplified Chinese; a locale file or `[[templates.list]]` entry of the same name rewords them or changes their channels, and users may opt out of `billing`. Each event sends one notification, keyed `till:<event ID>`, so redeliveries send nothing twice. Events of apps bell does not serve are dropped. `description` is the payment's description, else the plan of a subscription's payment, else its reference.
+Amounts are written in the currency's major unit, as Stripe counts its decimals: 1999 USD is `19.99`, 1500 JPY is `1500`. Dates are days in UTC. The templates go by email, push and the inbox, in English and Simplified Chinese; a locale file or `[[templates.list]]` entry of the same name rewords them or changes their channels, and users may opt out of `billing`. Each event sends one notification, keyed `till:<event ID>`, so redeliveries send nothing twice. Events of apps bell does not serve are dropped. An event bell cannot accept, as while its database is down, is redelivered after a second, doubling up to five minutes, 100 times in all, about eight hours; then it is logged and dropped, since till's stream has no subject for dead letters. `description` is the payment's description, else the plan of a subscription's payment, else its reference.
 
 ## Events
 

@@ -55,11 +55,16 @@ type wardText struct {
 // ServeHTTP answers 401 to a request ward did not sign, 500 when the text
 // could not be stored, so that ward tries again, and 204 otherwise: texts of
 // other apps, of unknown types or to invalid numbers are logged and dropped,
-// since trying again would not help.
+// since trying again would not help, as are codes without an expireTime. A
+// body that cannot be read is 400, or 413 when it is over 64 KiB.
 func (h *WardTexts) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 64<<10))
-	if err != nil {
+	if _, tooLarge := errors.AsType[*http.MaxBytesError](err); tooLarge {
 		http.Error(w, http.StatusText(http.StatusRequestEntityTooLarge), http.StatusRequestEntityTooLarge)
+		return
+	}
+	if err != nil {
+		http.Error(w, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
 		return
 	}
 	if len(h.Secrets) == 0 || hail.Verify(r.Header, body, h.Secrets...) != nil {
@@ -81,6 +86,11 @@ func (h *WardTexts) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	switch text.Type {
 	case "sms.code":
+		if d.ExpireTime.IsZero() {
+			log.WarnContext(r.Context(), "ward text dropped: a code without an expireTime")
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		draft.Template, draft.ExpireTime = templates.WardCode.Name, d.ExpireTime
 		draft.Data["code"] = d.Code
 		draft.Data["minutes"] = strconv.Itoa(int(math.Ceil(d.ExpireTime.Sub(h.now()).Minutes())))
