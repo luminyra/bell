@@ -313,7 +313,7 @@ make run          # Run bell with deploy/bell.local.toml, or CONFIG=<file>
 make image        # The bell:dev image, built from the workspace root
 ```
 
-The use cases in `internal/application/notifications` are [writ](https://github.com/luminyra/writ) commands and queries, one command per file, traced by otelwrit and logged by `writ.Log`. Each command runs in one transaction in which `writsql.Commit` stages the integration messages of its domain events: the work of the relay (`bell.plan`, `bell.deliver`) in `bell_outbox`, and the events above in `bell_events`; webhooks for an app's endpoint are queued in the same transaction. The relay's jobs call ward and the providers outside any transaction, then run the command that records the outcome.
+The use cases in `internal/application/notifications` are [writ](https://github.com/luminyra/writ) commands and queries, one command per file, traced by otelwrit and logged by `writ.Log`. Each command runs in one transaction in which `writsql.CommitTo` hands its domain events to three sinks: an outbox for the work of the relay (`bell.plan`, `bell.deliver`) in `bell_outbox`, an outbox for the events above in `bell_events`, staged without writ's headers, and hail's queue for an app's webhook endpoint. The relay's jobs call ward and the providers outside any transaction, then run the command that records the outcome.
 
 The end-to-end tests run bell in process against PostgreSQL, an embedded NATS server and a fake ward, with fake mail, SMS and push providers. A backend uses the SDK, users call HTTP with ward tokens, ward posts its texts, and the app's webhook is the SDK's receiver.
 

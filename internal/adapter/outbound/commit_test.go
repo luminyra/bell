@@ -142,6 +142,9 @@ func TestCommitContract(t *testing.T) {
 		}
 		types = append(types, string(msg.Type))
 		h := m.Headers
+		if len(h) != 4 {
+			t.Errorf("event %s has headers beyond bell's: %v", msg.Type, h)
+		}
 		if m.Topic != event.Subject("", "a", msg.Type) || m.Key != "a\x00u" || m.ID == "" || !m.Time.Equal(msg.Timestamp) ||
 			h[dove.HeaderContentType] != "application/json" || h[event.HeaderType] != string(msg.Type) || h[event.HeaderApp] != "a" || h[event.HeaderUser] != "u" {
 			t.Errorf("event %s: %+v", msg.Type, m)

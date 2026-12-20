@@ -13,8 +13,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"maps"
-	"strings"
 	"sync"
 	"time"
 
@@ -50,35 +48,15 @@ type Events struct {
 // notifications.Service.Commit. It runs the command in a transaction of
 // db, in which it stages the messages of the command's events in work
 // with notifications.Messages and, unless events is nil, in events with
-// e.Messages, and queues the events an app's endpoint takes. Each outbox
-// must be built on db's pool; their relays are woken after the commit.
+// e.Messages, without writ's headers, and queues the events an app's
+// endpoint takes. Each outbox must be built on db's pool; their relays are
+// woken after the commit.
 func (e *Events) Commit(db *cask.DB, work, events *outbox.Outbox) writ.Middleware {
-	workCommit := writsql.Commit(db, work, notifications.Messages)
-	eventsCommit := writ.Middleware(func(ctx context.Context, _ writ.Call, next func(context.Context) error) error {
-		return db.Tx(ctx, next)
-	})
+	sinks := []writsql.Sink{writsql.Outbox(db, work, notifications.Messages)}
 	if events != nil {
-		eventsCommit = writsql.Commit(db, events, e.Messages)
+		sinks = append(sinks, writsql.Outbox(db, events, e.Messages, writsql.WithoutHeaders()))
 	}
-	return func(ctx context.Context, call writ.Call, next func(context.Context) error) error {
-		return eventsCommit(ctx, call, func(outer context.Context) error {
-			return workCommit(outer, call, func(ctx context.Context) error {
-				// Each writsql.Commit takes the events raised inside it:
-				// collect them once and hand them to both.
-				var c writ.Collector
-				if err := next(writ.Collect(ctx, &c)); err != nil {
-					return err
-				}
-				raised := c.Take()
-				if err := e.queue(ctx, raised); err != nil {
-					return err
-				}
-				writ.Raise(ctx, raised...)
-				writ.Raise(outer, raised...)
-				return nil
-			})
-		})
-	}
+	return writsql.CommitTo(db, append(sinks, e.queue)...)
 }
 
 // Messages maps an inbox item, a read mark or a finished delivery to its
@@ -171,8 +149,7 @@ type StreamPublisher struct {
 	ready bool
 }
 
-// Publish publishes msgs once the stream exists, without the writ-*
-// headers that writsql.Commit adds, which are not part of bell's events.
+// Publish publishes msgs once the stream exists.
 func (p *StreamPublisher) Publish(ctx context.Context, msgs ...dove.Message) error {
 	p.mu.Lock()
 	if !p.ready {
@@ -183,13 +160,7 @@ func (p *StreamPublisher) Publish(ctx context.Context, msgs ...dove.Message) err
 		p.ready = true
 	}
 	p.mu.Unlock()
-	out := make([]dove.Message, len(msgs))
-	for i, m := range msgs {
-		m.Headers = maps.Clone(m.Headers)
-		maps.DeleteFunc(m.Headers, func(k, _ string) bool { return strings.HasPrefix(k, "writ-") })
-		out[i] = m
-	}
-	return p.Next.Publish(ctx, out...)
+	return p.Next.Publish(ctx, msgs...)
 }
 
 // System returns "nats", for the telemetry of the relay.
