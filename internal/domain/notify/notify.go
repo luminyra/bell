@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/luminyra/writ"
 )
 
 // Channel is a way a notification reaches someone.
@@ -118,9 +120,12 @@ func (n Notification) Expired(now time.Time) bool {
 	return !n.ExpireTime.IsZero() && !now.Before(n.ExpireTime)
 }
 
-// Delivery is a notification on one channel.
+// Delivery is a notification on one channel. It is an aggregate with a
+// version: the relay, a provider's report and a webhook's outcome may each
+// end it, and only the first of them that saves wins. Make one with
+// NewDelivery; a store loads one with writ.LoadRoot.
 type Delivery struct {
-	ID             string
+	writ.Root
 	NotificationID string
 	Channel        Channel
 	State          DeliveryState

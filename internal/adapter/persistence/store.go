@@ -13,6 +13,7 @@ import (
 	"github.com/luminyra/bell/internal/application/notifications"
 	"github.com/luminyra/bell/internal/domain/notify"
 	"github.com/luminyra/cask"
+	"github.com/luminyra/writ"
 )
 
 // Store implements notifications.Store.
@@ -120,10 +121,26 @@ func (s *Store) Notification(ctx context.Context, id string) (notify.Notificatio
 	return n, err
 }
 
-func (s *Store) SetState(ctx context.Context, id string, state notify.State, locale string) error {
-	_, err := s.db.Exec(ctx, "UPDATE notifications SET state = @state, locale = @locale WHERE id = @id",
-		cask.Args{"id": id, "state": string(state), "locale": locale})
-	return err
+// SetState moves a notification from one state to another, or returns
+// writ.ErrConflict when it is no longer in from.
+func (s *Store) SetState(ctx context.Context, id string, from, to notify.State, locale string) error {
+	result, err := s.db.Exec(ctx, "UPDATE notifications SET state = @to, locale = @locale WHERE id = @id AND state = @from",
+		cask.Args{"id": id, "from": string(from), "to": string(to), "locale": locale})
+	if err != nil {
+		return err
+	}
+	if n, err := result.RowsAffected(); err != nil || n == 0 {
+		return orConflict(err, writ.Conflict("notification", id, 0))
+	}
+	return nil
+}
+
+// orConflict returns err, or conflict when err is nil.
+func orConflict(err, conflict error) error {
+	if err != nil {
+		return err
+	}
+	return conflict
 }
 
 type deliveryPO struct {
@@ -140,13 +157,14 @@ type deliveryPO struct {
 	CreatedAt      time.Time    `db:"created_at"`
 	UpdatedAt      time.Time    `db:"updated_at"`
 	DeliverAt      sql.NullTime `db:"deliver_at"`
+	Version        int64        `db:"version"`
 }
 
-const deliveryColumns = "id, notification_id, channel, state, address, reason, error, attempts, provider_id, fallback_of, created_at, updated_at, deliver_at"
+const deliveryColumns = "id, notification_id, channel, state, address, reason, error, attempts, provider_id, fallback_of, created_at, updated_at, deliver_at, version"
 
 func (po deliveryPO) domain() notify.Delivery {
 	d := notify.Delivery{
-		ID: po.ID, NotificationID: po.NotificationID, Channel: notify.Channel(po.Channel), State: notify.DeliveryState(po.State),
+		Root: writ.LoadRoot(po.ID, po.Version), NotificationID: po.NotificationID, Channel: notify.Channel(po.Channel), State: notify.DeliveryState(po.State),
 		Address: po.Address, Reason: po.Reason, Error: po.Error, Attempts: po.Attempts, ProviderID: po.ProviderID,
 		FallbackOf: po.FallbackOf, CreateTime: po.CreatedAt.UTC(), UpdateTime: po.UpdatedAt.UTC(),
 	}
@@ -156,9 +174,9 @@ func (po deliveryPO) domain() notify.Delivery {
 	return d
 }
 
-func deliveryArgs(d notify.Delivery) cask.Args {
+func deliveryArgs(d *notify.Delivery) cask.Args {
 	return cask.Args{
-		"id": d.ID, "notification": d.NotificationID, "channel": string(d.Channel), "state": string(d.State), "address": d.Address,
+		"id": d.ID(), "version": d.Version(), "next": d.Next(), "notification": d.NotificationID, "channel": string(d.Channel), "state": string(d.State), "address": d.Address,
 		"reason": d.Reason, "error": truncate(d.Error, 1000), "attempts": d.Attempts, "provider": d.ProviderID, "fallback_of": d.FallbackOf,
 		"created": d.CreateTime, "updated": d.UpdateTime, "deliver_at": sql.NullTime{Time: d.DeliverTime, Valid: !d.DeliverTime.IsZero()},
 	}
@@ -176,14 +194,16 @@ func (s *Store) deliveries(ctx context.Context, id string) ([]notify.Delivery, e
 	return out, nil
 }
 
-func (s *Store) AddDeliveries(ctx context.Context, ds ...notify.Delivery) error {
+// AddDeliveries stores new deliveries at version 1.
+func (s *Store) AddDeliveries(ctx context.Context, ds ...*notify.Delivery) error {
 	for _, d := range ds {
 		if _, err := s.db.Exec(ctx, `
 			INSERT INTO deliveries (`+deliveryColumns+`)
-			VALUES (@id, @notification, @channel, @state, @address, @reason, @error, @attempts, @provider, @fallback_of, @created, @updated, @deliver_at)`,
+			VALUES (@id, @notification, @channel, @state, @address, @reason, @error, @attempts, @provider, @fallback_of, @created, @updated, @deliver_at, @next)`,
 			deliveryArgs(d)); err != nil {
 			return err
 		}
+		writ.Track(ctx, d)
 	}
 	return nil
 }
@@ -227,12 +247,21 @@ func (s *Store) SentSMS(ctx context.Context, app string, since time.Time, limit 
 	return out, nil
 }
 
-func (s *Store) SaveDelivery(ctx context.Context, d notify.Delivery) error {
-	_, err := s.db.Exec(ctx, `
+// SaveDelivery updates a delivery where it still has the version it was
+// loaded at, or returns writ.ErrConflict.
+func (s *Store) SaveDelivery(ctx context.Context, d *notify.Delivery) error {
+	result, err := s.db.Exec(ctx, `
 		UPDATE deliveries SET state = @state, reason = @reason, error = @error, attempts = @attempts,
-			provider_id = @provider, updated_at = @updated, deliver_at = @deliver_at
-		WHERE id = @id`, deliveryArgs(d))
-	return err
+			provider_id = @provider, updated_at = @updated, deliver_at = @deliver_at, version = @next
+		WHERE id = @id AND version = @version`, deliveryArgs(d))
+	if err != nil {
+		return err
+	}
+	if n, err := result.RowsAffected(); err != nil || n == 0 {
+		return orConflict(err, writ.Conflict("delivery", d.ID(), d.Version()))
+	}
+	writ.Track(ctx, d)
+	return nil
 }
 
 type preferencesPO struct {

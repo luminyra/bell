@@ -6,6 +6,15 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- The use cases run on writ v0.1.0: each is a typed command or query, one command per file, traced by otelwrit (`writ.call.duration`, a span per use case) and logged by `writ.Log`. Commands stage their domain events with `writsql.Commit` in the command's transaction: bell's own work in `bell_outbox` and, with `events.enabled`, its events in `bell_events`, with the same subjects, keys, payloads and headers as before. The NATS relay leaves out the `writ-*` headers that writsql adds, so the events on NATS are unchanged.
+- The relay's jobs call ward and the providers outside any transaction and record the outcome in a command of its own.
+
+### Fixed
+
+- A delivery carries a version (`deliveries.version`, in `0001_init.sql`): when the relay, a provider's report or a webhook's outcome race to end it, only the first is recorded and only one fallback is planned, instead of each planning its own. A report that loses the race is ignored. A notification is planned, or given up, only from `accepted`, so a plan the relay runs twice at once adds its deliveries once. As before 1.0, recreate the database on upgrade.
+
 ## [sdk 0.3.1, api 0.1.1] - 2026-12-19
 
 Released as `sdk/v0.3.1`, `api/v0.1.1`.

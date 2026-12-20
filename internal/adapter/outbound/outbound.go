@@ -1,7 +1,11 @@
-// Package outbound tells other services what bell did: it stages events in
-// the events outbox, which a relay publishes to NATS JetStream, and queues
-// those an app's webhook endpoint takes in hail. It also limits how often
-// each channel sends, with resil's shared limiters.
+// Package outbound tells other services what bell did. Its Commit layer
+// runs each command of package notifications in a transaction and stages
+// the messages of the command's domain events with writsql.Commit: bell's
+// own work in the work outbox, and inbox items, read marks and finished
+// deliveries in the events outbox, which a relay publishes to NATS
+// JetStream. It queues those events that an app's webhook endpoint takes
+// in hail, in the same transaction. It also limits how often each channel
+// sends, with resil's shared limiters.
 package outbound
 
 import (
@@ -9,16 +13,21 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"maps"
+	"strings"
 	"sync"
 	"time"
-	"uuid"
 
 	"github.com/luminyra/bell/api/event"
 	"github.com/luminyra/bell/internal/application/notifications"
 	"github.com/luminyra/bell/internal/domain/notify"
+	"github.com/luminyra/cask"
 	"github.com/luminyra/dove"
+	"github.com/luminyra/dove/outbox"
 	"github.com/luminyra/hail"
 	"github.com/luminyra/resil"
+	"github.com/luminyra/writ"
+	"github.com/luminyra/writ/writsql"
 	"github.com/nats-io/nats.go/jetstream"
 )
 
@@ -28,48 +37,127 @@ type Enqueuer interface {
 	Enqueue(ctx context.Context, tx *sql.Tx, events ...hail.Event) error
 }
 
-// Events implements notifications.Events.
+// Events maps bell's domain events to the events other services receive.
 type Events struct {
-	// Outbox, when set, stages events for NATS in the transaction of the
-	// context, as the events outbox's TxPublisher does.
-	Outbox dove.Publisher
 	// Prefix comes before the app and the type in each subject.
 	Prefix string
 	// Queue and Accepts send the events that an app's endpoint takes to it.
 	Queue   Enqueuer
 	Accepts func(app string, t event.Type) bool
-	// Now is the clock. Nil means time.Now.
-	Now func() time.Time
 }
 
-var _ notifications.Events = (*Events)(nil)
-
-// Publish stages an event of type t about user's notifications.
-func (e *Events) Publish(ctx context.Context, app, user string, t event.Type, data any) error {
-	now := time.Now
-	if e.Now != nil {
-		now = e.Now
+// Commit returns the transaction layer of bell's commands, for
+// notifications.Service.Commit. It runs the command in a transaction of
+// db, in which it stages the messages of the command's events in work
+// with notifications.Messages and, unless events is nil, in events with
+// e.Messages, and queues the events an app's endpoint takes. Each outbox
+// must be built on db's pool; their relays are woken after the commit.
+func (e *Events) Commit(db *cask.DB, work, events *outbox.Outbox) writ.Middleware {
+	workCommit := writsql.Commit(db, work, notifications.Messages)
+	eventsCommit := writ.Middleware(func(ctx context.Context, _ writ.Call, next func(context.Context) error) error {
+		return db.Tx(ctx, next)
+	})
+	if events != nil {
+		eventsCommit = writsql.Commit(db, events, e.Messages)
 	}
-	payload, err := json.Marshal(event.Message[any]{Type: t, Timestamp: now().UTC(), Data: data})
-	if err != nil {
-		return err
-	}
-	id := uuid.NewV7().String()
-	if e.Outbox != nil {
-		err := e.Outbox.Publish(ctx, dove.Message{
-			ID: id, Topic: event.Subject(e.Prefix, app, t), Key: app + "\x00" + user, Payload: payload,
-			Headers: map[string]string{
-				dove.HeaderContentType: "application/json", event.HeaderType: string(t), event.HeaderApp: app, event.HeaderUser: user,
-			},
+	return func(ctx context.Context, call writ.Call, next func(context.Context) error) error {
+		return eventsCommit(ctx, call, func(outer context.Context) error {
+			return workCommit(outer, call, func(ctx context.Context) error {
+				// Each writsql.Commit takes the events raised inside it:
+				// collect them once and hand them to both.
+				var c writ.Collector
+				if err := next(writ.Collect(ctx, &c)); err != nil {
+					return err
+				}
+				raised := c.Take()
+				if err := e.queue(ctx, raised); err != nil {
+					return err
+				}
+				writ.Raise(ctx, raised...)
+				writ.Raise(outer, raised...)
+				return nil
+			})
 		})
+	}
+}
+
+// Messages maps an inbox item, a read mark or a finished delivery to its
+// event on NATS, for writsql.Commit: on the subject of its app and type,
+// keyed by the app and the user, with bell's headers. Other events are not
+// published.
+func (e *Events) Messages(ev writ.Event) ([]dove.Message, error) {
+	out, ok, err := outward(ev)
+	if !ok || err != nil {
+		return nil, err
+	}
+	return []dove.Message{{
+		ID: out.id, Topic: event.Subject(e.Prefix, out.app, out.typ), Key: out.app + "\x00" + out.user, Payload: out.payload,
+		Time: ev.OccurredAt(),
+		Headers: map[string]string{
+			dove.HeaderContentType: "application/json", event.HeaderType: string(out.typ), event.HeaderApp: out.app,
+			event.HeaderUser: out.user,
+		},
+	}}, nil
+}
+
+// queue queues the events that an app's endpoint takes, with the same ID
+// and payload as on NATS, in the transaction of ctx.
+func (e *Events) queue(ctx context.Context, raised []writ.Event) error {
+	if e.Queue == nil || e.Accepts == nil {
+		return nil
+	}
+	var hooks []hail.Event
+	for _, ev := range raised {
+		out, ok, err := outward(ev)
 		if err != nil {
 			return err
 		}
+		if ok && e.Accepts(out.app, out.typ) {
+			hooks = append(hooks, hail.Event{ID: out.id, Tenant: out.app, Key: out.user, Type: string(out.typ), Payload: out.payload})
+		}
 	}
-	if e.Queue != nil && e.Accepts != nil && e.Accepts(app, t) {
-		return e.Queue.Enqueue(ctx, nil, hail.Event{ID: id, Tenant: app, Key: user, Type: string(t), Payload: payload})
+	if len(hooks) == 0 {
+		return nil
 	}
-	return nil
+	return e.Queue.Enqueue(ctx, nil, hooks...)
+}
+
+// outwardEvent is a domain event as others receive it.
+type outwardEvent struct {
+	id, app, user string
+	typ           event.Type
+	payload       []byte
+}
+
+// outward returns the event others receive of ev, and false for an event
+// that stays inside bell.
+func outward(ev writ.Event) (outwardEvent, bool, error) {
+	var out outwardEvent
+	var data any
+	switch ev := ev.(type) {
+	case *notify.InboxItemAdded:
+		it := ev.Item
+		out = outwardEvent{id: ev.ID, app: it.App, user: it.UserID, typ: event.InboxCreated}
+		data = event.InboxItemData{
+			AppID: it.App, UserID: it.UserID, ItemID: it.ID, NotificationID: it.NotificationID, Template: it.Template,
+			Category: it.Category, Title: it.Title, Body: it.Body, Data: it.Data, CreateTime: it.CreateTime, UnreadCount: ev.Unread,
+		}
+	case *notify.InboxRead:
+		out = outwardEvent{id: ev.ID, app: ev.App, user: ev.UserID, typ: event.InboxRead}
+		data = event.InboxReadData{AppID: ev.App, UserID: ev.UserID, ItemIDs: ev.ItemIDs, All: ev.All, Before: ev.Before, UnreadCount: ev.Unread}
+	case *notify.DeliveryFinished:
+		out = outwardEvent{id: ev.ID, app: ev.App, user: ev.UserID, typ: event.DeliveryFinished}
+		data = event.DeliveryData{
+			AppID: ev.App, NotificationID: ev.NotificationID, DeliveryID: ev.Aggregate, UserID: ev.UserID, Template: ev.Template,
+			Category: ev.Category, Channel: string(ev.Channel), State: string(ev.State), Reason: ev.Reason, FallbackOf: ev.FallbackOf,
+			Attempts: ev.Attempts, FinishTime: ev.At,
+		}
+	default:
+		return out, false, nil
+	}
+	payload, err := json.Marshal(event.Message[any]{Type: out.typ, Timestamp: ev.OccurredAt().UTC(), Data: data})
+	out.payload = payload
+	return out, true, err
 }
 
 // StreamPublisher makes sure that the stream of the events exists before it
@@ -83,7 +171,8 @@ type StreamPublisher struct {
 	ready bool
 }
 
-// Publish publishes msgs once the stream exists.
+// Publish publishes msgs once the stream exists, without the writ-*
+// headers that writsql.Commit adds, which are not part of bell's events.
 func (p *StreamPublisher) Publish(ctx context.Context, msgs ...dove.Message) error {
 	p.mu.Lock()
 	if !p.ready {
@@ -94,7 +183,13 @@ func (p *StreamPublisher) Publish(ctx context.Context, msgs ...dove.Message) err
 		p.ready = true
 	}
 	p.mu.Unlock()
-	return p.Next.Publish(ctx, msgs...)
+	out := make([]dove.Message, len(msgs))
+	for i, m := range msgs {
+		m.Headers = maps.Clone(m.Headers)
+		maps.DeleteFunc(m.Headers, func(k, _ string) bool { return strings.HasPrefix(k, "writ-") })
+		out[i] = m
+	}
+	return p.Next.Publish(ctx, out...)
 }
 
 // System returns "nats", for the telemetry of the relay.

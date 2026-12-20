@@ -25,7 +25,8 @@ CREATE UNIQUE INDEX notifications_idempotency ON notifications (app_id, idempote
 
 CREATE INDEX notifications_created ON notifications (created_at);
 
--- A notification on one channel.
+-- A notification on one channel. version guards each update: the relay, a
+-- provider's report and a webhook's outcome may race to end a delivery.
 CREATE TABLE deliveries (
 	id              TEXT        PRIMARY KEY,
 	notification_id TEXT        NOT NULL REFERENCES notifications (id) ON DELETE CASCADE,
@@ -39,7 +40,8 @@ CREATE TABLE deliveries (
 	fallback_of     TEXT        NOT NULL DEFAULT '',
 	created_at      TIMESTAMPTZ NOT NULL,
 	updated_at      TIMESTAMPTZ NOT NULL,
-	deliver_at      TIMESTAMPTZ NULL
+	deliver_at      TIMESTAMPTZ NULL,
+	version         BIGINT      NOT NULL DEFAULT 1
 );
 
 CREATE INDEX deliveries_notification ON deliveries (notification_id, created_at, id);

@@ -169,6 +169,8 @@ limits = [
 ]
 ```
 
+Each delivery carries a version, so that when the relay, a provider's report and a webhook's outcome race to end it, only the first is recorded and only one fallback is planned; a duplicate report is ignored.
+
 A delivery over a limit is `throttled` and not retried. Webhooks go through hail's queue with its own retries for `webhooks.lifetime`; endpoints on private addresses need `webhooks.allow_private_networks`. Notifications are kept for `retention.notifications` and read inbox items for `retention.read_inbox`.
 
 ## The inbox
@@ -238,7 +240,7 @@ Amounts are written in the currency's major unit, as Stripe counts its decimals:
 | `delivery.finished` | A delivery reached its final state |
 | `notification` | A notification for the app's webhook channel (webhook only) |
 
-With `events.enabled`, bell publishes them to NATS JetStream on `bell.events.<app>.<type>` in the `BELL_EVENTS` stream, which it creates, staged with the change in the same transaction. An app's webhook takes the types in `apps[].webhook.events`, such as `[delivery.finished, "inbox.*"]`. The types are in [`github.com/luminyra/bell/api/event`](api/event).
+With `events.enabled`, bell publishes them to NATS JetStream on `bell.events.<app>.<type>` in the `BELL_EVENTS` stream, which it creates, staged with the change in the same transaction. Each message carries the headers `Bell-Event-Type`, `Bell-App-Id` and `Bell-User-Id` besides dove's `Dove-Id`, the event's ID, and `Dove-Key`, the app and the user. An app's webhook takes the types in `apps[].webhook.events`, such as `[delivery.finished, "inbox.*"]`. The types are in [`github.com/luminyra/bell/api/event`](api/event).
 
 ## API
 
@@ -310,6 +312,8 @@ make generate     # Regenerate the API bindings with buf
 make run          # Run bell with deploy/bell.local.toml, or CONFIG=<file>
 make image        # The bell:dev image, built from the workspace root
 ```
+
+The use cases in `internal/application/notifications` are [writ](https://github.com/luminyra/writ) commands and queries, one command per file, traced by otelwrit and logged by `writ.Log`. Each command runs in one transaction in which `writsql.Commit` stages the integration messages of its domain events: the work of the relay (`bell.plan`, `bell.deliver`) in `bell_outbox`, and the events above in `bell_events`; webhooks for an app's endpoint are queued in the same transaction. The relay's jobs call ward and the providers outside any transaction, then run the command that records the outcome.
 
 The end-to-end tests run bell in process against PostgreSQL, an embedded NATS server and a fake ward, with fake mail, SMS and push providers. A backend uses the SDK, users call HTTP with ward tokens, ward posts its texts, and the app's webhook is the SDK's receiver.
 

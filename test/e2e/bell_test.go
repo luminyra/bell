@@ -15,6 +15,7 @@ import (
 	"github.com/luminyra/bell/internal/adapter/sms"
 	"github.com/luminyra/bell/internal/adapter/ward/wardtest"
 	bellsdk "github.com/luminyra/bell/sdk"
+	"github.com/luminyra/dove"
 	"github.com/luminyra/hail"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -59,6 +60,17 @@ func TestBell(t *testing.T) {
 				t.Fatalf("NATS events %v: %v", types, err)
 			}
 			types = append(types, m.Header.Get(event.HeaderType))
+			// bell's headers and dove's envelope, and nothing of how bell
+			// stages them.
+			if m.Header.Get(event.HeaderApp) != "shop" || m.Header.Get(event.HeaderUser) != "alice" || m.Header.Get("Dove-Key") != "shop\x00alice" ||
+				m.Header.Get("Dove-Id") == "" || m.Header.Get(dove.HeaderContentType) != "application/json" || m.Subject != "bell.events.shop."+m.Header.Get(event.HeaderType) {
+				t.Errorf("NATS event %s: %v", m.Subject, m.Header)
+			}
+			for k := range m.Header {
+				if strings.HasPrefix(strings.ToLower(k), "writ-") {
+					t.Errorf("NATS event %s has %s", m.Subject, k)
+				}
+			}
 		}
 		if !slices.Contains(types, "inbox.created") || !slices.Contains(types, "delivery.finished") {
 			t.Errorf("NATS events: %v", types)

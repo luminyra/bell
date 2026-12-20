@@ -23,7 +23,6 @@ import (
 	"github.com/luminyra/cask"
 	"github.com/luminyra/disc"
 	discovery "github.com/luminyra/disc/consul"
-	"github.com/luminyra/dove"
 	dovenats "github.com/luminyra/dove/nats"
 	"github.com/luminyra/dove/outbox"
 	"github.com/luminyra/dove/smtp"
@@ -39,6 +38,8 @@ import (
 	"github.com/luminyra/seal/workload"
 	"github.com/luminyra/srv"
 	wardsdk "github.com/luminyra/ward/sdk"
+	"github.com/luminyra/writ"
+	"github.com/luminyra/writ/otelwrit"
 	natsgo "github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
 )
@@ -54,19 +55,6 @@ type (
 type natsConn struct{ *natsgo.Conn }
 
 func (c natsConn) Close() error { c.Conn.Close(); return nil }
-
-// stager stages messages in the work outbox, in the transaction of the
-// context, and wakes the relay once it commits.
-type stager struct {
-	db  *cask.DB
-	box *outbox.Outbox
-	pub dove.Publisher
-}
-
-func (s stager) Stage(ctx context.Context, msgs ...dove.Message) error {
-	s.db.AfterCommit(ctx, func(context.Context) { s.box.Wake() })
-	return s.pub.Publish(ctx, msgs...)
-}
 
 func registerAdapters(c *ioc.Container) {
 	c.Provide(func(c *ioc.Container) (*telemetry.Instruments, error) {
@@ -191,37 +179,37 @@ func registerAdapters(c *ioc.Container) {
 		return js, nil
 	})
 	c.Provide(func(c *ioc.Container) (*outbound.Events, error) {
-		cfg, db := c.Need[Config](), c.Need[*cask.DB]()
+		cfg := c.Need[Config]()
 		endpoints := map[string]hail.Endpoint{}
 		for _, a := range cfg.Apps {
 			if a.Webhook != nil {
 				endpoints[a.ID] = a.Webhook.Endpoint()
 			}
 		}
-		e := &outbound.Events{
+		return &outbound.Events{
 			Prefix: cfg.Events.SubjectPrefix, Queue: c.Need[*hail.Queue](),
 			Accepts: func(app string, t event.Type) bool {
 				ep, ok := endpoints[app]
 				return ok && ep.Accepts(string(t))
 			},
-		}
-		if cfg.Events.Enabled {
-			e.Outbox = c.Need[eventOutbox]().TxPublisher(db.TxOf)
-		}
-		return e, nil
+		}, nil
 	})
 	c.Provide(func(c *ioc.Container) (*notifications.Service, error) {
-		cfg, db, box, o := c.Need[Config](), c.Need[*cask.DB](), c.Need[workOutbox](), c.Need[Options]()
+		cfg, db, o, logger := c.Need[Config](), c.Need[*cask.DB](), c.Need[Options](), c.Need[*slog.Logger]()
+		var events *outbox.Outbox
+		if cfg.Events.Enabled {
+			events = c.Need[eventOutbox]().Outbox
+		}
 		return &notifications.Service{
 			Store:     c.Need[*persistence.Store](),
-			Stage:     stager{db: db, box: box.Outbox, pub: box.TxPublisher(db.TxOf)},
 			Directory: c.Need[*ward.Client](),
 			Senders:   c.Need[*channels.Senders](),
 			Templates: c.Need[*templates.Set](),
 			Limits:    c.Need[*outbound.Limits](),
-			Events:    c.Need[*outbound.Events](),
 			Apps:      cfg.apps(o),
-			Logger:    c.Need[*slog.Logger](),
+			Layers:    []writ.Layer{otelwrit.Middleware(c.Need[*telemetry.Instruments]()), writ.Log(logger)},
+			Commit:    c.Need[*outbound.Events]().Commit(db, c.Need[workOutbox]().Outbox, events),
+			Logger:    logger,
 		}, nil
 	})
 }

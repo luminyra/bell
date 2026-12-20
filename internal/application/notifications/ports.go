@@ -1,6 +1,23 @@
 // Package notifications is bell's use cases: accepting notifications,
 // planning their channels, delivering them with retries and fallbacks, and
 // users' inboxes and preferences.
+//
+// Each change is a github.com/luminyra/writ command in a file of its own
+// (send.go, finish_delivery.go, mark_read.go, ...): an input that
+// validates itself and a handler that writes through the [Store]. The
+// handlers raise what happened as domain events: deliveries, which are
+// versioned aggregates, record theirs and the Store tracks them as it
+// saves; the others are raised with writ.Raise. [Service] builds the
+// commands once, in its Layers, writ.Validate and its Commit layer, which
+// runs each command in a transaction and stages the integration messages
+// of its events in the same one: [Messages] maps those of bell's own work
+// to the work outbox, and package outbound maps the others to NATS and the
+// apps' webhooks. Reads are writ queries in the same Layers.
+//
+// The relay's two jobs, [Service.Plan] and [Service.Deliver], call
+// ward and the providers outside any transaction and then run the command
+// that records what they found or did. A delivery loaded before a send is
+// saved only if nothing else ended it meanwhile.
 package notifications
 
 import (
@@ -8,11 +25,9 @@ import (
 	"errors"
 	"time"
 
-	"github.com/luminyra/bell/api/event"
 	"github.com/luminyra/bell/internal/adapter/sms"
 	"github.com/luminyra/bell/internal/adapter/templates"
 	"github.com/luminyra/bell/internal/domain/notify"
-	"github.com/luminyra/dove"
 	"github.com/luminyra/hail"
 )
 
@@ -27,10 +42,12 @@ type Store interface {
 	// Notification returns a notification with its deliveries, or
 	// notify.ErrNotFound.
 	Notification(ctx context.Context, id string) (notify.Notification, error)
-	// SetState records how far a notification has gone and the locale it is
-	// worded in.
-	SetState(ctx context.Context, id string, state notify.State, locale string) error
-	AddDeliveries(ctx context.Context, ds ...notify.Delivery) error
+	// SetState moves a notification from one state to another and records
+	// the locale it is worded in, or returns writ.ErrConflict when it is no
+	// longer in from.
+	SetState(ctx context.Context, id string, from, to notify.State, locale string) error
+	// AddDeliveries stores new deliveries and tracks them with writ.Track.
+	AddDeliveries(ctx context.Context, ds ...*notify.Delivery) error
 	// Delivery returns a delivery, or notify.ErrNotFound.
 	Delivery(ctx context.Context, id string) (notify.Delivery, error)
 	// SMSByProvider returns the text of app that the provider calls id and
@@ -39,8 +56,10 @@ type Store interface {
 	// SentSMS returns up to limit texts of app that wait for their report
 	// and were sent since since, the oldest first.
 	SentSMS(ctx context.Context, app string, since time.Time, limit int) ([]notify.Delivery, error)
-	// SaveDelivery updates what became of a delivery.
-	SaveDelivery(ctx context.Context, d notify.Delivery) error
+	// SaveDelivery updates what became of a delivery where it still has the
+	// version it was loaded at, and tracks it with writ.Track, or returns
+	// writ.ErrConflict.
+	SaveDelivery(ctx context.Context, d *notify.Delivery) error
 	// Preferences returns a user's preferences, empty when they set none.
 	Preferences(ctx context.Context, app, user string) (notify.Preferences, error)
 	SavePreferences(ctx context.Context, app, user string, p notify.Preferences) error
@@ -74,12 +93,6 @@ type Cursor struct {
 	ID   string
 }
 
-// Stager stages messages for the outbox relay, in the transaction of the
-// context, and wakes the relay once it commits.
-type Stager interface {
-	Stage(ctx context.Context, msgs ...dove.Message) error
-}
-
 // Contact is what ward knows of a user.
 type Contact struct {
 	// Found is false for a user ward does not have.
@@ -111,12 +124,6 @@ type Senders interface {
 // one from each limit of the channel, per recipient and per app.
 type Limiter interface {
 	Allow(ctx context.Context, app string, c notify.Channel, recipient string) bool
-}
-
-// Events stage inbox events for other services, in the transaction of the
-// context.
-type Events interface {
-	Publish(ctx context.Context, app, user string, t event.Type, data any) error
 }
 
 // The errors that Senders return.

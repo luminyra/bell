@@ -11,7 +11,6 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/luminyra/bell/api/event"
 	"github.com/luminyra/bell/internal/adapter/persistence"
 	"github.com/luminyra/bell/internal/adapter/persistence/dbtest"
 	"github.com/luminyra/bell/internal/adapter/sms"
@@ -20,19 +19,45 @@ import (
 	"github.com/luminyra/bell/internal/domain/notify"
 	"github.com/luminyra/dove"
 	"github.com/luminyra/hail"
+	"github.com/luminyra/writ"
 )
 
-// staged keeps what the service stages, for the test to run by hand.
+// staged keeps the work messages of the commands that commit, as the work
+// outbox would, for the test to run by hand, and the names of their events.
 type staged struct {
-	mu   sync.Mutex
-	msgs []dove.Message
+	mu     sync.Mutex
+	msgs   []dove.Message
+	events []string
 }
 
-func (s *staged) Stage(_ context.Context, msgs ...dove.Message) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.msgs = append(s.msgs, msgs...)
-	return nil
+// commit is the Commit layer of the tests: the command's transaction, and
+// its events mapped with notifications.Messages once it commits.
+func (s *staged) commit(store notifications.Store) writ.Middleware {
+	return func(ctx context.Context, _ writ.Call, next func(context.Context) error) error {
+		var msgs []dove.Message
+		var names []string
+		err := store.Tx(ctx, func(ctx context.Context) error {
+			msgs, names = nil, nil
+			var c writ.Collector
+			if err := next(writ.Collect(ctx, &c)); err != nil {
+				return err
+			}
+			for _, e := range c.Take() {
+				m, err := notifications.Messages(e)
+				if err != nil {
+					return err
+				}
+				msgs, names = append(msgs, m...), append(names, e.EventName())
+			}
+			return nil
+		})
+		if err == nil {
+			s.mu.Lock()
+			s.msgs, s.events = append(s.msgs, msgs...), append(s.events, names...)
+			s.mu.Unlock()
+		}
+		return err
+	}
 }
 
 func (s *staged) take() []dove.Message {
@@ -65,14 +90,7 @@ func (s senders) Push(context.Context, string, string, templates.Content, notify
 }
 func (s senders) Webhook(context.Context, string, hail.Event) error { return s.err }
 
-type events struct{ types []event.Type }
-
-func (e *events) Publish(_ context.Context, _, _ string, t event.Type, _ any) error {
-	e.types = append(e.types, t)
-	return nil
-}
-
-func setup(t *testing.T) (*notifications.Service, *staged, *events) {
+func setup(t *testing.T) (*notifications.Service, *staged) {
 	t.Helper()
 	set, err := templates.Load(templates.Options{
 		Categories: []templates.Category{{Name: "c"}},
@@ -84,11 +102,17 @@ func setup(t *testing.T) (*notifications.Service, *staged, *events) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	st, ev := &staged{}, &events{}
+	st, store := &staged{}, persistence.New(dbtest.DB(t))
 	return &notifications.Service{
-		Store: persistence.New(dbtest.DB(t)), Stage: st, Directory: directory{}, Senders: senders{}, Templates: set,
-		Events: ev, Apps: map[string]notifications.App{"a": {Email: true, Webhook: true, SMS: true}},
-	}, st, ev
+		Store: store, Commit: st.commit(store), Directory: directory{}, Senders: senders{}, Templates: set,
+		Apps: map[string]notifications.App{"a": {Email: true, Webhook: true, SMS: true}},
+	}, st
+}
+
+func (s *staged) names() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return slices.Clone(s.events)
 }
 
 // run runs what was staged until nothing is.
@@ -123,7 +147,7 @@ func states(t *testing.T, s *notifications.Service, id string) []string {
 }
 
 func TestWebhookOutcomeAndGiveUp(t *testing.T) {
-	s, st, ev := setup(t)
+	s, st := setup(t)
 	ctx := t.Context()
 	n, _, err := s.Send(ctx, "a", notifications.Draft{Recipient: notify.Recipient{UserID: "u"}, Template: "t"})
 	if err != nil {
@@ -136,7 +160,7 @@ func TestWebhookOutcomeAndGiveUp(t *testing.T) {
 		t.Fatalf("webhook: %+v", hook)
 	}
 	// The endpoint gave up: email takes over.
-	if err := s.WebhookOutcome(ctx, hook.ID, false, "gone"); err != nil {
+	if err := s.WebhookOutcome(ctx, hook.ID(), false, "gone"); err != nil {
 		t.Fatal(err)
 	}
 	run(t, s, st)
@@ -144,13 +168,13 @@ func TestWebhookOutcomeAndGiveUp(t *testing.T) {
 		t.Errorf("states: %v", got)
 	}
 	// Outcomes of what is not a sent webhook are ignored.
-	for _, id := range []string{hook.ID, "nope"} {
+	for _, id := range []string{hook.ID(), "nope"} {
 		if err := s.WebhookOutcome(ctx, id, true, ""); err != nil {
 			t.Error(err)
 		}
 	}
-	if !slices.Contains(ev.types, event.DeliveryFinished) {
-		t.Errorf("events: %v", ev.types)
+	if !slices.Contains(st.names(), notify.EventDeliveryFinished) {
+		t.Errorf("events: %v", st.names())
 	}
 
 	// The relay gives up on a plan and on a delivery.
@@ -176,7 +200,7 @@ func TestWebhookOutcomeAndGiveUp(t *testing.T) {
 	}
 	got, _ = s.Get(ctx, "a", n3.ID)
 	st.take()
-	if err := s.GiveUp(ctx, notifications.TopicDeliver, got.Deliveries[0].ID, "down"); err != nil {
+	if err := s.GiveUp(ctx, notifications.TopicDeliver, got.Deliveries[0].ID(), "down"); err != nil {
 		t.Fatal(err)
 	}
 	run(t, s, st)
@@ -194,7 +218,7 @@ func TestWebhookOutcomeAndGiveUp(t *testing.T) {
 }
 
 func TestExpiredAndFailures(t *testing.T) {
-	s, st, _ := setup(t)
+	s, st := setup(t)
 	ctx := t.Context()
 	now := time.Now()
 	s.Now = func() time.Time { return now }
@@ -247,7 +271,7 @@ func (p *poller) Poll(_ context.Context, sent []sms.Sent) ([]sms.Report, error) 
 }
 
 func TestSMSReports(t *testing.T) {
-	s, st, ev := setup(t)
+	s, st := setup(t)
 	ctx := t.Context()
 	send := func(phone string) string {
 		n, _, err := s.Send(ctx, "a", notifications.Draft{Recipient: notify.Recipient{Phone: phone, Email: "u@example.com"}, Template: "s"})
@@ -305,7 +329,107 @@ func TestSMSReports(t *testing.T) {
 	if got := states(t, s, quiet); !slices.Equal(got, []string{"sms delivered "}) {
 		t.Errorf("callback: %v", got)
 	}
-	if !slices.Contains(ev.types, event.DeliveryFinished) {
-		t.Errorf("events: %v", ev.types)
+	if !slices.Contains(st.names(), notify.EventDeliveryFinished) {
+		t.Errorf("events: %v", st.names())
+	}
+}
+
+// TestWorkMessages checks the messages of the work outbox: a plan per
+// accepted notification and a delivery per pending one, each keyed by and
+// carrying its ID.
+func TestWorkMessages(t *testing.T) {
+	s, st := setup(t)
+	ctx := t.Context()
+	n, _, err := s.Send(ctx, "a", notifications.Draft{Recipient: notify.Recipient{UserID: "u"}, Template: "t", IdempotencyKey: "k"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	msgs := st.take()
+	if len(msgs) != 1 || msgs[0].Topic != notifications.TopicPlan || msgs[0].Key != n.ID || string(msgs[0].Payload) != n.ID {
+		t.Fatalf("send: %+v", msgs)
+	}
+	// The same idempotency key stages nothing.
+	if _, dup, err := s.Send(ctx, "a", notifications.Draft{Recipient: notify.Recipient{UserID: "u"}, Template: "t", IdempotencyKey: "k"}); err != nil || !dup || len(st.take()) != 0 {
+		t.Fatalf("again: %v %v", dup, err)
+	}
+	if err := s.Plan(ctx, n.ID); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := s.Get(ctx, "a", n.ID)
+	id := got.Deliveries[0].ID()
+	msgs = st.take()
+	if len(msgs) != 1 || msgs[0].Topic != notifications.TopicDeliver || msgs[0].Key != id || string(msgs[0].Payload) != id {
+		t.Fatalf("plan: %+v", msgs)
+	}
+	// Planned once only: the relay may run the job again.
+	if err := s.Plan(ctx, n.ID); err != nil || len(st.take()) != 0 {
+		t.Errorf("planned twice: %v", err)
+	}
+	if !slices.Equal(st.names(), []string{notify.EventNotificationAccepted, notify.EventDeliveryPlanned}) {
+		t.Errorf("events: %v", st.names())
+	}
+}
+
+// TestVersions checks that a delivery and a notification are saved only
+// from what they were loaded at.
+func TestVersions(t *testing.T) {
+	s, st := setup(t)
+	ctx := t.Context()
+	n, _, err := s.Send(ctx, "a", notifications.Draft{Recipient: notify.Recipient{UserID: "u"}, Template: "t"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	run(t, s, st)
+	got, _ := s.Get(ctx, "a", n.ID)
+	d, err := s.Store.Delivery(ctx, got.Deliveries[0].ID())
+	if err != nil || d.Version() != 2 {
+		t.Fatalf("delivery at %d: %v", d.Version(), err)
+	}
+	stale := d
+	if err := s.Store.Tx(ctx, func(ctx context.Context) error { return s.Store.SaveDelivery(ctx, &d) }); err != nil || d.Version() != 3 {
+		t.Fatalf("save at %d: %v", d.Version(), err)
+	}
+	if err := s.Store.Tx(ctx, func(ctx context.Context) error { return s.Store.SaveDelivery(ctx, &stale) }); !errors.Is(err, writ.ErrConflict) {
+		t.Errorf("stale save: %v", err)
+	}
+	if err := s.Store.SetState(ctx, n.ID, notify.NotificationAccepted, notify.NotificationFailed, ""); !errors.Is(err, writ.ErrConflict) {
+		t.Errorf("planned notification failed: %v", err)
+	}
+}
+
+// TestConcurrentReports records the same failed report of a text from
+// several callbacks at once: it ends the text once and plans one fallback.
+func TestConcurrentReports(t *testing.T) {
+	s, st := setup(t)
+	ctx := t.Context()
+	n, _, err := s.Send(ctx, "a", notifications.Draft{Recipient: notify.Recipient{Phone: "+8613800138000", Email: "u@example.com"}, Template: "s"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	run(t, s, st)
+	st.mu.Lock()
+	st.events = nil
+	st.mu.Unlock()
+	var wg sync.WaitGroup
+	errs := make([]error, 8)
+	for i := range errs {
+		wg.Go(func() { errs[i] = s.SMSReport(ctx, "a", sms.Report{ProviderID: "pid-+8613800138000", Code: "GONE"}) })
+	}
+	wg.Wait()
+	if err := errors.Join(errs...); err != nil {
+		t.Fatal(err)
+	}
+	run(t, s, st)
+	if got := states(t, s, n.ID); !slices.Equal(got, []string{"sms failed undelivered", "email sent "}) {
+		t.Errorf("states: %v", got)
+	}
+	finished := 0
+	for _, name := range st.names() {
+		if name == notify.EventDeliveryFinished {
+			finished++
+		}
+	}
+	if finished != 2 { // the text, then its email fallback
+		t.Errorf("finished %d times: %v", finished, st.names())
 	}
 }

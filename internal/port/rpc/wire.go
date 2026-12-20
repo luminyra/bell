@@ -78,7 +78,7 @@ func notificationOf(n notify.Notification) *bellv1.Notification {
 			address = notify.Mask(d.Address)
 		}
 		out.Deliveries = append(out.Deliveries, &bellv1.Delivery{
-			Id: d.ID, Channel: channels[d.Channel], State: deliveryStates[d.State], Address: address, Reason: d.Reason,
+			Id: d.ID(), Channel: channels[d.Channel], State: deliveryStates[d.State], Address: address, Reason: d.Reason,
 			Error: d.Error, Attempts: int32(min(d.Attempts, 1<<30)), ProviderId: d.ProviderID, FallbackOf: d.FallbackOf, //nolint:gosec // Bounded.
 			CreateTime: timestamp(d.CreateTime), UpdateTime: timestamp(d.UpdateTime), DeliverTime: timestamp(d.DeliverTime),
 		})
