@@ -6,6 +6,14 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [sdk 0.3.2] - 2026-12-21
+
+Released as `sdk/v0.3.2`.
+
+### Changed
+
+- sdk requires api v0.1.2, disc v0.5.2, dove v0.5.2, hail v0.9.2, resil v0.7.1 and trans/rpc v0.7.1. With hail v0.9.1 and later, the webhook handler refuses a secret that decodes to fewer than 16 bytes (`hail.ErrSecretTooShort`) instead of verifying with it.
+
 ## [api 0.1.2] - 2026-12-21
 
 Released as `api/v0.1.2`.
