@@ -20,6 +20,7 @@ import (
 	"github.com/luminyra/dove"
 	"github.com/luminyra/hail"
 	"github.com/luminyra/writ"
+	"github.com/luminyra/writ/writsql"
 )
 
 // staged keeps the work messages of the commands that commit, as the work
@@ -30,34 +31,25 @@ type staged struct {
 	events []string
 }
 
-// commit is the Commit layer of the tests: the command's transaction, and
-// its events mapped with notifications.Messages once it commits.
+// commit is the Commit layer of the tests: the command's transaction,
+// whose events are mapped with notifications.Messages in it. The sink is
+// the last thing the transaction runs, so what it keeps is what commits.
 func (s *staged) commit(store notifications.Store) writ.Middleware {
-	return func(ctx context.Context, _ writ.Call, next func(context.Context) error) error {
+	return writsql.CommitTo(store, func(ctx context.Context, events []writ.Event) error {
 		var msgs []dove.Message
 		var names []string
-		err := store.Tx(ctx, func(ctx context.Context) error {
-			msgs, names = nil, nil
-			var c writ.Collector
-			if err := next(writ.Collect(ctx, &c)); err != nil {
+		for _, e := range events {
+			m, err := notifications.Messages(ctx, e)
+			if err != nil {
 				return err
 			}
-			for _, e := range c.Take() {
-				m, err := notifications.Messages(e)
-				if err != nil {
-					return err
-				}
-				msgs, names = append(msgs, m...), append(names, e.EventName())
-			}
-			return nil
-		})
-		if err == nil {
-			s.mu.Lock()
-			s.msgs, s.events = append(s.msgs, msgs...), append(s.events, names...)
-			s.mu.Unlock()
+			msgs, names = append(msgs, m...), append(names, e.EventName())
 		}
-		return err
-	}
+		s.mu.Lock()
+		s.msgs, s.events = append(s.msgs, msgs...), append(s.events, names...)
+		s.mu.Unlock()
+		return nil
+	})
 }
 
 func (s *staged) take() []dove.Message {

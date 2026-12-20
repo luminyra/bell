@@ -6,6 +6,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Requires writ v0.3.0 and writsql v0.3.0: the outbox mappers take the command's context. The integration tests commit through `writsql.CommitTo` over the store. bell's events and messages are unchanged.
+
 ## [0.8.1] - 2026-12-20
 
 Released as `v0.8.1`.

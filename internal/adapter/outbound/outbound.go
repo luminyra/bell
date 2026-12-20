@@ -63,7 +63,7 @@ func (e *Events) Commit(db *cask.DB, work, events *outbox.Outbox) writ.Middlewar
 // event on NATS, for writsql.Commit: on the subject of its app and type,
 // keyed by the app and the user, with bell's headers. Other events are not
 // published.
-func (e *Events) Messages(ev writ.Event) ([]dove.Message, error) {
+func (e *Events) Messages(_ context.Context, ev writ.Event) ([]dove.Message, error) {
 	out, ok, err := outward(ev)
 	if !ok || err != nil {
 		return nil, err

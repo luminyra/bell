@@ -1,6 +1,8 @@
 package notifications
 
 import (
+	"context"
+
 	"github.com/luminyra/bell/internal/domain/notify"
 	"github.com/luminyra/dove"
 	"github.com/luminyra/writ"
@@ -17,7 +19,7 @@ const (
 // work outbox, for writsql.Commit: an accepted notification to plan, and a
 // planned delivery to make, at its deliver time. Other events are none of
 // the work outbox's.
-func Messages(e writ.Event) ([]dove.Message, error) {
+func Messages(_ context.Context, e writ.Event) ([]dove.Message, error) {
 	switch e := e.(type) {
 	case *notify.Accepted:
 		return []dove.Message{{Topic: TopicPlan, Key: e.Aggregate, Payload: []byte(e.Aggregate)}}, nil
