@@ -6,6 +6,22 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.8.4] - 2026-12-21
+
+Released as `v0.8.4`.
+
+### Changed
+
+- Dependencies are updated to their latest releases. Webhook secrets, `apps[].webhook.secrets` and `ward.texts.secrets`, must decode to at least 16 bytes (hail v0.9.1); bell refuses to start with a shorter one. NATS metrics carry `messaging.destination.template` instead of `messaging.destination.name` (obs/oteldove v0.3.0); update dashboards and alerts that filter on the old attribute.
+
+### Fixed
+
+- Updating a row with `updated` or `version` in the set is refused instead of corrupting optimistic locking (cask v0.7.0).
+- Access tokens: a JWKS fetch that runs out of time reports the keys as unavailable (503), and a duplicate `kid` sets aside only that key (seal v0.9.1).
+- Webhook deliveries retry a misconfigured endpoint again, as documented (hail v0.9.2).
+- Consul configuration: at least one second passes between blocking queries, and a key over 1 MiB is rejected (conf/consul v0.5.2).
+- A service component starts at most once (srv v0.8.2).
+
 ## [sdk 0.3.2] - 2026-12-21
 
 Released as `sdk/v0.3.2`.

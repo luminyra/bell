@@ -465,7 +465,7 @@ func (c *Config) Validate() error {
 	}
 	for i, s := range c.Ward.Texts.Secrets {
 		if _, err := hail.ParseSecret(s); err != nil {
-			p.add(at("ward.texts.secrets", i), "must be a webhook secret (whsec_...)")
+			p.add(at("ward.texts.secrets", i), "must be a webhook secret (whsec_..., at least 16 bytes)")
 		}
 	}
 	if len(c.Ward.Texts.Secrets) > 0 && c.Internal.Disabled {
@@ -610,7 +610,7 @@ func (c *Config) validateApp(p *problems, field string, a App, seen, keys map[st
 		}
 		for i, s := range w.Secrets {
 			if _, err := hail.ParseSecret(s); err != nil {
-				p.add(at(field+".webhook.secrets", i), "must be a webhook secret (whsec_...)")
+				p.add(at(field+".webhook.secrets", i), "must be a webhook secret (whsec_..., at least 16 bytes)")
 			}
 		}
 		for i, e := range w.Events {
