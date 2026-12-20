@@ -6,6 +6,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-20
+
+Released as `v0.8.0`.
+
 ### Changed
 
 - The use cases run on writ v0.1.0: each is a typed command or query, one command per file, traced by otelwrit (`writ.call.duration`, a span per use case) and logged by `writ.Log`. Commands stage their domain events with `writsql.Commit` in the command's transaction: bell's own work in `bell_outbox` and, with `events.enabled`, its events in `bell_events`, with the same subjects, keys, payloads and headers as before. The NATS relay leaves out the `writ-*` headers that writsql adds, so the events on NATS are unchanged.
