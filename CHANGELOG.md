@@ -6,6 +6,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-20
+
+Released as `v0.8.1`.
+
 ### Changed
 
 - Requires writ v0.2.0 and writsql v0.2.0. Commands commit through one `writsql.CommitTo` with three sinks: the work outbox, the events outbox with `writsql.WithoutHeaders`, and the hail webhook queue. The NATS relay no longer strips `writ-*` headers, since the events outbox no longer stages them. Subjects, keys, payloads and headers of bell's events are unchanged.
