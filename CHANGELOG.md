@@ -6,6 +6,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-21
+
+Released as `v0.9.0`.
+
 ### Changed
 
 - **Breaking:** an app's webhook has an explicit switch, `apps[].webhook.enabled`, false by default. Add `enabled = true` to keep sending to an endpoint. One not enabled gets no notifications or events, the webhook channel is unavailable for its app, and its URL, secrets and events are not checked, so a half-filled or stale endpoint no longer blocks startup.
