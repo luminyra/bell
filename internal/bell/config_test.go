@@ -82,12 +82,35 @@ func TestLoad(t *testing.T) {
 	}
 }
 
+func TestDisabledWebhook(t *testing.T) {
+	// A webhook not enabled is not checked, so a half-filled one loads, and
+	// nothing is sent to it.
+	for _, w := range []string{
+		`webhook = { url = "ftp://x", secrets = ["nope"], events = ["user.created"] }`,
+		`webhook = { enabled = false, url = "", secrets = ["whsec_c2hvcnQ="] }`,
+		`webhook = {}`,
+	} {
+		cfg, err := load(t, app(w), nil)
+		if err != nil {
+			t.Fatalf("%s: %v", w, err)
+		}
+		if cfg.Apps[0].webhook() != nil || cfg.apps(Options{})["shop"].Webhook || len(cfg.endpoints()) != 0 {
+			t.Errorf("%s: sent to a disabled webhook", w)
+		}
+	}
+	// Enabled, the same settings are checked.
+	if _, err := load(t, app(`webhook = { enabled = true, url = "ftp://x", secrets = ["nope"] }`), nil); err == nil ||
+		!strings.Contains(err.Error(), "apps[0].webhook.url") || !strings.Contains(err.Error(), "apps[0].webhook.secrets[0]") {
+		t.Errorf("enabled webhook: %v", err)
+	}
+}
+
 func TestValidate(t *testing.T) {
 	secret := hail.NewSecret().Encode()
 	gateway := base64.StdEncoding.EncodeToString([]byte(strings.Repeat("g", 32)))
 	good := strings.Replace(app(`secret_key = "sk_shop", email = { addr = "smtp.example.com:587", from = "Shop <noreply@example.com>" }, `+
 		`sms = { twilio = { account_sid = "AC1", password = "p", from = "+15005550006" } }, sms_countries = ["+86"], push = { ttl = "1h" }, `+
-		`webhook = { url = "https://shop.example.com/hooks", secrets = ["`+secret+`"], events = ["delivery.finished", "inbox.*"] }`),
+		`webhook = { enabled = true, url = "https://shop.example.com/hooks", secrets = ["`+secret+`"], events = ["delivery.finished", "inbox.*"] }`),
 		`auth = { issuer = "https://ward.test" }`, `auth = { issuer = "https://ward.test", jwks_url = "http://127.0.0.1:8081/.well-known/jwks.json", gateway_secrets = ["`+gateway+`"] }`, 1) + `
 ward = { address = "ward:9090", texts = { secrets = ["` + secret + `"] } }
 limits = [{ channel = "sms", per = "recipient", limit = 5, window = "1h" }]
@@ -112,6 +135,10 @@ events = { enabled = true }
 		t.Errorf("endpoint: %+v", ep)
 	}
 
+	if eps := cfg.endpoints(); len(eps) != 1 || eps["shop"].URL != "https://shop.example.com/hooks" {
+		t.Errorf("endpoints: %+v", eps)
+	}
+
 	for name, c := range map[string]struct{ config, field string }{
 		"no apps":           {"auth = { issuer = \"https://ward.test\" }\ndatabase = { url = \"postgres://x/y\" }\n", "apps"},
 		"app id":            {strings.Replace(minimal, `id = "shop"`, `id = "a/b"`, 1), "apps[0].id"},
@@ -133,10 +160,10 @@ events = { enabled = true }
 		"fcm":               {app(`push = { fcm = {} }`), "apps[0].push.fcm"},
 		"wns":               {app(`push = { wns = {} }`), "apps[0].push.wns"},
 		"ttl":               {app(`push = { ttl = "-1s" }`), "apps[0].push.ttl"},
-		"webhook url":       {app(`webhook = { url = "ftp://x", secrets = ["` + secret + `"] }`), "apps[0].webhook.url"},
-		"webhook secrets":   {app(`webhook = { url = "https://x" }`), "apps[0].webhook.secrets"},
-		"webhook secret":    {app(`webhook = { url = "https://x", secrets = ["nope"] }`), "apps[0].webhook.secrets[0]"},
-		"webhook events":    {app(`webhook = { url = "https://x", secrets = ["` + secret + `"], events = ["user.created"] }`), "apps[0].webhook.events[0]"},
+		"webhook url":       {app(`webhook = { enabled = true, url = "ftp://x", secrets = ["` + secret + `"] }`), "apps[0].webhook.url"},
+		"webhook secrets":   {app(`webhook = { enabled = true, url = "https://x" }`), "apps[0].webhook.secrets"},
+		"webhook secret":    {app(`webhook = { enabled = true, url = "https://x", secrets = ["nope"] }`), "apps[0].webhook.secrets[0]"},
+		"webhook events":    {app(`webhook = { enabled = true, url = "https://x", secrets = ["` + secret + `"], events = ["user.created"] }`), "apps[0].webhook.events[0]"},
 		"ward timeout":      {minimal + `ward = { timeout = "-1s" }` + "\n", "ward.timeout"},
 		"texts path":        {minimal + `ward = { texts = { path = "hooks" } }` + "\n", "ward.texts.path"},
 		"texts secret":      {minimal + `ward = { texts = { secrets = ["nope"] } }` + "\n", "ward.texts.secrets[0]"},

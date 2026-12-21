@@ -97,7 +97,7 @@ A user ward does not have, or has disabled, gets nothing at the addresses ward k
 | `sms` | `apps[].sms`: one of `aliyun`, `tencent`, `twilio` | `recipient.phone`, else the user's verified phone. `sms_countries` limits the calling codes |
 | `push` | `apps[].push`: APNs, FCM, WNS as in lark, and the app's ward `secret_key` | The push tokens of the user's open sessions, from ward. Tokens a push service no longer takes are unregistered at ward |
 | `inbox` | Nothing | The user's inbox in bell |
-| `webhook` | `apps[].webhook`: a URL and `whsec_` secrets | The app's endpoint gets a `notification` event with the worded texts |
+| `webhook` | `apps[].webhook`: `enabled = true`, a URL and `whsec_` secrets. One not enabled gets nothing and is not checked | The app's endpoint gets a `notification` event with the worded texts |
 
 Aliyun and Tencent Cloud send a provider template with parameters: set the template's `sms.template` to the provider's template ID and `sms.params` to the data keys in order. Twilio sends the worded text.
 

@@ -25,8 +25,9 @@ secret_key = ""
 push = {}
 # Mail through the Mailpit of compose.yaml, shown on localhost:8025.
 email = { addr = "mailpit:1025", security = "none", from = "Example <noreply@example.com>" }  # security: starttls (the default), tls or none
-# The app's endpoint for the webhook channel and the events it takes:
-#   webhook = { url = "https://shop.example.com/hooks/bell", secrets = ["whsec_..."], events = ["delivery.finished", "inbox.created"] }
+# The app's endpoint for the webhook channel and the events it takes, sent
+# to and checked only when enabled:
+#   webhook = { enabled = true, url = "https://shop.example.com/hooks/bell", secrets = ["whsec_..."], events = ["delivery.finished", "inbox.created"] }
 
 [auth]
 issuer = "http://localhost:8081"

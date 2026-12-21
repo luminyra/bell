@@ -300,12 +300,7 @@ func newTillConsumer(c *ioc.Container) *tillport.Consumer {
 func newDispatcher(c *ioc.Container) (*hail.Dispatcher, error) {
 	cfg, logger, service := c.Need[Config](), c.Need[*slog.Logger](), c.Need[*notifications.Service]()
 	ins := c.Need[*telemetry.Instruments]()
-	endpoints := map[string]hail.Endpoint{}
-	for _, a := range cfg.Apps {
-		if a.Webhook != nil {
-			endpoints[a.ID] = a.Webhook.Endpoint()
-		}
-	}
+	endpoints := cfg.endpoints()
 	var send hail.Handler
 	if cfg.Webhooks.AllowPrivateNetworks {
 		// The operator names the URLs; hail's default client refuses

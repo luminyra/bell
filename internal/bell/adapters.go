@@ -180,12 +180,7 @@ func registerAdapters(c *ioc.Container) {
 	})
 	c.Provide(func(c *ioc.Container) (*outbound.Events, error) {
 		cfg := c.Need[Config]()
-		endpoints := map[string]hail.Endpoint{}
-		for _, a := range cfg.Apps {
-			if a.Webhook != nil {
-				endpoints[a.ID] = a.Webhook.Endpoint()
-			}
-		}
+		endpoints := cfg.endpoints()
 		return &outbound.Events{
 			Prefix: cfg.Events.SubjectPrefix, Queue: c.Need[*hail.Queue](),
 			Accepts: func(app string, t event.Type) bool {

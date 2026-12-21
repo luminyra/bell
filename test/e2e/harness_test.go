@@ -341,6 +341,7 @@ secret_key = "%[3]s"
 sms_countries = ["+1", "+86"]
 
 [apps.webhook]
+enabled = true
 url = "%[4]s"
 secrets = ["%[5]s"]
 events = ["inbox.created", "delivery.*"]

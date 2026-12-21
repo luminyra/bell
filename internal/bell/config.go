@@ -103,8 +103,16 @@ type App struct {
 	SMSCountries []string `toml:"sms_countries"`
 	Push         AppPush  `toml:"push"`
 	// Webhook is the app's endpoint, for the webhook channel and the events
-	// it takes. Empty sends no webhook.
+	// it takes. Empty, or not enabled, sends no webhook.
 	Webhook *AppWebhook `toml:"webhook"`
+}
+
+// webhook returns the app's endpoint if it is enabled, else nil.
+func (a App) webhook() *AppWebhook {
+	if a.Webhook == nil || !a.Webhook.Enabled {
+		return nil
+	}
+	return a.Webhook
 }
 
 // Email locates an app's mail server. Settings left empty take their
@@ -155,7 +163,10 @@ func (p AppPush) configured() bool {
 
 // AppWebhook is an app's webhook endpoint.
 type AppWebhook struct {
-	URL string `toml:"url"`
+	// Enabled sends to the endpoint. One not enabled gets nothing, and its
+	// other settings are not checked.
+	Enabled bool   `toml:"enabled"`
+	URL     string `toml:"url"`
 	// Secrets sign each request, as Standard Webhooks describes: whsec_
 	// secrets, each of which the endpoint may verify with.
 	Secrets []string `toml:"secrets" secret:"true"`
@@ -174,6 +185,18 @@ func (w AppWebhook) Endpoint() hail.Endpoint {
 		}
 	}
 	return ep
+}
+
+// endpoints returns the enabled webhook endpoints of the apps by app ID.
+// Only they are sent to.
+func (c *Config) endpoints() map[string]hail.Endpoint {
+	out := map[string]hail.Endpoint{}
+	for _, a := range c.Apps {
+		if w := a.webhook(); w != nil {
+			out[a.ID] = w.Endpoint()
+		}
+	}
+	return out
 }
 
 // Auth says how users are authenticated: by ward's access tokens, and by the
@@ -601,7 +624,7 @@ func (c *Config) validateApp(p *problems, field string, a App, seen, keys map[st
 	if push.TTL < 0 {
 		p.add(field+".push.ttl", "must not be negative")
 	}
-	if w := a.Webhook; w != nil {
+	if w := a.webhook(); w != nil {
 		if u, err := url.Parse(w.URL); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
 			p.add(field+".webhook.url", "must be an http or https URL")
 		}
@@ -671,7 +694,7 @@ func (c *Config) apps(o Options) map[string]notifications.App {
 			Email:         a.Email != nil || o.Mailers[a.ID] != nil,
 			SMS:           a.SMS != nil || o.SMS[a.ID] != nil,
 			Push:          a.Push.configured() || o.Push[a.ID] != nil,
-			Webhook:       a.Webhook != nil, SMSCountries: a.SMSCountries,
+			Webhook:       a.webhook() != nil, SMSCountries: a.SMSCountries,
 		}
 	}
 	return out
