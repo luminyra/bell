@@ -56,11 +56,16 @@ func TestConsumerSubscribesAgain(t *testing.T) {
 	t.Cleanup(nc.Close)
 	js, _ := jetstream.New(nc)
 	got := make(sends, 1)
-	c := &Consumer{JS: js, Config: Config{Stream: "TILL_EVENTS", SubjectPrefix: "till.events", Group: "bell"},
-		Notices: &Notices{Sender: got, Apps: []string{"shop"}}, Logger: slog.New(slog.DiscardHandler), Retry: time.Millisecond}
-	ctx, cancel := context.WithCancel(t.Context())
+	c, err := NewConsumer(js, Config{Stream: "TILL_EVENTS", SubjectPrefix: "till.events", Group: "bell"},
+		&Notices{Sender: got, Apps: []string{"shop"}}, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Start(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	done := make(chan error, 1)
-	go func() { done <- c.Run(ctx) }()
+	go func() { done <- c.Wait() }()
 	for _, customer := range []string{"u1", "u2"} {
 		if _, err := js.CreateStream(t.Context(), jetstream.StreamConfig{Name: "TILL_EVENTS", Subjects: []string{"till.events.>"}}); err != nil {
 			t.Fatal(err)
@@ -85,7 +90,9 @@ func TestConsumerSubscribesAgain(t *testing.T) {
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	cancel()
+	if err := c.Shutdown(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}

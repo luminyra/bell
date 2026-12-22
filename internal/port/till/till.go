@@ -203,84 +203,17 @@ type Config struct {
 	Middleware []dove.Middleware
 }
 
-// Consumer consumes till's events, once across bell's replicas.
-type Consumer struct {
-	JS      jetstream.JetStream
-	Config  Config
-	Notices *Notices
-	Logger  *slog.Logger
-	// Retry is the first wait before subscribing again while till's stream
-	// is missing or its consumer stopped, doubling up to 30 seconds. Zero is
-	// a second.
-	Retry time.Duration
-}
-
-// maxWait bounds the wait before subscribing again.
-const maxWait = 30 * time.Second
-
-// Run consumes until ctx ends. When the consumer stops, such as because the
-// stream was deleted, it subscribes again: bell serves on without the events.
-func (c *Consumer) Run(ctx context.Context) error {
-	first := cmp.Or(c.Retry, time.Second)
-	delay := first
-	for {
-		started := time.Now()
-		err := c.consume(ctx)
-		if ctx.Err() != nil {
-			return err
-		}
-		if time.Since(started) > maxWait {
-			delay = first // It worked for a while.
-		}
-		cmp.Or(c.Logger, slog.Default()).ErrorContext(ctx, "till's events consumer stopped; subscribing again", slog.String("stream", c.Config.Stream), slog.Duration("in", delay), slog.Any("error", err))
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-time.After(delay):
-		}
-		delay = min(2*delay, maxWait)
+// NewConsumer returns the consumer of till's events, once across bell's
+// replicas, which js reads. It subscribes once till's stream exists, which
+// till creates when it first starts with events on, and again when the
+// stream is deleted: bell serves on without the events.
+func NewConsumer(js jetstream.JetStream, cfg Config, n *Notices, log *slog.Logger) (*dove.Consumer, error) {
+	src, err := dovenats.NewSubscriber(dovenats.Config{JS: js, Stream: cfg.Stream},
+		dovenats.Subscription{Topic: tillsdk.Subjects(cfg.SubjectPrefix), Group: cfg.Group}, dovenats.SubscriberOptions{Logger: log})
+	if err != nil {
+		return nil, fmt.Errorf("till events: %w", err)
 	}
-}
-
-// consume subscribes once till's stream exists, which till creates when it
-// first starts with events on, then consumes until ctx ends or the consumer
-// stops.
-func (c *Consumer) consume(ctx context.Context) error {
-	log := cmp.Or(c.Logger, slog.Default())
-	topic := tillsdk.Subjects(c.Config.SubjectPrefix)
-	delay := cmp.Or(c.Retry, time.Second)
-	var src *dovenats.Source
-	for {
-		var err error
-		src, err = dovenats.NewSubscription(dovenats.Config{JS: c.JS, Stream: c.Config.Stream}, dovenats.Subscription{Topic: topic, Group: c.Config.Group})
-		if err == nil {
-			break
-		}
-		log.WarnContext(ctx, "till's events not subscribed yet; retrying", slog.String("stream", c.Config.Stream), slog.String("subject", topic), slog.Any("error", err))
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-time.After(delay):
-		}
-		delay = min(2*delay, maxWait)
-	}
-	consumer := tillsdk.NewConsumer(src, c.Notices.Handlers(), consumerConfig(c.Config, log))
-	if err := consumer.Start(ctx); err != nil {
-		_ = src.Close()
-		return fmt.Errorf("till events: %w", err)
-	}
-	log.InfoContext(ctx, "consuming till's events", slog.String("stream", c.Config.Stream), slog.String("subject", topic), slog.String("group", c.Config.Group))
-	done := make(chan error, 1)
-	go func() { done <- consumer.Wait() }()
-	select {
-	case err := <-done:
-		_ = consumer.Close()
-		return err
-	case <-ctx.Done():
-	}
-	stop, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
-	defer cancel()
-	return errors.Join(consumer.Shutdown(stop), consumer.Close())
+	return tillsdk.NewConsumer(src, n.Handlers(), consumerConfig(cfg, log)), nil
 }
 
 // Retries of an event whose notice could not be accepted, such as while

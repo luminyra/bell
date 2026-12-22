@@ -154,7 +154,11 @@ func registerService(c *ioc.Container) {
 			lifecycle.Add(srv.Serve("events", newEventRelay(c)))
 		}
 		if cfg.Till.Enabled {
-			lifecycle.Add(srv.Worker("till", newTillConsumer(c).Run))
+			consumer, err := newTillConsumer(c)
+			if err != nil {
+				return nil, err
+			}
+			lifecycle.Add(srv.Serve("till", consumer))
 		}
 		lifecycle.Add(srv.Serve("server", server))
 		if announcer != nil {
@@ -332,18 +336,13 @@ func newEventRelay(c *ioc.Container) *outbox.Relay {
 }
 
 // newTillConsumer words till's events as notices to its customers.
-func newTillConsumer(c *ioc.Container) *tillport.Consumer {
+func newTillConsumer(c *ioc.Container) (*dove.Consumer, error) {
 	cfg, logger := c.Need[Config](), c.Need[*slog.Logger]()
 	t := cfg.Till
-	return &tillport.Consumer{
-		JS: c.Need[jetstream.JetStream](),
-		Config: tillport.Config{
-			Stream: t.Stream, SubjectPrefix: t.SubjectPrefix, Group: t.Group, Concurrency: t.Concurrency,
-			Middleware: []dove.Middleware{oteldove.Middleware(c.Need[*telemetry.Instruments]())},
-		},
-		Notices: &tillport.Notices{Sender: c.Need[*notifications.Service](), Apps: cfg.AppIDs(), Events: t.Events, Logger: logger},
-		Logger:  logger,
-	}
+	return tillport.NewConsumer(c.Need[jetstream.JetStream](), tillport.Config{
+		Stream: t.Stream, SubjectPrefix: t.SubjectPrefix, Group: t.Group, Concurrency: t.Concurrency,
+		Middleware: []dove.Middleware{oteldove.Middleware(c.Need[*telemetry.Instruments]())},
+	}, &tillport.Notices{Sender: c.Need[*notifications.Service](), Apps: cfg.AppIDs(), Events: t.Events, Logger: logger}, logger)
 }
 
 // newDispatcher posts the queued webhooks to the apps' endpoints and records
