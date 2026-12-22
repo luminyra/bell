@@ -27,7 +27,8 @@ const (
 type SendRequest struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	Recipient *Recipient             `protobuf:"bytes,1,opt,name=recipient,proto3" json:"recipient,omitempty"`
-	// The name of a template in bell's configuration.
+	// The name of a template in bell's configuration, or of one of the app's
+	// in the database with a live version, which comes first.
 	Template string `protobuf:"bytes,2,opt,name=template,proto3" json:"template,omitempty"`
 	// The values of the template's placeholders.
 	Data map[string]string `protobuf:"bytes,3,rep,name=data,proto3" json:"data,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
@@ -597,6 +598,685 @@ func (x *UpdatePreferencesRequest) GetPreferences() *Preferences {
 	return nil
 }
 
+type CreateTemplateRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 1 to 100 lower-case letters, digits, dots, hyphens and underscores, such
+	// as order.shipped. The name of a template of bell's configuration, or a
+	// built-in one, takes its place once published.
+	Name          string           `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Content       *TemplateContent `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateTemplateRequest) Reset() {
+	*x = CreateTemplateRequest{}
+	mi := &file_bell_v1_bell_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateTemplateRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateTemplateRequest) ProtoMessage() {}
+
+func (x *CreateTemplateRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bell_v1_bell_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateTemplateRequest.ProtoReflect.Descriptor instead.
+func (*CreateTemplateRequest) Descriptor() ([]byte, []int) {
+	return file_bell_v1_bell_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *CreateTemplateRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *CreateTemplateRequest) GetContent() *TemplateContent {
+	if x != nil {
+		return x.Content
+	}
+	return nil
+}
+
+type UpdateTemplateRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// The revision that was read; when the draft has changed since, the call
+	// fails with BELL_TEMPLATE_CHANGED.
+	Revision      int64            `protobuf:"varint,2,opt,name=revision,proto3" json:"revision,omitempty"`
+	Content       *TemplateContent `protobuf:"bytes,3,opt,name=content,proto3" json:"content,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateTemplateRequest) Reset() {
+	*x = UpdateTemplateRequest{}
+	mi := &file_bell_v1_bell_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateTemplateRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateTemplateRequest) ProtoMessage() {}
+
+func (x *UpdateTemplateRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bell_v1_bell_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateTemplateRequest.ProtoReflect.Descriptor instead.
+func (*UpdateTemplateRequest) Descriptor() ([]byte, []int) {
+	return file_bell_v1_bell_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *UpdateTemplateRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *UpdateTemplateRequest) GetRevision() int64 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
+}
+
+func (x *UpdateTemplateRequest) GetContent() *TemplateContent {
+	if x != nil {
+		return x.Content
+	}
+	return nil
+}
+
+type GetTemplateRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetTemplateRequest) Reset() {
+	*x = GetTemplateRequest{}
+	mi := &file_bell_v1_bell_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetTemplateRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetTemplateRequest) ProtoMessage() {}
+
+func (x *GetTemplateRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bell_v1_bell_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetTemplateRequest.ProtoReflect.Descriptor instead.
+func (*GetTemplateRequest) Descriptor() ([]byte, []int) {
+	return file_bell_v1_bell_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *GetTemplateRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+type ListTemplatesRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// At most 100; zero is 50.
+	PageSize int32 `protobuf:"varint,1,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	// The next_page_token of the previous page.
+	PageToken     string `protobuf:"bytes,2,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListTemplatesRequest) Reset() {
+	*x = ListTemplatesRequest{}
+	mi := &file_bell_v1_bell_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListTemplatesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListTemplatesRequest) ProtoMessage() {}
+
+func (x *ListTemplatesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bell_v1_bell_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListTemplatesRequest.ProtoReflect.Descriptor instead.
+func (*ListTemplatesRequest) Descriptor() ([]byte, []int) {
+	return file_bell_v1_bell_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *ListTemplatesRequest) GetPageSize() int32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *ListTemplatesRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
+type ListTemplatesResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Without texts and problems.
+	Templates []*Template `protobuf:"bytes,1,rep,name=templates,proto3" json:"templates,omitempty"`
+	// Empty on the last page.
+	NextPageToken string `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListTemplatesResponse) Reset() {
+	*x = ListTemplatesResponse{}
+	mi := &file_bell_v1_bell_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListTemplatesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListTemplatesResponse) ProtoMessage() {}
+
+func (x *ListTemplatesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_bell_v1_bell_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListTemplatesResponse.ProtoReflect.Descriptor instead.
+func (*ListTemplatesResponse) Descriptor() ([]byte, []int) {
+	return file_bell_v1_bell_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *ListTemplatesResponse) GetTemplates() []*Template {
+	if x != nil {
+		return x.Templates
+	}
+	return nil
+}
+
+func (x *ListTemplatesResponse) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
+}
+
+type PreviewTemplateRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// A published version, or 0 for the draft.
+	Version int32 `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
+	// The language to word it in. Empty, or one the template does not have, is
+	// the default.
+	Locale string `protobuf:"bytes,3,opt,name=locale,proto3" json:"locale,omitempty"`
+	// Sample values of the placeholders.
+	Data          map[string]string `protobuf:"bytes,4,rep,name=data,proto3" json:"data,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PreviewTemplateRequest) Reset() {
+	*x = PreviewTemplateRequest{}
+	mi := &file_bell_v1_bell_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewTemplateRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewTemplateRequest) ProtoMessage() {}
+
+func (x *PreviewTemplateRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bell_v1_bell_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewTemplateRequest.ProtoReflect.Descriptor instead.
+func (*PreviewTemplateRequest) Descriptor() ([]byte, []int) {
+	return file_bell_v1_bell_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *PreviewTemplateRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *PreviewTemplateRequest) GetVersion() int32 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+func (x *PreviewTemplateRequest) GetLocale() string {
+	if x != nil {
+		return x.Locale
+	}
+	return ""
+}
+
+func (x *PreviewTemplateRequest) GetData() map[string]string {
+	if x != nil {
+		return x.Data
+	}
+	return nil
+}
+
+type PreviewTemplateResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The locale it is worded in.
+	Locale string `protobuf:"bytes,1,opt,name=locale,proto3" json:"locale,omitempty"`
+	// One per channel that the template can reach.
+	Channels []*ChannelPreview `protobuf:"bytes,2,rep,name=channels,proto3" json:"channels,omitempty"`
+	// What keeps the template from being published.
+	Problems      []string `protobuf:"bytes,3,rep,name=problems,proto3" json:"problems,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PreviewTemplateResponse) Reset() {
+	*x = PreviewTemplateResponse{}
+	mi := &file_bell_v1_bell_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PreviewTemplateResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PreviewTemplateResponse) ProtoMessage() {}
+
+func (x *PreviewTemplateResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_bell_v1_bell_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PreviewTemplateResponse.ProtoReflect.Descriptor instead.
+func (*PreviewTemplateResponse) Descriptor() ([]byte, []int) {
+	return file_bell_v1_bell_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *PreviewTemplateResponse) GetLocale() string {
+	if x != nil {
+		return x.Locale
+	}
+	return ""
+}
+
+func (x *PreviewTemplateResponse) GetChannels() []*ChannelPreview {
+	if x != nil {
+		return x.Channels
+	}
+	return nil
+}
+
+func (x *PreviewTemplateResponse) GetProblems() []string {
+	if x != nil {
+		return x.Problems
+	}
+	return nil
+}
+
+type PublishTemplateRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// The revision that was previewed; when the draft has changed since, the
+	// call fails with BELL_TEMPLATE_CHANGED.
+	Revision      int64 `protobuf:"varint,2,opt,name=revision,proto3" json:"revision,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PublishTemplateRequest) Reset() {
+	*x = PublishTemplateRequest{}
+	mi := &file_bell_v1_bell_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PublishTemplateRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PublishTemplateRequest) ProtoMessage() {}
+
+func (x *PublishTemplateRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bell_v1_bell_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PublishTemplateRequest.ProtoReflect.Descriptor instead.
+func (*PublishTemplateRequest) Descriptor() ([]byte, []int) {
+	return file_bell_v1_bell_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *PublishTemplateRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *PublishTemplateRequest) GetRevision() int64 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
+}
+
+type RollbackTemplateRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// A published version, or 0 for none.
+	Version       int32 `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RollbackTemplateRequest) Reset() {
+	*x = RollbackTemplateRequest{}
+	mi := &file_bell_v1_bell_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RollbackTemplateRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RollbackTemplateRequest) ProtoMessage() {}
+
+func (x *RollbackTemplateRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bell_v1_bell_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RollbackTemplateRequest.ProtoReflect.Descriptor instead.
+func (*RollbackTemplateRequest) Descriptor() ([]byte, []int) {
+	return file_bell_v1_bell_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *RollbackTemplateRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *RollbackTemplateRequest) GetVersion() int32 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+type ListTemplateVersionsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// At most 100; zero is 50.
+	PageSize int32 `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	// The next_page_token of the previous page.
+	PageToken     string `protobuf:"bytes,3,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListTemplateVersionsRequest) Reset() {
+	*x = ListTemplateVersionsRequest{}
+	mi := &file_bell_v1_bell_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListTemplateVersionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListTemplateVersionsRequest) ProtoMessage() {}
+
+func (x *ListTemplateVersionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bell_v1_bell_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListTemplateVersionsRequest.ProtoReflect.Descriptor instead.
+func (*ListTemplateVersionsRequest) Descriptor() ([]byte, []int) {
+	return file_bell_v1_bell_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *ListTemplateVersionsRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ListTemplateVersionsRequest) GetPageSize() int32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *ListTemplateVersionsRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
+type ListTemplateVersionsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Without texts and problems.
+	Versions []*TemplateVersion `protobuf:"bytes,1,rep,name=versions,proto3" json:"versions,omitempty"`
+	// Empty on the last page.
+	NextPageToken string `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListTemplateVersionsResponse) Reset() {
+	*x = ListTemplateVersionsResponse{}
+	mi := &file_bell_v1_bell_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListTemplateVersionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListTemplateVersionsResponse) ProtoMessage() {}
+
+func (x *ListTemplateVersionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_bell_v1_bell_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListTemplateVersionsResponse.ProtoReflect.Descriptor instead.
+func (*ListTemplateVersionsResponse) Descriptor() ([]byte, []int) {
+	return file_bell_v1_bell_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *ListTemplateVersionsResponse) GetVersions() []*TemplateVersion {
+	if x != nil {
+		return x.Versions
+	}
+	return nil
+}
+
+func (x *ListTemplateVersionsResponse) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
+}
+
+type GetTemplateVersionRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Version       int32                  `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetTemplateVersionRequest) Reset() {
+	*x = GetTemplateVersionRequest{}
+	mi := &file_bell_v1_bell_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetTemplateVersionRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetTemplateVersionRequest) ProtoMessage() {}
+
+func (x *GetTemplateVersionRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bell_v1_bell_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetTemplateVersionRequest.ProtoReflect.Descriptor instead.
+func (*GetTemplateVersionRequest) Descriptor() ([]byte, []int) {
+	return file_bell_v1_bell_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *GetTemplateVersionRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *GetTemplateVersionRequest) GetVersion() int32 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
 var File_bell_v1_bell_proto protoreflect.FileDescriptor
 
 const file_bell_v1_bell_proto_rawDesc = "" +
@@ -638,7 +1318,52 @@ const file_bell_v1_bell_proto_rawDesc = "" +
 	"\x06before\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x06before\"\x17\n" +
 	"\x15GetPreferencesRequest\"R\n" +
 	"\x18UpdatePreferencesRequest\x126\n" +
-	"\vpreferences\x18\x01 \x01(\v2\x14.bell.v1.PreferencesR\vpreferences2\xdb\x01\n" +
+	"\vpreferences\x18\x01 \x01(\v2\x14.bell.v1.PreferencesR\vpreferences\"_\n" +
+	"\x15CreateTemplateRequest\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x122\n" +
+	"\acontent\x18\x02 \x01(\v2\x18.bell.v1.TemplateContentR\acontent\"{\n" +
+	"\x15UpdateTemplateRequest\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1a\n" +
+	"\brevision\x18\x02 \x01(\x03R\brevision\x122\n" +
+	"\acontent\x18\x03 \x01(\v2\x18.bell.v1.TemplateContentR\acontent\"(\n" +
+	"\x12GetTemplateRequest\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\"R\n" +
+	"\x14ListTemplatesRequest\x12\x1b\n" +
+	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
+	"\n" +
+	"page_token\x18\x02 \x01(\tR\tpageToken\"p\n" +
+	"\x15ListTemplatesResponse\x12/\n" +
+	"\ttemplates\x18\x01 \x03(\v2\x11.bell.v1.TemplateR\ttemplates\x12&\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xd6\x01\n" +
+	"\x16PreviewTemplateRequest\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
+	"\aversion\x18\x02 \x01(\x05R\aversion\x12\x16\n" +
+	"\x06locale\x18\x03 \x01(\tR\x06locale\x12=\n" +
+	"\x04data\x18\x04 \x03(\v2).bell.v1.PreviewTemplateRequest.DataEntryR\x04data\x1a7\n" +
+	"\tDataEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\x82\x01\n" +
+	"\x17PreviewTemplateResponse\x12\x16\n" +
+	"\x06locale\x18\x01 \x01(\tR\x06locale\x123\n" +
+	"\bchannels\x18\x02 \x03(\v2\x17.bell.v1.ChannelPreviewR\bchannels\x12\x1a\n" +
+	"\bproblems\x18\x03 \x03(\tR\bproblems\"H\n" +
+	"\x16PublishTemplateRequest\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1a\n" +
+	"\brevision\x18\x02 \x01(\x03R\brevision\"G\n" +
+	"\x17RollbackTemplateRequest\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
+	"\aversion\x18\x02 \x01(\x05R\aversion\"m\n" +
+	"\x1bListTemplateVersionsRequest\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1b\n" +
+	"\tpage_size\x18\x02 \x01(\x05R\bpageSize\x12\x1d\n" +
+	"\n" +
+	"page_token\x18\x03 \x01(\tR\tpageToken\"|\n" +
+	"\x1cListTemplateVersionsResponse\x124\n" +
+	"\bversions\x18\x01 \x03(\v2\x18.bell.v1.TemplateVersionR\bversions\x12&\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"I\n" +
+	"\x19GetTemplateVersionRequest\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
+	"\aversion\x18\x02 \x01(\x05R\aversion2\xdb\x01\n" +
 	"\x13NotificationService\x12U\n" +
 	"\x04Send\x12\x14.bell.v1.SendRequest\x1a\x15.bell.v1.SendResponse\" \x9a\xff\x1a\x00\x82\xd3\xe4\x93\x02\x16:\x01*\"\x11/v1/notifications\x12m\n" +
 	"\x0fGetNotification\x12\x1f.bell.v1.GetNotificationRequest\x1a\x15.bell.v1.Notification\"\"\x9a\xff\x1a\x00\x82\xd3\xe4\x93\x02\x18\x12\x16/v1/notifications/{id}2\x99\x05\n" +
@@ -648,7 +1373,17 @@ const file_bell_v1_bell_proto_rawDesc = "" +
 	"\bMarkRead\x12\x18.bell.v1.MarkReadRequest\x1a\x1f.bell.v1.GetUnreadCountResponse\"!\x9a\xff\x1a\x00\x82\xd3\xe4\x93\x02\x17:\x01*\"\x12/v1/inbox:markRead\x12q\n" +
 	"\vMarkAllRead\x12\x1b.bell.v1.MarkAllReadRequest\x1a\x1f.bell.v1.GetUnreadCountResponse\"$\x9a\xff\x1a\x00\x82\xd3\xe4\x93\x02\x1a:\x01*\"\x15/v1/inbox:markAllRead\x12c\n" +
 	"\x0eGetPreferences\x12\x1e.bell.v1.GetPreferencesRequest\x1a\x14.bell.v1.Preferences\"\x1b\x9a\xff\x1a\x00\x82\xd3\xe4\x93\x02\x11\x12\x0f/v1/preferences\x12v\n" +
-	"\x11UpdatePreferences\x12!.bell.v1.UpdatePreferencesRequest\x1a\x14.bell.v1.Preferences\"(\x9a\xff\x1a\x00\x82\xd3\xe4\x93\x02\x1e:\vpreferences\x1a\x0f/v1/preferencesB4Z2github.com/luminyra/bell/api/gen/go/bell/v1;bellv1b\x06proto3"
+	"\x11UpdatePreferences\x12!.bell.v1.UpdatePreferencesRequest\x1a\x14.bell.v1.Preferences\"(\x9a\xff\x1a\x00\x82\xd3\xe4\x93\x02\x1e:\vpreferences\x1a\x0f/v1/preferences2\xb4\b\n" +
+	"\x0fTemplateService\x12a\n" +
+	"\x0eCreateTemplate\x12\x1e.bell.v1.CreateTemplateRequest\x1a\x11.bell.v1.Template\"\x1c\x9a\xff\x1a\x00\x82\xd3\xe4\x93\x02\x12:\x01*\"\r/v1/templates\x12h\n" +
+	"\x0eUpdateTemplate\x12\x1e.bell.v1.UpdateTemplateRequest\x1a\x11.bell.v1.Template\"#\x9a\xff\x1a\x00\x82\xd3\xe4\x93\x02\x19:\x01*\x1a\x14/v1/templates/{name}\x12_\n" +
+	"\vGetTemplate\x12\x1b.bell.v1.GetTemplateRequest\x1a\x11.bell.v1.Template\" \x9a\xff\x1a\x00\x82\xd3\xe4\x93\x02\x16\x12\x14/v1/templates/{name}\x12i\n" +
+	"\rListTemplates\x12\x1d.bell.v1.ListTemplatesRequest\x1a\x1e.bell.v1.ListTemplatesResponse\"\x19\x9a\xff\x1a\x00\x82\xd3\xe4\x93\x02\x0f\x12\r/v1/templates\x12\x81\x01\n" +
+	"\x0fPreviewTemplate\x12\x1f.bell.v1.PreviewTemplateRequest\x1a .bell.v1.PreviewTemplateResponse\"+\x9a\xff\x1a\x00\x82\xd3\xe4\x93\x02!:\x01*\"\x1c/v1/templates/{name}:preview\x12r\n" +
+	"\x0fPublishTemplate\x12\x1f.bell.v1.PublishTemplateRequest\x1a\x11.bell.v1.Template\"+\x9a\xff\x1a\x00\x82\xd3\xe4\x93\x02!:\x01*\"\x1c/v1/templates/{name}:publish\x12u\n" +
+	"\x10RollbackTemplate\x12 .bell.v1.RollbackTemplateRequest\x1a\x11.bell.v1.Template\",\x9a\xff\x1a\x00\x82\xd3\xe4\x93\x02\":\x01*\"\x1d/v1/templates/{name}:rollback\x12\x8e\x01\n" +
+	"\x14ListTemplateVersions\x12$.bell.v1.ListTemplateVersionsRequest\x1a%.bell.v1.ListTemplateVersionsResponse\")\x9a\xff\x1a\x00\x82\xd3\xe4\x93\x02\x1f\x12\x1d/v1/templates/{name}/versions\x12\x87\x01\n" +
+	"\x12GetTemplateVersion\x12\".bell.v1.GetTemplateVersionRequest\x1a\x18.bell.v1.TemplateVersion\"3\x9a\xff\x1a\x00\x82\xd3\xe4\x93\x02)\x12'/v1/templates/{name}/versions/{version}B4Z2github.com/luminyra/bell/api/gen/go/bell/v1;bellv1b\x06proto3"
 
 var (
 	file_bell_v1_bell_proto_rawDescOnce sync.Once
@@ -662,57 +1397,98 @@ func file_bell_v1_bell_proto_rawDescGZIP() []byte {
 	return file_bell_v1_bell_proto_rawDescData
 }
 
-var file_bell_v1_bell_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_bell_v1_bell_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
 var file_bell_v1_bell_proto_goTypes = []any{
-	(*SendRequest)(nil),              // 0: bell.v1.SendRequest
-	(*SendResponse)(nil),             // 1: bell.v1.SendResponse
-	(*GetNotificationRequest)(nil),   // 2: bell.v1.GetNotificationRequest
-	(*ListInboxRequest)(nil),         // 3: bell.v1.ListInboxRequest
-	(*ListInboxResponse)(nil),        // 4: bell.v1.ListInboxResponse
-	(*GetUnreadCountRequest)(nil),    // 5: bell.v1.GetUnreadCountRequest
-	(*GetUnreadCountResponse)(nil),   // 6: bell.v1.GetUnreadCountResponse
-	(*MarkReadRequest)(nil),          // 7: bell.v1.MarkReadRequest
-	(*MarkAllReadRequest)(nil),       // 8: bell.v1.MarkAllReadRequest
-	(*GetPreferencesRequest)(nil),    // 9: bell.v1.GetPreferencesRequest
-	(*UpdatePreferencesRequest)(nil), // 10: bell.v1.UpdatePreferencesRequest
-	nil,                              // 11: bell.v1.SendRequest.DataEntry
-	(*Recipient)(nil),                // 12: bell.v1.Recipient
-	(Channel)(0),                     // 13: bell.v1.Channel
-	(*timestamppb.Timestamp)(nil),    // 14: google.protobuf.Timestamp
-	(*Notification)(nil),             // 15: bell.v1.Notification
-	(*InboxItem)(nil),                // 16: bell.v1.InboxItem
-	(*Preferences)(nil),              // 17: bell.v1.Preferences
+	(*SendRequest)(nil),                  // 0: bell.v1.SendRequest
+	(*SendResponse)(nil),                 // 1: bell.v1.SendResponse
+	(*GetNotificationRequest)(nil),       // 2: bell.v1.GetNotificationRequest
+	(*ListInboxRequest)(nil),             // 3: bell.v1.ListInboxRequest
+	(*ListInboxResponse)(nil),            // 4: bell.v1.ListInboxResponse
+	(*GetUnreadCountRequest)(nil),        // 5: bell.v1.GetUnreadCountRequest
+	(*GetUnreadCountResponse)(nil),       // 6: bell.v1.GetUnreadCountResponse
+	(*MarkReadRequest)(nil),              // 7: bell.v1.MarkReadRequest
+	(*MarkAllReadRequest)(nil),           // 8: bell.v1.MarkAllReadRequest
+	(*GetPreferencesRequest)(nil),        // 9: bell.v1.GetPreferencesRequest
+	(*UpdatePreferencesRequest)(nil),     // 10: bell.v1.UpdatePreferencesRequest
+	(*CreateTemplateRequest)(nil),        // 11: bell.v1.CreateTemplateRequest
+	(*UpdateTemplateRequest)(nil),        // 12: bell.v1.UpdateTemplateRequest
+	(*GetTemplateRequest)(nil),           // 13: bell.v1.GetTemplateRequest
+	(*ListTemplatesRequest)(nil),         // 14: bell.v1.ListTemplatesRequest
+	(*ListTemplatesResponse)(nil),        // 15: bell.v1.ListTemplatesResponse
+	(*PreviewTemplateRequest)(nil),       // 16: bell.v1.PreviewTemplateRequest
+	(*PreviewTemplateResponse)(nil),      // 17: bell.v1.PreviewTemplateResponse
+	(*PublishTemplateRequest)(nil),       // 18: bell.v1.PublishTemplateRequest
+	(*RollbackTemplateRequest)(nil),      // 19: bell.v1.RollbackTemplateRequest
+	(*ListTemplateVersionsRequest)(nil),  // 20: bell.v1.ListTemplateVersionsRequest
+	(*ListTemplateVersionsResponse)(nil), // 21: bell.v1.ListTemplateVersionsResponse
+	(*GetTemplateVersionRequest)(nil),    // 22: bell.v1.GetTemplateVersionRequest
+	nil,                                  // 23: bell.v1.SendRequest.DataEntry
+	nil,                                  // 24: bell.v1.PreviewTemplateRequest.DataEntry
+	(*Recipient)(nil),                    // 25: bell.v1.Recipient
+	(Channel)(0),                         // 26: bell.v1.Channel
+	(*timestamppb.Timestamp)(nil),        // 27: google.protobuf.Timestamp
+	(*Notification)(nil),                 // 28: bell.v1.Notification
+	(*InboxItem)(nil),                    // 29: bell.v1.InboxItem
+	(*Preferences)(nil),                  // 30: bell.v1.Preferences
+	(*TemplateContent)(nil),              // 31: bell.v1.TemplateContent
+	(*Template)(nil),                     // 32: bell.v1.Template
+	(*ChannelPreview)(nil),               // 33: bell.v1.ChannelPreview
+	(*TemplateVersion)(nil),              // 34: bell.v1.TemplateVersion
 }
 var file_bell_v1_bell_proto_depIdxs = []int32{
-	12, // 0: bell.v1.SendRequest.recipient:type_name -> bell.v1.Recipient
-	11, // 1: bell.v1.SendRequest.data:type_name -> bell.v1.SendRequest.DataEntry
-	13, // 2: bell.v1.SendRequest.channels:type_name -> bell.v1.Channel
-	14, // 3: bell.v1.SendRequest.expire_time:type_name -> google.protobuf.Timestamp
-	15, // 4: bell.v1.SendResponse.notification:type_name -> bell.v1.Notification
-	16, // 5: bell.v1.ListInboxResponse.items:type_name -> bell.v1.InboxItem
-	14, // 6: bell.v1.MarkAllReadRequest.before:type_name -> google.protobuf.Timestamp
-	17, // 7: bell.v1.UpdatePreferencesRequest.preferences:type_name -> bell.v1.Preferences
-	0,  // 8: bell.v1.NotificationService.Send:input_type -> bell.v1.SendRequest
-	2,  // 9: bell.v1.NotificationService.GetNotification:input_type -> bell.v1.GetNotificationRequest
-	3,  // 10: bell.v1.InboxService.ListInbox:input_type -> bell.v1.ListInboxRequest
-	5,  // 11: bell.v1.InboxService.GetUnreadCount:input_type -> bell.v1.GetUnreadCountRequest
-	7,  // 12: bell.v1.InboxService.MarkRead:input_type -> bell.v1.MarkReadRequest
-	8,  // 13: bell.v1.InboxService.MarkAllRead:input_type -> bell.v1.MarkAllReadRequest
-	9,  // 14: bell.v1.InboxService.GetPreferences:input_type -> bell.v1.GetPreferencesRequest
-	10, // 15: bell.v1.InboxService.UpdatePreferences:input_type -> bell.v1.UpdatePreferencesRequest
-	1,  // 16: bell.v1.NotificationService.Send:output_type -> bell.v1.SendResponse
-	15, // 17: bell.v1.NotificationService.GetNotification:output_type -> bell.v1.Notification
-	4,  // 18: bell.v1.InboxService.ListInbox:output_type -> bell.v1.ListInboxResponse
-	6,  // 19: bell.v1.InboxService.GetUnreadCount:output_type -> bell.v1.GetUnreadCountResponse
-	6,  // 20: bell.v1.InboxService.MarkRead:output_type -> bell.v1.GetUnreadCountResponse
-	6,  // 21: bell.v1.InboxService.MarkAllRead:output_type -> bell.v1.GetUnreadCountResponse
-	17, // 22: bell.v1.InboxService.GetPreferences:output_type -> bell.v1.Preferences
-	17, // 23: bell.v1.InboxService.UpdatePreferences:output_type -> bell.v1.Preferences
-	16, // [16:24] is the sub-list for method output_type
-	8,  // [8:16] is the sub-list for method input_type
-	8,  // [8:8] is the sub-list for extension type_name
-	8,  // [8:8] is the sub-list for extension extendee
-	0,  // [0:8] is the sub-list for field type_name
+	25, // 0: bell.v1.SendRequest.recipient:type_name -> bell.v1.Recipient
+	23, // 1: bell.v1.SendRequest.data:type_name -> bell.v1.SendRequest.DataEntry
+	26, // 2: bell.v1.SendRequest.channels:type_name -> bell.v1.Channel
+	27, // 3: bell.v1.SendRequest.expire_time:type_name -> google.protobuf.Timestamp
+	28, // 4: bell.v1.SendResponse.notification:type_name -> bell.v1.Notification
+	29, // 5: bell.v1.ListInboxResponse.items:type_name -> bell.v1.InboxItem
+	27, // 6: bell.v1.MarkAllReadRequest.before:type_name -> google.protobuf.Timestamp
+	30, // 7: bell.v1.UpdatePreferencesRequest.preferences:type_name -> bell.v1.Preferences
+	31, // 8: bell.v1.CreateTemplateRequest.content:type_name -> bell.v1.TemplateContent
+	31, // 9: bell.v1.UpdateTemplateRequest.content:type_name -> bell.v1.TemplateContent
+	32, // 10: bell.v1.ListTemplatesResponse.templates:type_name -> bell.v1.Template
+	24, // 11: bell.v1.PreviewTemplateRequest.data:type_name -> bell.v1.PreviewTemplateRequest.DataEntry
+	33, // 12: bell.v1.PreviewTemplateResponse.channels:type_name -> bell.v1.ChannelPreview
+	34, // 13: bell.v1.ListTemplateVersionsResponse.versions:type_name -> bell.v1.TemplateVersion
+	0,  // 14: bell.v1.NotificationService.Send:input_type -> bell.v1.SendRequest
+	2,  // 15: bell.v1.NotificationService.GetNotification:input_type -> bell.v1.GetNotificationRequest
+	3,  // 16: bell.v1.InboxService.ListInbox:input_type -> bell.v1.ListInboxRequest
+	5,  // 17: bell.v1.InboxService.GetUnreadCount:input_type -> bell.v1.GetUnreadCountRequest
+	7,  // 18: bell.v1.InboxService.MarkRead:input_type -> bell.v1.MarkReadRequest
+	8,  // 19: bell.v1.InboxService.MarkAllRead:input_type -> bell.v1.MarkAllReadRequest
+	9,  // 20: bell.v1.InboxService.GetPreferences:input_type -> bell.v1.GetPreferencesRequest
+	10, // 21: bell.v1.InboxService.UpdatePreferences:input_type -> bell.v1.UpdatePreferencesRequest
+	11, // 22: bell.v1.TemplateService.CreateTemplate:input_type -> bell.v1.CreateTemplateRequest
+	12, // 23: bell.v1.TemplateService.UpdateTemplate:input_type -> bell.v1.UpdateTemplateRequest
+	13, // 24: bell.v1.TemplateService.GetTemplate:input_type -> bell.v1.GetTemplateRequest
+	14, // 25: bell.v1.TemplateService.ListTemplates:input_type -> bell.v1.ListTemplatesRequest
+	16, // 26: bell.v1.TemplateService.PreviewTemplate:input_type -> bell.v1.PreviewTemplateRequest
+	18, // 27: bell.v1.TemplateService.PublishTemplate:input_type -> bell.v1.PublishTemplateRequest
+	19, // 28: bell.v1.TemplateService.RollbackTemplate:input_type -> bell.v1.RollbackTemplateRequest
+	20, // 29: bell.v1.TemplateService.ListTemplateVersions:input_type -> bell.v1.ListTemplateVersionsRequest
+	22, // 30: bell.v1.TemplateService.GetTemplateVersion:input_type -> bell.v1.GetTemplateVersionRequest
+	1,  // 31: bell.v1.NotificationService.Send:output_type -> bell.v1.SendResponse
+	28, // 32: bell.v1.NotificationService.GetNotification:output_type -> bell.v1.Notification
+	4,  // 33: bell.v1.InboxService.ListInbox:output_type -> bell.v1.ListInboxResponse
+	6,  // 34: bell.v1.InboxService.GetUnreadCount:output_type -> bell.v1.GetUnreadCountResponse
+	6,  // 35: bell.v1.InboxService.MarkRead:output_type -> bell.v1.GetUnreadCountResponse
+	6,  // 36: bell.v1.InboxService.MarkAllRead:output_type -> bell.v1.GetUnreadCountResponse
+	30, // 37: bell.v1.InboxService.GetPreferences:output_type -> bell.v1.Preferences
+	30, // 38: bell.v1.InboxService.UpdatePreferences:output_type -> bell.v1.Preferences
+	32, // 39: bell.v1.TemplateService.CreateTemplate:output_type -> bell.v1.Template
+	32, // 40: bell.v1.TemplateService.UpdateTemplate:output_type -> bell.v1.Template
+	32, // 41: bell.v1.TemplateService.GetTemplate:output_type -> bell.v1.Template
+	15, // 42: bell.v1.TemplateService.ListTemplates:output_type -> bell.v1.ListTemplatesResponse
+	17, // 43: bell.v1.TemplateService.PreviewTemplate:output_type -> bell.v1.PreviewTemplateResponse
+	32, // 44: bell.v1.TemplateService.PublishTemplate:output_type -> bell.v1.Template
+	32, // 45: bell.v1.TemplateService.RollbackTemplate:output_type -> bell.v1.Template
+	21, // 46: bell.v1.TemplateService.ListTemplateVersions:output_type -> bell.v1.ListTemplateVersionsResponse
+	34, // 47: bell.v1.TemplateService.GetTemplateVersion:output_type -> bell.v1.TemplateVersion
+	31, // [31:48] is the sub-list for method output_type
+	14, // [14:31] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_bell_v1_bell_proto_init() }
@@ -727,9 +1503,9 @@ func file_bell_v1_bell_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_bell_v1_bell_proto_rawDesc), len(file_bell_v1_bell_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   12,
+			NumMessages:   25,
 			NumExtensions: 0,
-			NumServices:   2,
+			NumServices:   3,
 		},
 		GoTypes:           file_bell_v1_bell_proto_goTypes,
 		DependencyIndexes: file_bell_v1_bell_proto_depIdxs,

@@ -391,9 +391,13 @@ type Notification struct {
 	// After this time nothing more of it is sent. Unset is never.
 	ExpireTime *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=expire_time,json=expireTime,proto3" json:"expire_time,omitempty"`
 	// One per channel, in the order they were planned, fallbacks last.
-	Deliveries    []*Delivery `protobuf:"bytes,11,rep,name=deliveries,proto3" json:"deliveries,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Deliveries []*Delivery `protobuf:"bytes,11,rep,name=deliveries,proto3" json:"deliveries,omitempty"`
+	// The published version of the app's template in the database that words
+	// it, chosen when it was accepted. 0 is the template of bell's
+	// configuration.
+	TemplateVersion int32 `protobuf:"varint,12,opt,name=template_version,json=templateVersion,proto3" json:"template_version,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *Notification) Reset() {
@@ -501,6 +505,13 @@ func (x *Notification) GetDeliveries() []*Delivery {
 		return x.Deliveries
 	}
 	return nil
+}
+
+func (x *Notification) GetTemplateVersion() int32 {
+	if x != nil {
+		return x.TemplateVersion
+	}
+	return 0
 }
 
 // Delivery is a notification on one channel.
@@ -942,6 +953,689 @@ func (x *OptOut) GetChannel() Channel {
 	return Channel_CHANNEL_UNSPECIFIED
 }
 
+// Template is a template that an app keeps in bell's database, with its
+// draft. While a version of it is live, it takes the place of the template
+// of the same name in bell's configuration, texts included, for that app.
+type Template struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// The draft. It words nothing until it is published.
+	Content *TemplateContent `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"`
+	// Counts the changes of the draft, from 1.
+	Revision int64 `protobuf:"varint,3,opt,name=revision,proto3" json:"revision,omitempty"`
+	// The published version that words notifications from now on; 0 is none,
+	// which leaves them to the template of bell's configuration.
+	LiveVersion int32 `protobuf:"varint,4,opt,name=live_version,json=liveVersion,proto3" json:"live_version,omitempty"`
+	// The last version published; 0 is none yet.
+	LatestVersion int32                  `protobuf:"varint,5,opt,name=latest_version,json=latestVersion,proto3" json:"latest_version,omitempty"`
+	CreateTime    *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
+	UpdateTime    *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=update_time,json=updateTime,proto3" json:"update_time,omitempty"`
+	// What keeps the draft from being published. Empty in a list, which does
+	// not check.
+	Problems      []string `protobuf:"bytes,8,rep,name=problems,proto3" json:"problems,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Template) Reset() {
+	*x = Template{}
+	mi := &file_bell_v1_resources_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Template) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Template) ProtoMessage() {}
+
+func (x *Template) ProtoReflect() protoreflect.Message {
+	mi := &file_bell_v1_resources_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Template.ProtoReflect.Descriptor instead.
+func (*Template) Descriptor() ([]byte, []int) {
+	return file_bell_v1_resources_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *Template) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *Template) GetContent() *TemplateContent {
+	if x != nil {
+		return x.Content
+	}
+	return nil
+}
+
+func (x *Template) GetRevision() int64 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
+}
+
+func (x *Template) GetLiveVersion() int32 {
+	if x != nil {
+		return x.LiveVersion
+	}
+	return 0
+}
+
+func (x *Template) GetLatestVersion() int32 {
+	if x != nil {
+		return x.LatestVersion
+	}
+	return 0
+}
+
+func (x *Template) GetCreateTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreateTime
+	}
+	return nil
+}
+
+func (x *Template) GetUpdateTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdateTime
+	}
+	return nil
+}
+
+func (x *Template) GetProblems() []string {
+	if x != nil {
+		return x.Problems
+	}
+	return nil
+}
+
+// TemplateVersion is a published version of a template. It never changes.
+type TemplateVersion struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Name    string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Version int32                  `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
+	Content *TemplateContent       `protobuf:"bytes,3,opt,name=content,proto3" json:"content,omitempty"`
+	// The revision of the draft it was published from.
+	Revision int64 `protobuf:"varint,4,opt,name=revision,proto3" json:"revision,omitempty"`
+	// Whether it words notifications from now on.
+	Live       bool                   `protobuf:"varint,5,opt,name=live,proto3" json:"live,omitempty"`
+	CreateTime *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
+	// What does not fit bell's configuration, when that has changed since.
+	// Empty in a list.
+	Problems      []string `protobuf:"bytes,7,rep,name=problems,proto3" json:"problems,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TemplateVersion) Reset() {
+	*x = TemplateVersion{}
+	mi := &file_bell_v1_resources_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TemplateVersion) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TemplateVersion) ProtoMessage() {}
+
+func (x *TemplateVersion) ProtoReflect() protoreflect.Message {
+	mi := &file_bell_v1_resources_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TemplateVersion.ProtoReflect.Descriptor instead.
+func (*TemplateVersion) Descriptor() ([]byte, []int) {
+	return file_bell_v1_resources_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *TemplateVersion) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *TemplateVersion) GetVersion() int32 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+func (x *TemplateVersion) GetContent() *TemplateContent {
+	if x != nil {
+		return x.Content
+	}
+	return nil
+}
+
+func (x *TemplateVersion) GetRevision() int64 {
+	if x != nil {
+		return x.Revision
+	}
+	return 0
+}
+
+func (x *TemplateVersion) GetLive() bool {
+	if x != nil {
+		return x.Live
+	}
+	return false
+}
+
+func (x *TemplateVersion) GetCreateTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreateTime
+	}
+	return nil
+}
+
+func (x *TemplateVersion) GetProblems() []string {
+	if x != nil {
+		return x.Problems
+	}
+	return nil
+}
+
+// TemplateContent is what a template says and where it goes.
+type TemplateContent struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The category for users' opt-outs, one of bell's configuration.
+	Category string `protobuf:"bytes,1,opt,name=category,proto3" json:"category,omitempty"`
+	// The channels it goes to unless Send names others.
+	Channels []Channel `protobuf:"varint,2,rep,packed,name=channels,proto3,enum=bell.v1.Channel" json:"channels,omitempty"`
+	// The channel to try when one does not reach the recipient.
+	Fallbacks []*TemplateFallback `protobuf:"bytes,3,rep,name=fallbacks,proto3" json:"fallbacks,omitempty"`
+	// The SMS provider's approved template, for Alibaba Cloud and Tencent
+	// Cloud.
+	Sms *SmsTemplate `protobuf:"bytes,4,opt,name=sms,proto3" json:"sms,omitempty"`
+	// The WeChat Official Account's template, for the wechat channel.
+	Wechat *WechatTemplate `protobuf:"bytes,5,opt,name=wechat,proto3" json:"wechat,omitempty"`
+	// The words, at most one entry per locale and channel. The default locale
+	// must word every channel that the template can reach. Placeholders are
+	// {name}. Empty in a list.
+	Texts         []*TemplateText `protobuf:"bytes,6,rep,name=texts,proto3" json:"texts,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TemplateContent) Reset() {
+	*x = TemplateContent{}
+	mi := &file_bell_v1_resources_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TemplateContent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TemplateContent) ProtoMessage() {}
+
+func (x *TemplateContent) ProtoReflect() protoreflect.Message {
+	mi := &file_bell_v1_resources_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TemplateContent.ProtoReflect.Descriptor instead.
+func (*TemplateContent) Descriptor() ([]byte, []int) {
+	return file_bell_v1_resources_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *TemplateContent) GetCategory() string {
+	if x != nil {
+		return x.Category
+	}
+	return ""
+}
+
+func (x *TemplateContent) GetChannels() []Channel {
+	if x != nil {
+		return x.Channels
+	}
+	return nil
+}
+
+func (x *TemplateContent) GetFallbacks() []*TemplateFallback {
+	if x != nil {
+		return x.Fallbacks
+	}
+	return nil
+}
+
+func (x *TemplateContent) GetSms() *SmsTemplate {
+	if x != nil {
+		return x.Sms
+	}
+	return nil
+}
+
+func (x *TemplateContent) GetWechat() *WechatTemplate {
+	if x != nil {
+		return x.Wechat
+	}
+	return nil
+}
+
+func (x *TemplateContent) GetTexts() []*TemplateText {
+	if x != nil {
+		return x.Texts
+	}
+	return nil
+}
+
+// TemplateFallback names the channel to try when another does not deliver.
+type TemplateFallback struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Channel       Channel                `protobuf:"varint,1,opt,name=channel,proto3,enum=bell.v1.Channel" json:"channel,omitempty"`
+	Fallback      Channel                `protobuf:"varint,2,opt,name=fallback,proto3,enum=bell.v1.Channel" json:"fallback,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TemplateFallback) Reset() {
+	*x = TemplateFallback{}
+	mi := &file_bell_v1_resources_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TemplateFallback) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TemplateFallback) ProtoMessage() {}
+
+func (x *TemplateFallback) ProtoReflect() protoreflect.Message {
+	mi := &file_bell_v1_resources_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TemplateFallback.ProtoReflect.Descriptor instead.
+func (*TemplateFallback) Descriptor() ([]byte, []int) {
+	return file_bell_v1_resources_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *TemplateFallback) GetChannel() Channel {
+	if x != nil {
+		return x.Channel
+	}
+	return Channel_CHANNEL_UNSPECIFIED
+}
+
+func (x *TemplateFallback) GetFallback() Channel {
+	if x != nil {
+		return x.Fallback
+	}
+	return Channel_CHANNEL_UNSPECIFIED
+}
+
+// SmsTemplate is a template approved by an SMS provider.
+type SmsTemplate struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The provider's template code or ID.
+	Template string `protobuf:"bytes,1,opt,name=template,proto3" json:"template,omitempty"`
+	// The data keys of its parameters, in its order.
+	Params        []string `protobuf:"bytes,2,rep,name=params,proto3" json:"params,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SmsTemplate) Reset() {
+	*x = SmsTemplate{}
+	mi := &file_bell_v1_resources_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SmsTemplate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SmsTemplate) ProtoMessage() {}
+
+func (x *SmsTemplate) ProtoReflect() protoreflect.Message {
+	mi := &file_bell_v1_resources_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SmsTemplate.ProtoReflect.Descriptor instead.
+func (*SmsTemplate) Descriptor() ([]byte, []int) {
+	return file_bell_v1_resources_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *SmsTemplate) GetTemplate() string {
+	if x != nil {
+		return x.Template
+	}
+	return ""
+}
+
+func (x *SmsTemplate) GetParams() []string {
+	if x != nil {
+		return x.Params
+	}
+	return nil
+}
+
+// WechatTemplate is a template of a WeChat Official Account.
+type WechatTemplate struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The template's ID in the account.
+	Template string `protobuf:"bytes,1,opt,name=template,proto3" json:"template,omitempty"`
+	// The data key of each keyword's value, by keyword, such as thing1.
+	Params map[string]string `protobuf:"bytes,2,rep,name=params,proto3" json:"params,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// The data key of the page that the message opens.
+	Url           string `protobuf:"bytes,3,opt,name=url,proto3" json:"url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WechatTemplate) Reset() {
+	*x = WechatTemplate{}
+	mi := &file_bell_v1_resources_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WechatTemplate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WechatTemplate) ProtoMessage() {}
+
+func (x *WechatTemplate) ProtoReflect() protoreflect.Message {
+	mi := &file_bell_v1_resources_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WechatTemplate.ProtoReflect.Descriptor instead.
+func (*WechatTemplate) Descriptor() ([]byte, []int) {
+	return file_bell_v1_resources_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *WechatTemplate) GetTemplate() string {
+	if x != nil {
+		return x.Template
+	}
+	return ""
+}
+
+func (x *WechatTemplate) GetParams() map[string]string {
+	if x != nil {
+		return x.Params
+	}
+	return nil
+}
+
+func (x *WechatTemplate) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+// TemplateText is the words of a template for one channel in one locale.
+// Email has a subject, a text and optionally html; SMS and the chat channels
+// a text; push, the inbox and webhooks a title and a body.
+type TemplateText struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// A BCP 47 tag, such as zh-CN.
+	Locale        string  `protobuf:"bytes,1,opt,name=locale,proto3" json:"locale,omitempty"`
+	Channel       Channel `protobuf:"varint,2,opt,name=channel,proto3,enum=bell.v1.Channel" json:"channel,omitempty"`
+	Subject       string  `protobuf:"bytes,3,opt,name=subject,proto3" json:"subject,omitempty"`
+	Text          string  `protobuf:"bytes,4,opt,name=text,proto3" json:"text,omitempty"`
+	Html          string  `protobuf:"bytes,5,opt,name=html,proto3" json:"html,omitempty"`
+	Title         string  `protobuf:"bytes,6,opt,name=title,proto3" json:"title,omitempty"`
+	Body          string  `protobuf:"bytes,7,opt,name=body,proto3" json:"body,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TemplateText) Reset() {
+	*x = TemplateText{}
+	mi := &file_bell_v1_resources_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TemplateText) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TemplateText) ProtoMessage() {}
+
+func (x *TemplateText) ProtoReflect() protoreflect.Message {
+	mi := &file_bell_v1_resources_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TemplateText.ProtoReflect.Descriptor instead.
+func (*TemplateText) Descriptor() ([]byte, []int) {
+	return file_bell_v1_resources_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *TemplateText) GetLocale() string {
+	if x != nil {
+		return x.Locale
+	}
+	return ""
+}
+
+func (x *TemplateText) GetChannel() Channel {
+	if x != nil {
+		return x.Channel
+	}
+	return Channel_CHANNEL_UNSPECIFIED
+}
+
+func (x *TemplateText) GetSubject() string {
+	if x != nil {
+		return x.Subject
+	}
+	return ""
+}
+
+func (x *TemplateText) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *TemplateText) GetHtml() string {
+	if x != nil {
+		return x.Html
+	}
+	return ""
+}
+
+func (x *TemplateText) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *TemplateText) GetBody() string {
+	if x != nil {
+		return x.Body
+	}
+	return ""
+}
+
+// ChannelPreview is what a template would send on one channel.
+type ChannelPreview struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Channel Channel                `protobuf:"varint,1,opt,name=channel,proto3,enum=bell.v1.Channel" json:"channel,omitempty"`
+	Subject string                 `protobuf:"bytes,2,opt,name=subject,proto3" json:"subject,omitempty"`
+	Text    string                 `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
+	// As the template wrote it, with the data escaped: show it in a sandboxed
+	// frame.
+	Html  string `protobuf:"bytes,4,opt,name=html,proto3" json:"html,omitempty"`
+	Title string `protobuf:"bytes,5,opt,name=title,proto3" json:"title,omitempty"`
+	Body  string `protobuf:"bytes,6,opt,name=body,proto3" json:"body,omitempty"`
+	// The provider's template of a text or a WeChat message, and its
+	// parameters.
+	ProviderTemplate string            `protobuf:"bytes,7,opt,name=provider_template,json=providerTemplate,proto3" json:"provider_template,omitempty"`
+	ProviderParams   map[string]string `protobuf:"bytes,8,rep,name=provider_params,json=providerParams,proto3" json:"provider_params,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// Why the channel cannot be worded, such as a value the data lacks.
+	Error         string `protobuf:"bytes,9,opt,name=error,proto3" json:"error,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChannelPreview) Reset() {
+	*x = ChannelPreview{}
+	mi := &file_bell_v1_resources_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChannelPreview) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChannelPreview) ProtoMessage() {}
+
+func (x *ChannelPreview) ProtoReflect() protoreflect.Message {
+	mi := &file_bell_v1_resources_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChannelPreview.ProtoReflect.Descriptor instead.
+func (*ChannelPreview) Descriptor() ([]byte, []int) {
+	return file_bell_v1_resources_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *ChannelPreview) GetChannel() Channel {
+	if x != nil {
+		return x.Channel
+	}
+	return Channel_CHANNEL_UNSPECIFIED
+}
+
+func (x *ChannelPreview) GetSubject() string {
+	if x != nil {
+		return x.Subject
+	}
+	return ""
+}
+
+func (x *ChannelPreview) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *ChannelPreview) GetHtml() string {
+	if x != nil {
+		return x.Html
+	}
+	return ""
+}
+
+func (x *ChannelPreview) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *ChannelPreview) GetBody() string {
+	if x != nil {
+		return x.Body
+	}
+	return ""
+}
+
+func (x *ChannelPreview) GetProviderTemplate() string {
+	if x != nil {
+		return x.ProviderTemplate
+	}
+	return ""
+}
+
+func (x *ChannelPreview) GetProviderParams() map[string]string {
+	if x != nil {
+		return x.ProviderParams
+	}
+	return nil
+}
+
+func (x *ChannelPreview) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
 var File_bell_v1_resources_proto protoreflect.FileDescriptor
 
 const file_bell_v1_resources_proto_rawDesc = "" +
@@ -959,7 +1653,7 @@ const file_bell_v1_resources_proto_rawDesc = "" +
 	"wecomGroup\x12%\n" +
 	"\x0edingtalk_group\x18\t \x01(\tR\rdingtalkGroup\x12!\n" +
 	"\ffeishu_group\x18\n" +
-	" \x01(\tR\vfeishuGroup\"\x96\x04\n" +
+	" \x01(\tR\vfeishuGroup\"\xc1\x04\n" +
 	"\fNotification\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x120\n" +
 	"\trecipient\x18\x02 \x01(\v2\x12.bell.v1.RecipientR\trecipient\x12\x1a\n" +
@@ -976,7 +1670,8 @@ const file_bell_v1_resources_proto_rawDesc = "" +
 	"expireTime\x121\n" +
 	"\n" +
 	"deliveries\x18\v \x03(\v2\x11.bell.v1.DeliveryR\n" +
-	"deliveries\x1a7\n" +
+	"deliveries\x12)\n" +
+	"\x10template_version\x18\f \x01(\x05R\x0ftemplateVersion\x1a7\n" +
 	"\tDataEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xd3\x03\n" +
@@ -1024,7 +1719,68 @@ const file_bell_v1_resources_proto_rawDesc = "" +
 	"\x03end\x18\x02 \x01(\tR\x03end\"P\n" +
 	"\x06OptOut\x12\x1a\n" +
 	"\bcategory\x18\x01 \x01(\tR\bcategory\x12*\n" +
-	"\achannel\x18\x02 \x01(\x0e2\x10.bell.v1.ChannelR\achannel*\xd1\x01\n" +
+	"\achannel\x18\x02 \x01(\x0e2\x10.bell.v1.ChannelR\achannel\"\xce\x02\n" +
+	"\bTemplate\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x122\n" +
+	"\acontent\x18\x02 \x01(\v2\x18.bell.v1.TemplateContentR\acontent\x12\x1a\n" +
+	"\brevision\x18\x03 \x01(\x03R\brevision\x12!\n" +
+	"\flive_version\x18\x04 \x01(\x05R\vliveVersion\x12%\n" +
+	"\x0elatest_version\x18\x05 \x01(\x05R\rlatestVersion\x12;\n" +
+	"\vcreate_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"createTime\x12;\n" +
+	"\vupdate_time\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"updateTime\x12\x1a\n" +
+	"\bproblems\x18\b \x03(\tR\bproblems\"\xfc\x01\n" +
+	"\x0fTemplateVersion\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
+	"\aversion\x18\x02 \x01(\x05R\aversion\x122\n" +
+	"\acontent\x18\x03 \x01(\v2\x18.bell.v1.TemplateContentR\acontent\x12\x1a\n" +
+	"\brevision\x18\x04 \x01(\x03R\brevision\x12\x12\n" +
+	"\x04live\x18\x05 \x01(\bR\x04live\x12;\n" +
+	"\vcreate_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"createTime\x12\x1a\n" +
+	"\bproblems\x18\a \x03(\tR\bproblems\"\x9a\x02\n" +
+	"\x0fTemplateContent\x12\x1a\n" +
+	"\bcategory\x18\x01 \x01(\tR\bcategory\x12,\n" +
+	"\bchannels\x18\x02 \x03(\x0e2\x10.bell.v1.ChannelR\bchannels\x127\n" +
+	"\tfallbacks\x18\x03 \x03(\v2\x19.bell.v1.TemplateFallbackR\tfallbacks\x12&\n" +
+	"\x03sms\x18\x04 \x01(\v2\x14.bell.v1.SmsTemplateR\x03sms\x12/\n" +
+	"\x06wechat\x18\x05 \x01(\v2\x17.bell.v1.WechatTemplateR\x06wechat\x12+\n" +
+	"\x05texts\x18\x06 \x03(\v2\x15.bell.v1.TemplateTextR\x05texts\"l\n" +
+	"\x10TemplateFallback\x12*\n" +
+	"\achannel\x18\x01 \x01(\x0e2\x10.bell.v1.ChannelR\achannel\x12,\n" +
+	"\bfallback\x18\x02 \x01(\x0e2\x10.bell.v1.ChannelR\bfallback\"A\n" +
+	"\vSmsTemplate\x12\x1a\n" +
+	"\btemplate\x18\x01 \x01(\tR\btemplate\x12\x16\n" +
+	"\x06params\x18\x02 \x03(\tR\x06params\"\xb6\x01\n" +
+	"\x0eWechatTemplate\x12\x1a\n" +
+	"\btemplate\x18\x01 \x01(\tR\btemplate\x12;\n" +
+	"\x06params\x18\x02 \x03(\v2#.bell.v1.WechatTemplate.ParamsEntryR\x06params\x12\x10\n" +
+	"\x03url\x18\x03 \x01(\tR\x03url\x1a9\n" +
+	"\vParamsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xbe\x01\n" +
+	"\fTemplateText\x12\x16\n" +
+	"\x06locale\x18\x01 \x01(\tR\x06locale\x12*\n" +
+	"\achannel\x18\x02 \x01(\x0e2\x10.bell.v1.ChannelR\achannel\x12\x18\n" +
+	"\asubject\x18\x03 \x01(\tR\asubject\x12\x12\n" +
+	"\x04text\x18\x04 \x01(\tR\x04text\x12\x12\n" +
+	"\x04html\x18\x05 \x01(\tR\x04html\x12\x14\n" +
+	"\x05title\x18\x06 \x01(\tR\x05title\x12\x12\n" +
+	"\x04body\x18\a \x01(\tR\x04body\"\x84\x03\n" +
+	"\x0eChannelPreview\x12*\n" +
+	"\achannel\x18\x01 \x01(\x0e2\x10.bell.v1.ChannelR\achannel\x12\x18\n" +
+	"\asubject\x18\x02 \x01(\tR\asubject\x12\x12\n" +
+	"\x04text\x18\x03 \x01(\tR\x04text\x12\x12\n" +
+	"\x04html\x18\x04 \x01(\tR\x04html\x12\x14\n" +
+	"\x05title\x18\x05 \x01(\tR\x05title\x12\x12\n" +
+	"\x04body\x18\x06 \x01(\tR\x04body\x12+\n" +
+	"\x11provider_template\x18\a \x01(\tR\x10providerTemplate\x12T\n" +
+	"\x0fprovider_params\x18\b \x03(\v2+.bell.v1.ChannelPreview.ProviderParamsEntryR\x0eproviderParams\x12\x14\n" +
+	"\x05error\x18\t \x01(\tR\x05error\x1aA\n" +
+	"\x13ProviderParamsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01*\xd1\x01\n" +
 	"\aChannel\x12\x17\n" +
 	"\x13CHANNEL_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rCHANNEL_EMAIL\x10\x01\x12\x0f\n" +
@@ -1064,7 +1820,7 @@ func file_bell_v1_resources_proto_rawDescGZIP() []byte {
 }
 
 var file_bell_v1_resources_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_bell_v1_resources_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_bell_v1_resources_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_bell_v1_resources_proto_goTypes = []any{
 	(Channel)(0),                  // 0: bell.v1.Channel
 	(NotificationState)(0),        // 1: bell.v1.NotificationState
@@ -1076,33 +1832,59 @@ var file_bell_v1_resources_proto_goTypes = []any{
 	(*Preferences)(nil),           // 7: bell.v1.Preferences
 	(*QuietHours)(nil),            // 8: bell.v1.QuietHours
 	(*OptOut)(nil),                // 9: bell.v1.OptOut
-	nil,                           // 10: bell.v1.Notification.DataEntry
-	nil,                           // 11: bell.v1.InboxItem.DataEntry
-	(*timestamppb.Timestamp)(nil), // 12: google.protobuf.Timestamp
+	(*Template)(nil),              // 10: bell.v1.Template
+	(*TemplateVersion)(nil),       // 11: bell.v1.TemplateVersion
+	(*TemplateContent)(nil),       // 12: bell.v1.TemplateContent
+	(*TemplateFallback)(nil),      // 13: bell.v1.TemplateFallback
+	(*SmsTemplate)(nil),           // 14: bell.v1.SmsTemplate
+	(*WechatTemplate)(nil),        // 15: bell.v1.WechatTemplate
+	(*TemplateText)(nil),          // 16: bell.v1.TemplateText
+	(*ChannelPreview)(nil),        // 17: bell.v1.ChannelPreview
+	nil,                           // 18: bell.v1.Notification.DataEntry
+	nil,                           // 19: bell.v1.InboxItem.DataEntry
+	nil,                           // 20: bell.v1.WechatTemplate.ParamsEntry
+	nil,                           // 21: bell.v1.ChannelPreview.ProviderParamsEntry
+	(*timestamppb.Timestamp)(nil), // 22: google.protobuf.Timestamp
 }
 var file_bell_v1_resources_proto_depIdxs = []int32{
 	3,  // 0: bell.v1.Notification.recipient:type_name -> bell.v1.Recipient
-	10, // 1: bell.v1.Notification.data:type_name -> bell.v1.Notification.DataEntry
+	18, // 1: bell.v1.Notification.data:type_name -> bell.v1.Notification.DataEntry
 	1,  // 2: bell.v1.Notification.state:type_name -> bell.v1.NotificationState
-	12, // 3: bell.v1.Notification.create_time:type_name -> google.protobuf.Timestamp
-	12, // 4: bell.v1.Notification.expire_time:type_name -> google.protobuf.Timestamp
+	22, // 3: bell.v1.Notification.create_time:type_name -> google.protobuf.Timestamp
+	22, // 4: bell.v1.Notification.expire_time:type_name -> google.protobuf.Timestamp
 	5,  // 5: bell.v1.Notification.deliveries:type_name -> bell.v1.Delivery
 	0,  // 6: bell.v1.Delivery.channel:type_name -> bell.v1.Channel
 	2,  // 7: bell.v1.Delivery.state:type_name -> bell.v1.DeliveryState
-	12, // 8: bell.v1.Delivery.create_time:type_name -> google.protobuf.Timestamp
-	12, // 9: bell.v1.Delivery.update_time:type_name -> google.protobuf.Timestamp
-	12, // 10: bell.v1.Delivery.deliver_time:type_name -> google.protobuf.Timestamp
-	11, // 11: bell.v1.InboxItem.data:type_name -> bell.v1.InboxItem.DataEntry
-	12, // 12: bell.v1.InboxItem.create_time:type_name -> google.protobuf.Timestamp
-	12, // 13: bell.v1.InboxItem.read_time:type_name -> google.protobuf.Timestamp
+	22, // 8: bell.v1.Delivery.create_time:type_name -> google.protobuf.Timestamp
+	22, // 9: bell.v1.Delivery.update_time:type_name -> google.protobuf.Timestamp
+	22, // 10: bell.v1.Delivery.deliver_time:type_name -> google.protobuf.Timestamp
+	19, // 11: bell.v1.InboxItem.data:type_name -> bell.v1.InboxItem.DataEntry
+	22, // 12: bell.v1.InboxItem.create_time:type_name -> google.protobuf.Timestamp
+	22, // 13: bell.v1.InboxItem.read_time:type_name -> google.protobuf.Timestamp
 	8,  // 14: bell.v1.Preferences.quiet_hours:type_name -> bell.v1.QuietHours
 	9,  // 15: bell.v1.Preferences.opt_outs:type_name -> bell.v1.OptOut
 	0,  // 16: bell.v1.OptOut.channel:type_name -> bell.v1.Channel
-	17, // [17:17] is the sub-list for method output_type
-	17, // [17:17] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	12, // 17: bell.v1.Template.content:type_name -> bell.v1.TemplateContent
+	22, // 18: bell.v1.Template.create_time:type_name -> google.protobuf.Timestamp
+	22, // 19: bell.v1.Template.update_time:type_name -> google.protobuf.Timestamp
+	12, // 20: bell.v1.TemplateVersion.content:type_name -> bell.v1.TemplateContent
+	22, // 21: bell.v1.TemplateVersion.create_time:type_name -> google.protobuf.Timestamp
+	0,  // 22: bell.v1.TemplateContent.channels:type_name -> bell.v1.Channel
+	13, // 23: bell.v1.TemplateContent.fallbacks:type_name -> bell.v1.TemplateFallback
+	14, // 24: bell.v1.TemplateContent.sms:type_name -> bell.v1.SmsTemplate
+	15, // 25: bell.v1.TemplateContent.wechat:type_name -> bell.v1.WechatTemplate
+	16, // 26: bell.v1.TemplateContent.texts:type_name -> bell.v1.TemplateText
+	0,  // 27: bell.v1.TemplateFallback.channel:type_name -> bell.v1.Channel
+	0,  // 28: bell.v1.TemplateFallback.fallback:type_name -> bell.v1.Channel
+	20, // 29: bell.v1.WechatTemplate.params:type_name -> bell.v1.WechatTemplate.ParamsEntry
+	0,  // 30: bell.v1.TemplateText.channel:type_name -> bell.v1.Channel
+	0,  // 31: bell.v1.ChannelPreview.channel:type_name -> bell.v1.Channel
+	21, // 32: bell.v1.ChannelPreview.provider_params:type_name -> bell.v1.ChannelPreview.ProviderParamsEntry
+	33, // [33:33] is the sub-list for method output_type
+	33, // [33:33] is the sub-list for method input_type
+	33, // [33:33] is the sub-list for extension type_name
+	33, // [33:33] is the sub-list for extension extendee
+	0,  // [0:33] is the sub-list for field type_name
 }
 
 func init() { file_bell_v1_resources_proto_init() }
@@ -1116,7 +1898,7 @@ func file_bell_v1_resources_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_bell_v1_resources_proto_rawDesc), len(file_bell_v1_resources_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   9,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

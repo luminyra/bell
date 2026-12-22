@@ -44,3 +44,26 @@ func RegisterInboxServiceTrans(gw *rest.Gateway, impl InboxServiceServer) error 
 		},
 	})
 }
+
+// RegisterTemplateServiceTrans registers bell.v1.TemplateService and its declared HTTP bindings.
+func RegisterTemplateServiceTrans(gw *rest.Gateway, impl TemplateServiceServer) error {
+	if impl == nil {
+		return errors.New("rest: nil implementation for bell.v1.TemplateService")
+	}
+	client := NewTemplateServiceClient(gw.Conn())
+	return gw.Register(rest.Service{
+		Name:    "bell.v1.TemplateService",
+		Install: func(s grpc.ServiceRegistrar) { RegisterTemplateServiceServer(s, impl) },
+		Bindings: []rest.Binding{
+			rest.Unary("POST /v1/templates", client.CreateTemplate, rest.Body("*")),
+			rest.Unary("PUT /v1/templates/{name}", client.UpdateTemplate, rest.Body("*")),
+			rest.Unary("GET /v1/templates/{name}", client.GetTemplate),
+			rest.Unary("GET /v1/templates", client.ListTemplates),
+			rest.Unary("POST /v1/templates/{name}:preview", client.PreviewTemplate, rest.Body("*")),
+			rest.Unary("POST /v1/templates/{name}:publish", client.PublishTemplate, rest.Body("*")),
+			rest.Unary("POST /v1/templates/{name}:rollback", client.RollbackTemplate, rest.Body("*")),
+			rest.Unary("GET /v1/templates/{name}/versions", client.ListTemplateVersions),
+			rest.Unary("GET /v1/templates/{name}/versions/{version}", client.GetTemplateVersion),
+		},
+	})
+}

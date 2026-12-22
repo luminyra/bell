@@ -117,6 +117,10 @@ message Notification {
   google.protobuf.Timestamp expire_time = 10;
   // One per channel, in the order they were planned, fallbacks last.
   repeated Delivery deliveries = 11;
+  // The published version of the app's template in the database that words
+  // it, chosen when it was accepted. 0 is the template of bell's
+  // configuration.
+  int32 template_version = 12;
 }
 
 // Delivery is a notification on one channel.
@@ -188,4 +192,115 @@ message QuietHours {
 message OptOut {
   string category = 1;
   Channel channel = 2;
+}
+
+// Template is a template that an app keeps in bell's database, with its
+// draft. While a version of it is live, it takes the place of the template
+// of the same name in bell's configuration, texts included, for that app.
+message Template {
+  string name = 1;
+  // The draft. It words nothing until it is published.
+  TemplateContent content = 2;
+  // Counts the changes of the draft, from 1.
+  int64 revision = 3;
+  // The published version that words notifications from now on; 0 is none,
+  // which leaves them to the template of bell's configuration.
+  int32 live_version = 4;
+  // The last version published; 0 is none yet.
+  int32 latest_version = 5;
+  google.protobuf.Timestamp create_time = 6;
+  google.protobuf.Timestamp update_time = 7;
+  // What keeps the draft from being published. Empty in a list, which does
+  // not check.
+  repeated string problems = 8;
+}
+
+// TemplateVersion is a published version of a template. It never changes.
+message TemplateVersion {
+  string name = 1;
+  int32 version = 2;
+  TemplateContent content = 3;
+  // The revision of the draft it was published from.
+  int64 revision = 4;
+  // Whether it words notifications from now on.
+  bool live = 5;
+  google.protobuf.Timestamp create_time = 6;
+  // What does not fit bell's configuration, when that has changed since.
+  // Empty in a list.
+  repeated string problems = 7;
+}
+
+// TemplateContent is what a template says and where it goes.
+message TemplateContent {
+  // The category for users' opt-outs, one of bell's configuration.
+  string category = 1;
+  // The channels it goes to unless Send names others.
+  repeated Channel channels = 2;
+  // The channel to try when one does not reach the recipient.
+  repeated TemplateFallback fallbacks = 3;
+  // The SMS provider's approved template, for Alibaba Cloud and Tencent
+  // Cloud.
+  SmsTemplate sms = 4;
+  // The WeChat Official Account's template, for the wechat channel.
+  WechatTemplate wechat = 5;
+  // The words, at most one entry per locale and channel. The default locale
+  // must word every channel that the template can reach. Placeholders are
+  // {name}. Empty in a list.
+  repeated TemplateText texts = 6;
+}
+
+// TemplateFallback names the channel to try when another does not deliver.
+message TemplateFallback {
+  Channel channel = 1;
+  Channel fallback = 2;
+}
+
+// SmsTemplate is a template approved by an SMS provider.
+message SmsTemplate {
+  // The provider's template code or ID.
+  string template = 1;
+  // The data keys of its parameters, in its order.
+  repeated string params = 2;
+}
+
+// WechatTemplate is a template of a WeChat Official Account.
+message WechatTemplate {
+  // The template's ID in the account.
+  string template = 1;
+  // The data key of each keyword's value, by keyword, such as thing1.
+  map<string, string> params = 2;
+  // The data key of the page that the message opens.
+  string url = 3;
+}
+
+// TemplateText is the words of a template for one channel in one locale.
+// Email has a subject, a text and optionally html; SMS and the chat channels
+// a text; push, the inbox and webhooks a title and a body.
+message TemplateText {
+  // A BCP 47 tag, such as zh-CN.
+  string locale = 1;
+  Channel channel = 2;
+  string subject = 3;
+  string text = 4;
+  string html = 5;
+  string title = 6;
+  string body = 7;
+}
+
+// ChannelPreview is what a template would send on one channel.
+message ChannelPreview {
+  Channel channel = 1;
+  string subject = 2;
+  string text = 3;
+  // As the template wrote it, with the data escaped: show it in a sandboxed
+  // frame.
+  string html = 4;
+  string title = 5;
+  string body = 6;
+  // The provider's template of a text or a WeChat message, and its
+  // parameters.
+  string provider_template = 7;
+  map<string, string> provider_params = 8;
+  // Why the channel cannot be worded, such as a value the data lacks.
+  string error = 9;
 }

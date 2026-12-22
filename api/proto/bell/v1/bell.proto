@@ -85,9 +85,90 @@ service InboxService {
   }
 }
 
+// TemplateService is bell's API for editing an app's templates in the
+// database, beside those of bell's configuration. Call it with
+// Authorization: Bearer <one of the app's admin keys in bell's
+// configuration>. A caller sees only its own app's templates.
+service TemplateService {
+  // CreateTemplate stores a new template as a draft, which need not be
+  // complete.
+  rpc CreateTemplate(CreateTemplateRequest) returns (Template) {
+    option (google.api.http) = {
+      post: "/v1/templates"
+      body: "*"
+    };
+    option (trans.v1.access) = {};
+  }
+
+  // UpdateTemplate replaces the draft. What is live does not change.
+  rpc UpdateTemplate(UpdateTemplateRequest) returns (Template) {
+    option (google.api.http) = {
+      put: "/v1/templates/{name}"
+      body: "*"
+    };
+    option (trans.v1.access) = {};
+  }
+
+  // GetTemplate returns a template with its draft.
+  rpc GetTemplate(GetTemplateRequest) returns (Template) {
+    option (google.api.http) = {get: "/v1/templates/{name}"};
+    option (trans.v1.access) = {};
+  }
+
+  // ListTemplates lists the app's templates in the database by name.
+  rpc ListTemplates(ListTemplatesRequest) returns (ListTemplatesResponse) {
+    option (google.api.http) = {get: "/v1/templates"};
+    option (trans.v1.access) = {};
+  }
+
+  // PreviewTemplate words the draft, or a version, with sample data, and
+  // sends nothing.
+  rpc PreviewTemplate(PreviewTemplateRequest) returns (PreviewTemplateResponse) {
+    option (google.api.http) = {
+      post: "/v1/templates/{name}:preview"
+      body: "*"
+    };
+    option (trans.v1.access) = {};
+  }
+
+  // PublishTemplate makes the draft a new version, which words every
+  // notification accepted from then on; those accepted before keep theirs.
+  // Publishing a revision again makes the version it has live.
+  rpc PublishTemplate(PublishTemplateRequest) returns (Template) {
+    option (google.api.http) = {
+      post: "/v1/templates/{name}:publish"
+      body: "*"
+    };
+    option (trans.v1.access) = {};
+  }
+
+  // RollbackTemplate makes a version published before live again, or none,
+  // which gives the name back to bell's configuration.
+  rpc RollbackTemplate(RollbackTemplateRequest) returns (Template) {
+    option (google.api.http) = {
+      post: "/v1/templates/{name}:rollback"
+      body: "*"
+    };
+    option (trans.v1.access) = {};
+  }
+
+  // ListTemplateVersions lists the published versions, the newest first.
+  rpc ListTemplateVersions(ListTemplateVersionsRequest) returns (ListTemplateVersionsResponse) {
+    option (google.api.http) = {get: "/v1/templates/{name}/versions"};
+    option (trans.v1.access) = {};
+  }
+
+  // GetTemplateVersion returns a published version.
+  rpc GetTemplateVersion(GetTemplateVersionRequest) returns (TemplateVersion) {
+    option (google.api.http) = {get: "/v1/templates/{name}/versions/{version}"};
+    option (trans.v1.access) = {};
+  }
+}
+
 message SendRequest {
   Recipient recipient = 1;
-  // The name of a template in bell's configuration.
+  // The name of a template in bell's configuration, or of one of the app's
+  // in the database with a live version, which comes first.
   string template = 2;
   // The values of the template's placeholders.
   map<string, string> data = 3;
@@ -151,4 +232,91 @@ message GetPreferencesRequest {}
 
 message UpdatePreferencesRequest {
   Preferences preferences = 1;
+}
+
+message CreateTemplateRequest {
+  // 1 to 100 lower-case letters, digits, dots, hyphens and underscores, such
+  // as order.shipped. The name of a template of bell's configuration, or a
+  // built-in one, takes its place once published.
+  string name = 1;
+  TemplateContent content = 2;
+}
+
+message UpdateTemplateRequest {
+  string name = 1;
+  // The revision that was read; when the draft has changed since, the call
+  // fails with BELL_TEMPLATE_CHANGED.
+  int64 revision = 2;
+  TemplateContent content = 3;
+}
+
+message GetTemplateRequest {
+  string name = 1;
+}
+
+message ListTemplatesRequest {
+  // At most 100; zero is 50.
+  int32 page_size = 1;
+  // The next_page_token of the previous page.
+  string page_token = 2;
+}
+
+message ListTemplatesResponse {
+  // Without texts and problems.
+  repeated Template templates = 1;
+  // Empty on the last page.
+  string next_page_token = 2;
+}
+
+message PreviewTemplateRequest {
+  string name = 1;
+  // A published version, or 0 for the draft.
+  int32 version = 2;
+  // The language to word it in. Empty, or one the template does not have, is
+  // the default.
+  string locale = 3;
+  // Sample values of the placeholders.
+  map<string, string> data = 4;
+}
+
+message PreviewTemplateResponse {
+  // The locale it is worded in.
+  string locale = 1;
+  // One per channel that the template can reach.
+  repeated ChannelPreview channels = 2;
+  // What keeps the template from being published.
+  repeated string problems = 3;
+}
+
+message PublishTemplateRequest {
+  string name = 1;
+  // The revision that was previewed; when the draft has changed since, the
+  // call fails with BELL_TEMPLATE_CHANGED.
+  int64 revision = 2;
+}
+
+message RollbackTemplateRequest {
+  string name = 1;
+  // A published version, or 0 for none.
+  int32 version = 2;
+}
+
+message ListTemplateVersionsRequest {
+  string name = 1;
+  // At most 100; zero is 50.
+  int32 page_size = 2;
+  // The next_page_token of the previous page.
+  string page_token = 3;
+}
+
+message ListTemplateVersionsResponse {
+  // Without texts and problems.
+  repeated TemplateVersion versions = 1;
+  // Empty on the last page.
+  string next_page_token = 2;
+}
+
+message GetTemplateVersionRequest {
+  string name = 1;
+  int32 version = 2;
 }
