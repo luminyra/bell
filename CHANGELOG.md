@@ -6,6 +6,14 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [sdk 0.3.3] - 2026-12-22
+
+Released as `sdk/v0.3.3`.
+
+### Changed
+
+- sdk: requires hail v0.9.3 and resil v0.7.2.
+
 ## [0.9.0] - 2026-12-21
 
 Released as `v0.9.0`.

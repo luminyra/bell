@@ -6,8 +6,8 @@ require (
 	github.com/luminyra/bell/api v0.1.2
 	github.com/luminyra/disc v0.5.2
 	github.com/luminyra/dove v0.5.2
-	github.com/luminyra/hail v0.9.2
-	github.com/luminyra/resil v0.7.1
+	github.com/luminyra/hail v0.9.3
+	github.com/luminyra/resil v0.7.2
 	github.com/luminyra/trans/rpc v0.7.1
 	google.golang.org/grpc v1.86.0
 	google.golang.org/protobuf v1.36.12
