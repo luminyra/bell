@@ -38,6 +38,8 @@ n, duplicate, err := client.Send(ctx, bell.Message{
 })
 ```
 
+Every call carries the app's key, in place of an authorization that `ctx` already carries, such as a user's ward token; `ctx` itself is left as it is. The user a call is for is the one its arguments, or `ForUser`, name.
+
 `Connect` takes the options of [trans/rpc](https://github.com/luminyra/trans) instead of gRPC dial options: with a discoverer, `Address` may be `disc:///bell`, and [obs/oteltrans](https://github.com/luminyra/obs) `Client` adds tracing, a default deadline, retries of idempotent methods and a breaker.
 
 ```go

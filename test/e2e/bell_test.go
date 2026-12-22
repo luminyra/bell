@@ -18,6 +18,7 @@ import (
 	"github.com/luminyra/dove"
 	"github.com/luminyra/hail"
 	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 )
 
@@ -389,4 +390,28 @@ func TestBell(t *testing.T) {
 			}
 		}
 	})
+}
+
+// A backend whose context carries alice's token still calls as itself, for
+// the user it names.
+func TestBackendWithAUsersToken(t *testing.T) {
+	e := start(t)
+	e.user("alice", wardtest.User{})
+	e.user("bob", wardtest.User{})
+	asAlice := metadata.AppendToOutgoingContext(t.Context(), "authorization", "Bearer "+e.token("alice"))
+	for _, user := range []string{"alice", "bob"} {
+		n, _, err := e.client.Send(asAlice, bellsdk.Message{UserID: user, Template: "order.shipped", Data: map[string]string{"order": "T-1"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		e.settled(n.GetId())
+	}
+	if n, err := e.client.MarkAllRead(asAlice, "bob", time.Time{}); err != nil || n != 0 {
+		t.Errorf("mark bob's read: %d %v", n, err)
+	}
+	for user, want := range map[string]int64{"alice": 1, "bob": 0} {
+		if n, err := e.client.UnreadCount(t.Context(), user); err != nil || n != want {
+			t.Errorf("%s has %d unread, want %d: %v", user, n, want, err)
+		}
+	}
 }

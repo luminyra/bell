@@ -194,6 +194,20 @@ func TestClient(t *testing.T) {
 		t.Error(err)
 	}
 	expect("GetUnreadCount", "")
+	// A user's token in the context gives way to the key, and stays in the
+	// caller's context.
+	asUser := metadata.AppendToOutgoingContext(ctx, "authorization", "Bearer user-token")
+	if _, _, err := client.Send(asUser, bell.Message{UserID: "bob", Template: "t"}); err != nil {
+		t.Error(err)
+	}
+	expect("Send", "")
+	if _, err := client.MarkAllRead(asUser, "bob", time.Time{}); err != nil {
+		t.Error(err)
+	}
+	expect("MarkAllRead", "bob")
+	if md, _ := metadata.FromOutgoingContext(asUser); strings.Join(md.Get("authorization"), "|") != "Bearer user-token" {
+		t.Errorf("the caller's context: %v", md.Get("authorization"))
+	}
 }
 
 // post sends body to h as bell would, signed with secrets.

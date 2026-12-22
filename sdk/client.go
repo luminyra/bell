@@ -83,14 +83,20 @@ func Connect(cfg ClientConfig, opts rpc.ClientOptions) (*Client, error) {
 // Close closes the connection.
 func (c *Client) Close() error { return c.conn.Close() }
 
-// keyed sends the app's key with every call.
+// keyed sends the app's key with every call, in place of an authorization the
+// context already carries, such as a user's token: bell refuses a call with
+// more than one, and with a user's would act for that user, whomever the call
+// names.
 type keyed struct {
 	cc            *grpc.ClientConn
 	authorization string
 }
 
 func (k keyed) authorize(ctx context.Context) context.Context {
-	return metadata.AppendToOutgoingContext(ctx, authorizationKey, k.authorization)
+	md, _ := metadata.FromOutgoingContext(ctx)
+	md = md.Copy()
+	md.Set(authorizationKey, k.authorization)
+	return metadata.NewOutgoingContext(ctx, md)
 }
 
 func (k keyed) Invoke(ctx context.Context, method string, args, reply any, opts ...grpc.CallOption) error {
