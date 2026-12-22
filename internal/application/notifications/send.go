@@ -72,7 +72,7 @@ func (c SendNotification) Validate() error {
 		return notify.Invalid("expire_time", "The expire time has passed.")
 	}
 	if r.Email != "" {
-		if a, err := mail.ParseAddress(r.Email); err != nil || a.Address != r.Email {
+		if !validEmail(r.Email) {
 			return notify.Invalid("recipient.email", "The email address is invalid.")
 		}
 	}
@@ -95,6 +95,11 @@ func (c SendNotification) Validate() error {
 		}
 	}
 	return (notify.Preferences{Locale: d.Locale}).Validate()
+}
+
+func validEmail(s string) bool {
+	a, err := mail.ParseAddress(s)
+	return err == nil && a.Address == s
 }
 
 // CheckData checks the number and size of a notification's data values.

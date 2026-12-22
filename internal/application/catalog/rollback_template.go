@@ -3,6 +3,7 @@ package catalog
 import (
 	"context"
 
+	"github.com/luminyra/bell/internal/application/audit"
 	"github.com/luminyra/bell/internal/domain/notify"
 )
 
@@ -36,8 +37,12 @@ func (h rollbackTemplate) Handle(ctx context.Context, c RollbackTemplate) (Templ
 	if t.Live == c.Version {
 		return t, nil
 	}
+	from := t.Live
 	t.Live, t.UpdateTime = c.Version, h.s.now()
-	return t, h.s.Store.SaveTemplate(ctx, t)
+	if err := h.s.Store.SaveTemplate(ctx, t); err != nil {
+		return Template{}, err
+	}
+	return t, h.s.audit(ctx, t, audit.RollbackTemplate, map[string]any{"version": t.Live, "previous": from})
 }
 
 // Rollback makes version, published before, the live one, or none with 0.

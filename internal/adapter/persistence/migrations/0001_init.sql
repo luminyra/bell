@@ -28,6 +28,11 @@ CREATE TABLE notifications (
 CREATE UNIQUE INDEX notifications_idempotency ON notifications (app_id, idempotency_key) WHERE idempotency_key IS NOT NULL;
 
 CREATE INDEX notifications_created ON notifications (created_at);
+-- The console lists notifications, of an app or a recipient.
+CREATE INDEX notifications_app ON notifications (app_id, created_at, id);
+CREATE INDEX notifications_user ON notifications (user_id) WHERE user_id <> '';
+CREATE INDEX notifications_email ON notifications (lower(email)) WHERE email <> '';
+CREATE INDEX notifications_phone ON notifications (phone) WHERE phone <> '';
 
 -- A notification on one channel. version guards each update: the relay, a
 -- provider's report and a webhook's outcome may race to end a delivery.
@@ -42,6 +47,8 @@ CREATE TABLE deliveries (
 	attempts        INTEGER     NOT NULL DEFAULT 0,
 	provider_id     TEXT        NOT NULL DEFAULT '',
 	fallback_of     TEXT        NOT NULL DEFAULT '',
+	-- The failed delivery that an operator had sent again as this one.
+	resend_of       TEXT        NOT NULL DEFAULT '',
 	created_at      TIMESTAMPTZ NOT NULL,
 	updated_at      TIMESTAMPTZ NOT NULL,
 	deliver_at      TIMESTAMPTZ NULL,
@@ -51,6 +58,11 @@ CREATE TABLE deliveries (
 CREATE INDEX deliveries_notification ON deliveries (notification_id, created_at, id);
 -- Texts that wait for the provider's delivery report.
 CREATE INDEX deliveries_reports ON deliveries (provider_id) WHERE channel = 'sms' AND state = 'sent';
+-- A delivery is sent again once.
+CREATE UNIQUE INDEX deliveries_resend ON deliveries (resend_of) WHERE resend_of <> '';
+-- The console counts deliveries by time and finds them by address.
+CREATE INDEX deliveries_created ON deliveries (created_at);
+CREATE INDEX deliveries_address ON deliveries (lower(address)) WHERE address <> '';
 
 -- Users' inboxes. An item's ID is that of its delivery.
 CREATE TABLE inbox_items (
@@ -115,6 +127,21 @@ CREATE TABLE template_versions (
 	FOREIGN KEY (app_id, name) REFERENCES templates (app_id, name)
 );
 
+-- Templates that operators sent as a test, each request once. digest is the
+-- SHA-256 of what was asked; state is pending until the outcome is known.
+CREATE TABLE test_sends (
+	app_id      TEXT        NOT NULL,
+	request_id  TEXT        NOT NULL,
+	digest      TEXT        NOT NULL,
+	state       TEXT        NOT NULL,
+	error       TEXT        NOT NULL DEFAULT '',
+	provider_id TEXT        NOT NULL DEFAULT '',
+	created_at  TIMESTAMPTZ NOT NULL,
+	PRIMARY KEY (app_id, request_id)
+);
+
+CREATE INDEX test_sends_created ON test_sends (created_at);
+
 -- The following tables belong to libraries and are their Schema() verbatim.
 
 -- dove/outbox: notifications to plan and deliveries to make.
@@ -173,3 +200,61 @@ CREATE TABLE IF NOT EXISTS bell_limits (
 	total BIGINT NOT NULL,
 	expires_ms BIGINT NOT NULL
 );
+
+-- wake: the audit log of what operators and admin keys changed.
+CREATE TABLE IF NOT EXISTS bell_audit (
+	id uuid PRIMARY KEY,
+	stream text NOT NULL,
+	seq bigint NOT NULL DEFAULT 0,
+	occurred_at timestamptz NOT NULL,
+	recorded_at timestamptz NOT NULL,
+	actor_kind text NOT NULL,
+	actor_id text NOT NULL,
+	on_behalf_of_kind text NOT NULL DEFAULT '',
+	on_behalf_of_id text NOT NULL DEFAULT '',
+	action text NOT NULL,
+	resource_type text NOT NULL,
+	resource_id text NOT NULL DEFAULT '',
+	parent_type text NOT NULL DEFAULT '',
+	parent_id text NOT NULL DEFAULT '',
+	outcome text NOT NULL,
+	reason text NOT NULL DEFAULT '',
+	request_id text NOT NULL DEFAULT '',
+	trace_id text NOT NULL DEFAULT '',
+	client_ip text NOT NULL DEFAULT '',
+	user_agent text NOT NULL DEFAULT '',
+	attrs json NOT NULL DEFAULT '{}',
+	prev_hash text NOT NULL DEFAULT '',
+	hash text NOT NULL DEFAULT ''
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS bell_audit_chain ON bell_audit (stream, seq) WHERE seq > 0;
+
+CREATE INDEX IF NOT EXISTS bell_audit_stream ON bell_audit (stream, occurred_at, id);
+
+CREATE INDEX IF NOT EXISTS bell_audit_time ON bell_audit (occurred_at, id);
+
+CREATE INDEX IF NOT EXISTS bell_audit_actor ON bell_audit (actor_id, occurred_at, id);
+
+CREATE INDEX IF NOT EXISTS bell_audit_resource ON bell_audit (resource_type, resource_id, occurred_at, id);
+
+CREATE INDEX IF NOT EXISTS bell_audit_request ON bell_audit (request_id) WHERE request_id <> '';
+
+CREATE INDEX IF NOT EXISTS bell_audit_trace ON bell_audit (trace_id) WHERE trace_id <> '';
+
+CREATE TABLE IF NOT EXISTS bell_audit_heads (
+	stream text PRIMARY KEY,
+	seq bigint NOT NULL,
+	hash text NOT NULL,
+	purged_seq bigint NOT NULL DEFAULT 0,
+	purged_hash text NOT NULL DEFAULT ''
+);
+
+CREATE OR REPLACE FUNCTION bell_audit_append_only() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+	RAISE EXCEPTION 'wake: % is append-only', TG_TABLE_NAME;
+END
+$$;
+
+CREATE OR REPLACE TRIGGER bell_audit_append_only BEFORE UPDATE ON bell_audit
+	FOR EACH ROW EXECUTE FUNCTION bell_audit_append_only();

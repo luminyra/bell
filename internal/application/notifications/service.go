@@ -8,12 +8,12 @@ import (
 	"log/slog"
 	"maps"
 	"slices"
-	"strings"
 	"sync"
 	"time"
 	"uuid"
 
 	"github.com/luminyra/bell/internal/adapter/templates"
+	"github.com/luminyra/bell/internal/application/audit"
 	"github.com/luminyra/bell/internal/domain/notify"
 	"github.com/luminyra/writ"
 )
@@ -45,7 +45,10 @@ type Service struct {
 	// tests only.
 	Commit writ.Layer
 	// Now is the clock. Nil means time.Now.
-	Now    func() time.Time
+	Now func() time.Time
+	// Audit records what operators change, in the transaction of the
+	// command. Nil records nothing, which suits tests only.
+	Audit  audit.Recorder
 	Logger *slog.Logger
 
 	once sync.Once
@@ -73,7 +76,10 @@ type useCases struct {
 	markAllRead    writ.Command[MarkAllRead, int64]
 	setPreferences writ.Command[SetPreferences, notify.Preferences]
 
+	resend writ.Command[ResendDelivery, Resent]
+
 	get         writ.Query[GetNotification, notify.Notification]
+	find        writ.Query[FindNotification, notify.Notification]
 	inbox       writ.Query[ListInbox, Page]
 	unread      writ.Query[User, int64]
 	preferences writ.Query[GetPreferences, notify.Preferences]
@@ -107,7 +113,10 @@ func (s *Service) useCases() *useCases {
 			markAllRead:    writ.NewCommand("notifications.MarkAllRead", markAllRead{s}, writes...),
 			setPreferences: writ.NewCommand("notifications.SetPreferences", setPreferences{s}, writes...),
 
+			resend: writ.NewCommand("notifications.Resend", resendDelivery{s}, writes...),
+
 			get:         writ.NewQuery("notifications.Get", writ.Func[GetNotification, notify.Notification](s.getNotification), reads...),
+			find:        writ.NewQuery("notifications.Find", writ.Func[FindNotification, notify.Notification](s.findNotification), reads...),
 			inbox:       writ.NewQuery("notifications.Inbox", writ.Func[ListInbox, Page](s.listInbox), reads...),
 			unread:      writ.NewQuery("notifications.Unread", writ.Func[User, int64](s.countUnread), reads...),
 			preferences: writ.NewQuery("notifications.Preferences", writ.Func[GetPreferences, notify.Preferences](s.getPreferences), reads...),
@@ -254,9 +263,7 @@ func (s *Service) plan(n notify.Notification, t templates.Resolved, who recipien
 		return skip(notify.ReasonNoAddress)
 	case user != "" && !required && who.prefs.OptedOut(n.Category, c):
 		return skip(notify.ReasonOptedOut)
-	case c == notify.SMS && len(app.SMSCountries) > 0 && !slices.ContainsFunc(app.SMSCountries, func(code string) bool {
-		return len(d.Address) > len(code) && strings.HasPrefix(d.Address, code)
-	}):
+	case c == notify.SMS && !app.texts(d.Address):
 		return skip(notify.ReasonCountry)
 	}
 	if user != "" && !required && c.Intrusive() {

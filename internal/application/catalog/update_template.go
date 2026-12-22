@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/luminyra/bell/internal/adapter/templates"
+	"github.com/luminyra/bell/internal/application/audit"
 	"github.com/luminyra/bell/internal/domain/notify"
 )
 
@@ -40,7 +41,10 @@ func (h updateTemplate) Handle(ctx context.Context, c UpdateTemplate) (Template,
 		return Template{}, notify.ErrTemplateChanged
 	}
 	t.Content, t.Revision, t.UpdateTime = c.Content, t.Revision+1, h.s.now()
-	return t, h.s.Store.SaveTemplate(ctx, t)
+	if err := h.s.Store.SaveTemplate(ctx, t); err != nil {
+		return Template{}, err
+	}
+	return t, h.s.audit(ctx, t, audit.UpdateTemplate, map[string]any{"revision": t.Revision})
 }
 
 // Update replaces the draft of a template that is still at revision.

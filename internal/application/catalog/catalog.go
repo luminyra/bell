@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/luminyra/bell/internal/adapter/templates"
+	"github.com/luminyra/bell/internal/application/audit"
 	"github.com/luminyra/bell/internal/application/notifications"
 	"github.com/luminyra/bell/internal/domain/notify"
 	"github.com/luminyra/writ"
@@ -109,7 +110,10 @@ type Service struct {
 	// Store.
 	Commit writ.Layer
 	// Now is the clock. Nil means time.Now.
-	Now    func() time.Time
+	Now func() time.Time
+	// Audit records each change in the transaction that makes it, by whom
+	// the wake.Origin in the context names. Nil records nothing.
+	Audit  audit.Recorder
 	Logger *slog.Logger
 
 	once sync.Once
@@ -227,6 +231,11 @@ func (s *Service) At(ctx context.Context, app, name string, version int) (templa
 	}
 	s.cached[k] = r
 	return r, nil
+}
+
+// audit records that action succeeded on t, in the transaction of ctx.
+func (s *Service) audit(ctx context.Context, t Template, action string, attrs map[string]any) error {
+	return audit.Record(ctx, s.Audit, t.App, action, audit.Template, t.Name, attrs)
 }
 
 // Problems returns what keeps content from being published as name.

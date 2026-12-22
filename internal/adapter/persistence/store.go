@@ -164,19 +164,20 @@ type deliveryPO struct {
 	Attempts       int          `db:"attempts"`
 	ProviderID     string       `db:"provider_id"`
 	FallbackOf     string       `db:"fallback_of"`
+	ResendOf       string       `db:"resend_of"`
 	CreatedAt      time.Time    `db:"created_at"`
 	UpdatedAt      time.Time    `db:"updated_at"`
 	DeliverAt      sql.NullTime `db:"deliver_at"`
 	Version        int64        `db:"version"`
 }
 
-const deliveryColumns = "id, notification_id, channel, state, address, reason, error, attempts, provider_id, fallback_of, created_at, updated_at, deliver_at, version"
+const deliveryColumns = "id, notification_id, channel, state, address, reason, error, attempts, provider_id, fallback_of, resend_of, created_at, updated_at, deliver_at, version"
 
 func (po deliveryPO) domain() notify.Delivery {
 	d := notify.Delivery{
 		Root: writ.LoadRoot(po.ID, po.Version), NotificationID: po.NotificationID, Channel: notify.Channel(po.Channel), State: notify.DeliveryState(po.State),
 		Address: po.Address, Reason: po.Reason, Error: po.Error, Attempts: po.Attempts, ProviderID: po.ProviderID,
-		FallbackOf: po.FallbackOf, CreateTime: po.CreatedAt.UTC(), UpdateTime: po.UpdatedAt.UTC(),
+		FallbackOf: po.FallbackOf, ResendOf: po.ResendOf, CreateTime: po.CreatedAt.UTC(), UpdateTime: po.UpdatedAt.UTC(),
 	}
 	if po.DeliverAt.Valid {
 		d.DeliverTime = po.DeliverAt.Time.UTC()
@@ -187,7 +188,7 @@ func (po deliveryPO) domain() notify.Delivery {
 func deliveryArgs(d *notify.Delivery) cask.Args {
 	return cask.Args{
 		"id": d.ID(), "version": d.Version(), "next": d.Next(), "notification": d.NotificationID, "channel": string(d.Channel), "state": string(d.State), "address": d.Address,
-		"reason": d.Reason, "error": truncate(d.Error, 1000), "attempts": d.Attempts, "provider": d.ProviderID, "fallback_of": d.FallbackOf,
+		"reason": d.Reason, "error": truncate(d.Error, 1000), "attempts": d.Attempts, "provider": d.ProviderID, "fallback_of": d.FallbackOf, "resend_of": d.ResendOf,
 		"created": d.CreateTime, "updated": d.UpdateTime, "deliver_at": sql.NullTime{Time: d.DeliverTime, Valid: !d.DeliverTime.IsZero()},
 	}
 }
@@ -204,18 +205,33 @@ func (s *Store) deliveries(ctx context.Context, id string) ([]notify.Delivery, e
 	return out, nil
 }
 
+const insertDelivery = "INSERT INTO deliveries (" + deliveryColumns + `)
+	VALUES (@id, @notification, @channel, @state, @address, @reason, @error, @attempts, @provider, @fallback_of, @resend_of, @created, @updated, @deliver_at, @next)`
+
 // AddDeliveries stores new deliveries at version 1.
 func (s *Store) AddDeliveries(ctx context.Context, ds ...*notify.Delivery) error {
 	for _, d := range ds {
-		if _, err := s.db.Exec(ctx, `
-			INSERT INTO deliveries (`+deliveryColumns+`)
-			VALUES (@id, @notification, @channel, @state, @address, @reason, @error, @attempts, @provider, @fallback_of, @created, @updated, @deliver_at, @next)`,
-			deliveryArgs(d)); err != nil {
+		if _, err := s.db.Exec(ctx, insertDelivery, deliveryArgs(d)); err != nil {
 			return err
 		}
 		writ.Track(ctx, d)
 	}
 	return nil
+}
+
+// AddResend stores d, which sends the delivery d.ResendOf again, and
+// reports whether it did: false when that was sent again before. Of two
+// transactions that add one at once, the second waits for the first.
+func (s *Store) AddResend(ctx context.Context, d *notify.Delivery) (bool, error) {
+	result, err := s.db.Exec(ctx, insertDelivery+` ON CONFLICT (resend_of) WHERE resend_of <> '' DO NOTHING`, deliveryArgs(d))
+	if err != nil {
+		return false, err
+	}
+	if n, err := result.RowsAffected(); err != nil || n == 0 {
+		return false, err
+	}
+	writ.Track(ctx, d)
+	return true, nil
 }
 
 func (s *Store) Delivery(ctx context.Context, id string) (notify.Delivery, error) {
@@ -432,9 +448,16 @@ func (s *Store) Housekeep(ctx context.Context, notificationsBefore, readBefore t
 	if err != nil {
 		return 0, err
 	}
-	n, _ := a.RowsAffected()
-	m, _ := b.RowsAffected()
-	return n + m, nil
+	c, err := s.db.Exec(ctx, "DELETE FROM test_sends WHERE created_at < @before", cask.Args{"before": notificationsBefore})
+	if err != nil {
+		return 0, err
+	}
+	var total int64
+	for _, r := range []sql.Result{a, b, c} {
+		n, _ := r.RowsAffected()
+		total += n
+	}
+	return total, nil
 }
 
 func nonNil[M ~map[K]V, K comparable, V any](m M) M {

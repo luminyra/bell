@@ -109,12 +109,13 @@ func (s *Service) Versions(ctx context.Context, app, name string, size, before i
 }
 
 // PreviewTemplate words a template with sample data as a notification would
-// be, and sends nothing: its draft, or a published Version when that is not
-// 0.
+// be, and sends nothing: its draft, a published Version when that is not 0,
+// or Content, saved or not, when that is given.
 type PreviewTemplate struct {
 	App     string
 	Name    string
 	Version int
+	Content *templates.Definition
 	// Locale is the language to word it in; one that the template does not
 	// have gives the default.
 	Locale string
@@ -125,6 +126,11 @@ type PreviewTemplate struct {
 func (q PreviewTemplate) Validate() error {
 	if q.Version < 0 {
 		return notify.Invalid("version", "The version must not be negative.")
+	}
+	if q.Content != nil {
+		if err := checkContent(*q.Content); err != nil {
+			return err
+		}
 	}
 	return notifications.CheckData(q.Data)
 }
@@ -154,13 +160,16 @@ type ChannelPreview struct {
 
 func (s *Service) previewTemplate(ctx context.Context, q PreviewTemplate) (Preview, error) {
 	var content templates.Definition
-	if q.Version > 0 {
+	switch {
+	case q.Content != nil:
+		content = *q.Content
+	case q.Version > 0:
 		v, err := s.Store.Version(ctx, q.App, q.Name, q.Version)
 		if err != nil {
 			return Preview{}, err
 		}
 		content = v.Content
-	} else {
+	default:
 		t, err := s.Store.Template(ctx, q.App, q.Name, false)
 		if err != nil {
 			return Preview{}, err
@@ -215,4 +224,26 @@ func (s *Service) previewTemplate(ctx context.Context, q PreviewTemplate) (Previ
 // Preview words a template with sample data.
 func (s *Service) Preview(ctx context.Context, q PreviewTemplate) (Preview, error) {
 	return s.useCases().preview.Handle(ctx, q)
+}
+
+// Compiled returns a version of app's template named name, or its draft at
+// revision when version is 0, ready to word a test. A draft that changed
+// since revision is notify.ErrTemplateChanged. Problems do not keep it from
+// being tested, unless its texts cannot be read at all.
+func (s *Service) Compiled(ctx context.Context, app, name string, version int, revision int64) (templates.Resolved, error) {
+	if version > 0 {
+		return s.At(ctx, app, name, version)
+	}
+	t, err := s.Store.Template(ctx, app, name, false)
+	if err != nil {
+		return templates.Resolved{}, err
+	}
+	if t.Revision != revision {
+		return templates.Resolved{}, notify.ErrTemplateChanged
+	}
+	r, problems := s.Files.Compile(name, t.Content)
+	if r.Set == nil {
+		return r, unpublishable(problems)
+	}
+	return r, nil
 }

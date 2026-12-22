@@ -414,11 +414,16 @@ func (s *Set) lookup(l *glot.Localizer, key string, required bool, params map[st
 // has reports whether locale, or the default locale it falls back to, has
 // a text for key.
 func (s *Set) has(locale, key string) bool {
-	return s.keys[locale][key] || s.keys[s.Locale()][key]
+	if _, ok := s.keys[locale][key]; ok {
+		return true
+	}
+	_, ok := s.keys[s.Locale()][key]
+	return ok
 }
 
-// keys are the keys of each locale's files, as glot joins them.
-type keys map[string]map[string]bool
+// keys are the keys of each locale's files, as glot joins them, with their
+// texts as written; that of plural forms is empty.
+type keys map[string]map[string]string
 
 func (k keys) add(source fs.FS) error {
 	entries, err := fs.ReadDir(source, ".")
@@ -444,7 +449,7 @@ func (k keys) add(source fs.FS) error {
 		}
 		tag := strings.TrimSuffix(name, path.Ext(name))
 		if k[tag] == nil {
-			k[tag] = map[string]bool{}
+			k[tag] = map[string]string{}
 		}
 		flatten(k[tag], "", values)
 	}
@@ -453,7 +458,7 @@ func (k keys) add(source fs.FS) error {
 
 var plurals = []string{"zero", "one", "two", "few", "many", "other"}
 
-func flatten(into map[string]bool, prefix string, values map[string]any) {
+func flatten(into map[string]string, prefix string, values map[string]any) {
 	for key, v := range values {
 		full := key
 		if prefix != "" {
@@ -461,7 +466,8 @@ func flatten(into map[string]bool, prefix string, values map[string]any) {
 		}
 		table, ok := v.(map[string]any)
 		if !ok || isPlural(table) {
-			into[full] = true
+			text, _ := v.(string)
+			into[full] = text
 			continue
 		}
 		flatten(into, full, table)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"github.com/luminyra/bell/internal/application/audit"
 	"github.com/luminyra/bell/internal/domain/notify"
 )
 
@@ -53,8 +54,12 @@ func (h publishTemplate) Handle(ctx context.Context, c PublishTemplate) (Templat
 	case t.Live == v.Number:
 		return t, nil
 	}
+	from := t.Live
 	t.Live, t.UpdateTime = v.Number, now
-	return t, h.s.Store.SaveTemplate(ctx, t)
+	if err := h.s.Store.SaveTemplate(ctx, t); err != nil {
+		return Template{}, err
+	}
+	return t, h.s.audit(ctx, t, audit.PublishTemplate, map[string]any{"revision": t.Revision, "version": t.Live, "previous": from})
 }
 
 // Publish makes the draft of a template at revision a live version.

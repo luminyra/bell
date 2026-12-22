@@ -72,6 +72,36 @@ func (s *Set) At(_ context.Context, _, name string, version int) (Resolved, erro
 	return Resolved{Set: s, Template: t}, nil
 }
 
+// Categories returns the categories by name.
+func (s *Set) Categories() []Category {
+	return slices.SortedFunc(maps.Values(s.categories), func(a, b Category) int { return strings.Compare(a.Name, b.Name) })
+}
+
+// Definitions returns the templates of s by name, each with its texts as
+// their files hold them. Plural forms, which a template of the database
+// cannot have, are left out.
+func (s *Set) Definitions() map[string]Definition {
+	out := map[string]Definition{}
+	for name, t := range s.templates {
+		d := Definition{Category: t.Category, Channels: t.Channels, Fallback: t.Fallback, SMS: t.SMS, WeChat: t.WeChat, Texts: map[string]map[notify.Channel]Text{}}
+		for locale, texts := range s.keys {
+			for _, c := range notify.Channels {
+				get := func(part string) string { return texts[name+"."+string(c)+"."+part] }
+				words := Text{Subject: get("subject"), Text: get("text"), HTML: get("html"), Title: get("title"), Body: get("body")}
+				if words == (Text{}) {
+					continue
+				}
+				if d.Texts[locale] == nil {
+					d.Texts[locale] = map[notify.Channel]Text{}
+				}
+				d.Texts[locale][c] = words
+			}
+		}
+		out[name] = d
+	}
+	return out
+}
+
 // Compile returns a Set that holds d alone, as name, with the default locale
 // and the categories of s, and what keeps d from being published: what Load
 // refuses in a configuration, and texts that glot cannot read, unknown
@@ -110,10 +140,7 @@ func (s *Set) Compile(name string, d Definition) (Resolved, []error) {
 	}
 	index, source := keys{}, localeFiles{}
 	for locale, file := range files {
-		index[locale] = map[string]bool{}
-		for key := range file {
-			index[locale][key] = true
-		}
+		index[locale] = maps.Clone(file)
 		data, err := json.Marshal(file)
 		if err != nil {
 			return Resolved{}, append(problems, err)

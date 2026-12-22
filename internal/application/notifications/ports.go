@@ -24,6 +24,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/luminyra/bell/internal/adapter/chat"
@@ -50,6 +51,9 @@ type Store interface {
 	SetState(ctx context.Context, id string, from, to notify.State, locale string) error
 	// AddDeliveries stores new deliveries and tracks them with writ.Track.
 	AddDeliveries(ctx context.Context, ds ...*notify.Delivery) error
+	// AddResend stores a delivery that sends another again and tracks it, or
+	// reports false when the other was sent again before.
+	AddResend(ctx context.Context, d *notify.Delivery) (bool, error)
 	// Delivery returns a delivery, or notify.ErrNotFound.
 	Delivery(ctx context.Context, id string) (notify.Delivery, error)
 	// SMSByProvider returns the text of app that the provider calls id and
@@ -76,8 +80,9 @@ type Store interface {
 	// MarkAllRead marks the user's unread items created up to before, or all
 	// of them when before is zero, read at at, and returns how many.
 	MarkAllRead(ctx context.Context, app, user string, before, at time.Time) (int64, error)
-	// Housekeep deletes the notifications, with their deliveries, created
-	// before notifications, and the read inbox items read before inbox.
+	// Housekeep deletes the notifications, with their deliveries, and the
+	// records of test sends created before notifications, and the read inbox
+	// items read before inbox.
 	Housekeep(ctx context.Context, notifications, inbox time.Time) (int64, error)
 }
 
@@ -182,6 +187,13 @@ func (a ChatApp) reaches(c notify.Chat) bool {
 		return slices.Contains(a.Groups, c.Group)
 	}
 	return a.People
+}
+
+// texts reports whether texts may go to number.
+func (a App) texts(number string) bool {
+	return len(a.SMSCountries) == 0 || slices.ContainsFunc(a.SMSCountries, func(code string) bool {
+		return len(number) > len(code) && strings.HasPrefix(number, code)
+	})
 }
 
 func (a App) has(c notify.Channel) bool {

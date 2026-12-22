@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/luminyra/bell/internal/adapter/templates"
+	"github.com/luminyra/bell/internal/application/audit"
 	"github.com/luminyra/bell/internal/domain/notify"
 )
 
@@ -37,7 +38,10 @@ func (h createTemplate) Handle(ctx context.Context, c CreateTemplate) (Template,
 	}
 	now := h.s.now()
 	t := Template{App: c.App, Name: c.Name, Content: c.Content, Revision: 1, CreateTime: now, UpdateTime: now}
-	return t, h.s.Store.CreateTemplate(ctx, t)
+	if err := h.s.Store.CreateTemplate(ctx, t); err != nil {
+		return Template{}, err
+	}
+	return t, h.s.audit(ctx, t, audit.CreateTemplate, map[string]any{"revision": t.Revision})
 }
 
 // Create stores a new template of app with the draft content.

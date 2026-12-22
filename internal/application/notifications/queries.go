@@ -102,6 +102,18 @@ func (s *Service) Unread(ctx context.Context, u User) (int64, error) {
 	return s.useCases().unread.Handle(ctx, u)
 }
 
+// Find returns the notification id of any app, for operators.
+func (s *Service) Find(ctx context.Context, id string) (notify.Notification, error) {
+	return s.useCases().find.Handle(ctx, FindNotification{ID: id})
+}
+
+// FindNotification reads a notification of any app.
+type FindNotification struct{ ID string }
+
+func (s *Service) findNotification(ctx context.Context, q FindNotification) (notify.Notification, error) {
+	return s.Store.Notification(ctx, q.ID)
+}
+
 // GetPreferences reads a user's preferences.
 type GetPreferences struct{ User }
 

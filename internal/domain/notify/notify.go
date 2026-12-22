@@ -184,10 +184,21 @@ type Delivery struct {
 	Attempts   int
 	ProviderID string
 	// FallbackOf is the ID of the delivery it stands in for.
-	FallbackOf  string
+	FallbackOf string
+	// ResendOf is the ID of the failed delivery that an operator had sent
+	// again as this one.
+	ResendOf    string
 	CreateTime  time.Time
 	UpdateTime  time.Time
 	DeliverTime time.Time
+}
+
+// Resendable reports whether d, a delivery of n, may be sent again at now:
+// it failed, or a rate limit held it back, it was not sent again before,
+// and n has not expired.
+func (d Delivery) Resendable(n Notification, now time.Time) bool {
+	return (d.State == Failed || d.State == Throttled) && n.State == NotificationPlanned && !n.Expired(now) &&
+		!slices.ContainsFunc(n.Deliveries, func(x Delivery) bool { return x.ResendOf == d.ID() })
 }
 
 // InboxItem is a notification in a user's inbox.
