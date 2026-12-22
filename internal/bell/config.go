@@ -3,21 +3,15 @@
 package bell
 
 import (
-	"cmp"
-	"encoding/base64"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"io/fs"
 	"maps"
-	"net"
 	"net/netip"
-	"net/url"
 	"os"
 	"slices"
-	"strconv"
-	"strings"
 	"syscall"
 	"time"
 
@@ -30,7 +24,6 @@ import (
 	"github.com/luminyra/bell/internal/adapter/templates"
 	"github.com/luminyra/bell/internal/application/notifications"
 	"github.com/luminyra/bell/internal/domain/notify"
-	tillport "github.com/luminyra/bell/internal/port/till"
 	"github.com/luminyra/cask"
 	"github.com/luminyra/codec/toml"
 	"github.com/luminyra/conf"
@@ -41,11 +34,9 @@ import (
 	"github.com/luminyra/hail"
 	"github.com/luminyra/obs/telemetry"
 	"github.com/luminyra/seal"
-	"github.com/luminyra/seal/pass"
 	"github.com/luminyra/seal/workload"
 	"github.com/luminyra/sl"
 	"github.com/luminyra/srv"
-	"github.com/luminyra/veto"
 )
 
 // Config is the whole configuration. bell reads it at start; a change while
@@ -513,291 +504,6 @@ func (c *Config) AdminKeys() map[string][]string {
 	return out
 }
 
-// MinKeyLength is the shortest backend key: bk_ and 32 more characters.
-const MinKeyLength = 35
-
-type problems struct{ list []veto.Violation }
-
-func (p *problems) add(field, format string, args ...any) {
-	p.list = append(p.list, veto.Violation{Field: field, Reason: "INVALID", Message: fmt.Sprintf(format, args...)})
-}
-
-func (p *problems) check(field string, err error) {
-	if err != nil {
-		p.add(field, "%s", err)
-	}
-}
-
-func (p *problems) address(field, addr string) {
-	if _, _, err := net.SplitHostPort(addr); err != nil {
-		p.add(field, "must be host:port")
-	}
-}
-
-// target checks the address of a service that bell calls: host:port, or a
-// disc:/// name when discovery resolves it.
-func (p *problems) target(field, addr string, discovered bool) {
-	name, ok := strings.CutPrefix(addr, "disc:///")
-	switch {
-	case !ok:
-		p.address(field, addr)
-	case !discovered:
-		p.add(field, "disc:/// needs discovery.enabled")
-	case name == "" || strings.ContainsAny(name, "/?#"):
-		p.add(field, "must be disc:/// and a service name")
-	}
-}
-
-func at(list string, i int) string { return list + "[" + strconv.Itoa(i) + "]" }
-
-// Validate reports every invalid setting at once, as a *veto.Error.
-func (c *Config) Validate() error {
-	var p problems
-	if len(c.Apps) == 0 {
-		p.add("apps", "must list at least one app")
-	}
-	seen, keys := map[string]bool{}, map[string]bool{}
-	for i, a := range c.Apps {
-		c.validateApp(&p, at("apps", i), a, seen, keys)
-	}
-	if len(c.SecretKeys()) > 0 {
-		p.target("ward.address", c.Ward.Address, c.Discovery.Enabled)
-	}
-	if c.Ward.Timeout <= 0 {
-		p.add("ward.timeout", "must be positive")
-	}
-	if !strings.HasPrefix(c.Ward.Texts.Path, "/") {
-		p.add("ward.texts.path", "must start with /")
-	}
-	for i, s := range c.Ward.Texts.Secrets {
-		if _, err := hail.ParseSecret(s); err != nil {
-			p.add(at("ward.texts.secrets", i), "must be a webhook secret (whsec_..., at least 16 bytes)")
-		}
-	}
-	if len(c.Ward.Texts.Secrets) > 0 && c.Internal.Disabled {
-		p.add("ward.texts", "is served on the internal listener, which is disabled")
-	}
-	for i, l := range c.Limits {
-		field := at("limits", i)
-		if !l.Channel.Valid() {
-			p.add(field+".channel", "must be email, sms, push, inbox, webhook, wecom, dingtalk, feishu or wechat")
-		}
-		if l.Per != "recipient" && l.Per != "app" {
-			p.add(field+".per", "must be recipient or app")
-		}
-		if l.Limit < 1 || l.Window < time.Millisecond {
-			p.add(field, "limit and window must be positive")
-		}
-	}
-	p.check("database", c.Database.Validate())
-	p.address("http.addr", c.HTTP.Addr)
-	p.address("grpc.addr", c.GRPC.Addr)
-	if !c.Internal.Disabled {
-		p.address("internal.addr", c.Internal.Addr)
-	}
-	c.validateAuth(&p)
-	c.validateConsole(&p)
-	d := c.Delivery
-	if d.Interval <= 0 || d.Concurrency < 1 || d.MaxAttempts < 1 || d.RetryDelay <= 0 || d.MaxRetryDelay < d.RetryDelay {
-		p.add("delivery", "interval, concurrency, max_attempts and retry_delay must be positive, and max_retry_delay at least retry_delay")
-	} else if open := cmp.Or(c.Database.MaxOpenConns, 20); open > 0 && open <= c.relays() {
-		p.add("database.max_open_conns", "must be above delivery.concurrency and, with events, events.concurrency together")
-	}
-	if c.Webhooks.Lifetime <= 0 || c.Webhooks.Timeout <= 0 {
-		p.add("webhooks", "lifetime and timeout must be positive")
-	}
-	if e := c.Events; e.Enabled {
-		if !validSubject(e.SubjectPrefix) {
-			p.add("events.subject_prefix", "must be a NATS subject without wildcards")
-		}
-		if !validToken(e.Stream) {
-			p.add("events.stream", "must be a stream name without '.', '*', '>' or spaces")
-		}
-		if e.Interval <= 0 || e.Concurrency < 1 || e.MaxAge < 0 {
-			p.add("events", "interval and concurrency must be positive")
-		}
-		for i, a := range c.Apps {
-			if a.ID != "" && !validToken(a.ID) {
-				p.add(at("apps", i)+".id", "must be a NATS subject token, without '.', '*' or '>', with events on")
-			}
-		}
-	}
-	if t := c.Till; t.Enabled {
-		if !validSubject(t.SubjectPrefix) {
-			p.add("till.subject_prefix", "must be a NATS subject without wildcards")
-		}
-		if !validToken(t.Stream) {
-			p.add("till.stream", "must be a stream name without '.', '*', '>' or spaces")
-		}
-		if !validToken(t.Group) {
-			p.add("till.group", "must be a consumer name without '.', '*', '>' or spaces")
-		}
-		for i, e := range t.Events {
-			if !tillport.Known(e) {
-				p.add(at("till.events", i), "names no event type that bell words")
-			}
-		}
-		if t.Concurrency < 1 {
-			p.add("till.concurrency", "must be positive")
-		}
-	}
-	r := c.Retention
-	if r.Notifications <= 0 || r.ReadInbox <= 0 || r.Audit <= 0 || r.Every <= 0 {
-		p.add("retention", "notifications, read_inbox, audit and every must be positive")
-	}
-	if c.Reports.Every <= 0 || c.Reports.Window <= 0 || c.Reports.Batch <= 0 {
-		p.add("reports", "every, window and batch must be positive")
-	}
-	if len(p.list) == 0 {
-		return nil
-	}
-	return &veto.Error{Violations: p.list}
-}
-
-func (c *Config) validateApp(p *problems, field string, a App, seen, keys map[string]bool) {
-	switch {
-	case a.ID == "" || strings.ContainsAny(a.ID, "/ \t"):
-		p.add(field+".id", "must be an app ID without slashes or spaces")
-	case seen[a.ID]:
-		p.add(field+".id", "is listed twice")
-	}
-	seen[a.ID] = true
-	if len(a.Keys) == 0 {
-		p.add(field+".keys", "must list at least one key for the app's backends")
-	}
-	for _, list := range []struct {
-		name string
-		keys []string
-	}{{field + ".keys", a.Keys}, {field + ".admin_keys", a.AdminKeys}} {
-		for i, k := range list.keys {
-			switch {
-			case !strings.HasPrefix(k, "bk_") || len(k) < MinKeyLength:
-				p.add(at(list.name, i), "must start with bk_ and be at least %d characters long", MinKeyLength)
-			case keys[k]:
-				p.add(at(list.name, i), "is used twice")
-			}
-			keys[k] = true
-		}
-	}
-	if a.SecretKey != "" && !strings.HasPrefix(a.SecretKey, "sk_") {
-		p.add(field+".secret_key", "must be a secret key that ward issued, starting with sk_")
-	}
-	if a.Email != nil {
-		e := a.Email.SMTP()
-		if e.Addr == "" || e.From == "" {
-			p.add(field+".email", "needs addr and from")
-		}
-		p.check(field+".email", e.Validate())
-	}
-	if a.SMS != nil {
-		p.check(field+".sms", a.SMS.Validate())
-	}
-	for i, code := range a.SMSCountries {
-		if len(code) < 2 || code[0] != '+' || strings.Trim(code[1:], "0123456789") != "" {
-			p.add(at(field+".sms_countries", i), "must be a calling code such as +86")
-		}
-	}
-	push := a.Push
-	if push.APNs != nil {
-		p.check(field+".push.apns", push.APNs.Validate())
-	}
-	if push.APNsSandbox != nil {
-		p.check(field+".push.apns_sandbox", push.APNsSandbox.Validate())
-	}
-	if push.FCM != nil {
-		p.check(field+".push.fcm", push.FCM.Validate())
-	}
-	if push.WNS != nil {
-		p.check(field+".push.wns", push.WNS.Validate())
-	}
-	if push.TTL < 0 {
-		p.add(field+".push.ttl", "must not be negative")
-	}
-	for _, x := range a.chats() {
-		p.check(field+"."+string(x.channel), x.validate())
-	}
-	if w := a.webhook(); w != nil {
-		if u, err := url.Parse(w.URL); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
-			p.add(field+".webhook.url", "must be an http or https URL")
-		}
-		if len(w.Secrets) == 0 {
-			p.add(field+".webhook.secrets", "must list a webhook secret (whsec_...)")
-		}
-		for i, s := range w.Secrets {
-			if _, err := hail.ParseSecret(s); err != nil {
-				p.add(at(field+".webhook.secrets", i), "must be a webhook secret (whsec_..., at least 16 bytes)")
-			}
-		}
-		for i, e := range w.Events {
-			if !slices.ContainsFunc([]string{"inbox.created", "inbox.read", "delivery.finished"}, func(t string) bool {
-				prefix, wild := strings.CutSuffix(e, "*")
-				return t == e || wild && strings.HasPrefix(t, prefix)
-			}) {
-				p.add(at(field+".webhook.events", i), "names no event type of bell")
-			}
-		}
-	}
-}
-
-func (c *Config) validateAuth(p *problems) {
-	if u, err := url.Parse(c.Auth.Issuer); err != nil || u.Scheme != "https" && u.Scheme != "http" || u.Host == "" {
-		p.add("auth.issuer", "must be ward's public URL, such as https://auth.example.com")
-	}
-	if c.Auth.JWKSURL != "" {
-		switch u, err := url.Parse(c.Auth.JWKSURL); {
-		case err != nil || u.Scheme != "https" && u.Scheme != "http" || u.Host == "":
-			p.add("auth.jwks_url", "must be an http or https URL")
-		case u.Scheme == "http" && !c.Auth.JWKS.AllowHTTP && !loopback(u.Hostname()):
-			p.add("auth.jwks_url", "must be https, or set auth.jwks.allow_http")
-		}
-	}
-	p.check("auth.jwks", c.Auth.JWKS.Validate())
-	if c.Auth.Leeway < 0 {
-		p.add("auth.leeway", "must not be negative")
-	}
-	for i, s := range c.Auth.GatewaySecrets {
-		if b, err := decodeSecret(s); err != nil || len(b) < pass.MinSecretSize {
-			p.add(at("auth.gateway_secrets", i), "must be base64 of at least %d bytes", pass.MinSecretSize)
-		}
-	}
-}
-
-func (c *Config) validateConsole(p *problems) {
-	k := c.Console
-	if k.App == "" {
-		if len(k.CORSOrigins) > 0 {
-			p.add("console.app", "must name the console's ward app for cors_origins to mean anything")
-		}
-		return
-	}
-	if strings.ContainsAny(k.App, "/ \t") {
-		p.add("console.app", "must be an app ID without slashes or spaces")
-	}
-	if slices.Contains(c.AppIDs(), k.App) {
-		// The backend of an app that bell serves can give its users roles.
-		p.add("console.app", "must be an app of its own, not one of apps")
-	}
-	for _, list := range []struct {
-		field string
-		roles []string
-	}{{"console.admin_roles", k.AdminRoles}, {"console.viewer_roles", k.ViewerRoles}} {
-		for i, r := range list.roles {
-			if strings.TrimSpace(r) == "" {
-				p.add(at(list.field, i), "must name a role")
-			}
-		}
-	}
-	if len(k.AdminRoles)+len(k.ViewerRoles) == 0 {
-		p.add("console.admin_roles", "must name a role, or no one could sign in")
-	}
-	for i, o := range k.CORSOrigins {
-		u, err := url.Parse(o)
-		if err != nil || u.Scheme != "https" && u.Scheme != "http" || u.Host == "" || strings.Contains(u.Host, "*") || u.Scheme+"://"+u.Host != o || strings.ToLower(o) != o {
-			p.add(at("console.cors_origins", i), "must be an origin such as https://bell-console.example.com, without a path or wildcard")
-		}
-	}
-}
-
 // relays returns the database connections that the relays may hold at once.
 func (c *Config) relays() int {
 	n := c.Delivery.Concurrency
@@ -831,43 +537,6 @@ func (c *Config) apps(o Options) map[string]notifications.App {
 		}
 	}
 	return out
-}
-
-// decodeSecret decodes base64, standard or URL-safe, padded or not.
-func decodeSecret(s string) ([]byte, error) {
-	s = strings.TrimSpace(s)
-	for _, enc := range []*base64.Encoding{base64.StdEncoding, base64.RawStdEncoding, base64.URLEncoding, base64.RawURLEncoding} {
-		if b, err := enc.DecodeString(s); err == nil {
-			return b, nil
-		}
-	}
-	return nil, errors.New("not base64")
-}
-
-// validToken reports whether s is a non-empty NATS subject token.
-func validToken(s string) bool {
-	return s != "" && !strings.ContainsFunc(s, func(r rune) bool {
-		return r <= ' ' || r == '.' || r == '*' || r == '>' || r > 0x7e
-	})
-}
-
-// validSubject reports whether s is a NATS subject of literal tokens.
-func validSubject(s string) bool {
-	for t := range strings.SplitSeq(s, ".") {
-		if !validToken(t) {
-			return false
-		}
-	}
-	return true
-}
-
-// loopback reports whether host is localhost or a loopback address.
-func loopback(host string) bool {
-	if host == "localhost" {
-		return true
-	}
-	ip, err := netip.ParseAddr(host)
-	return err == nil && ip.IsLoopback()
 }
 
 // CheckTemplates loads the templates and texts of cfg, for bell check.

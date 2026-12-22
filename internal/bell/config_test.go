@@ -253,18 +253,7 @@ events = { enabled = true }
 	}
 }
 
-func TestHelpers(t *testing.T) {
-	for _, s := range []string{"YWJj", "YWJj", "YW-_", "YW+/"} {
-		if _, err := decodeSecret(s); err != nil {
-			t.Errorf("%s: %v", s, err)
-		}
-	}
-	if _, err := decodeSecret("!!"); err == nil {
-		t.Error("decoded !!")
-	}
-	if !loopback("localhost") || !loopback("::1") || loopback("ward") {
-		t.Error("loopback")
-	}
+func TestValidSubject(t *testing.T) {
 	if !validSubject("bell.events") || validSubject("bell..events") || validSubject("bell.>") {
 		t.Error("validSubject")
 	}
