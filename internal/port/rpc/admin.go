@@ -177,8 +177,10 @@ func (s *Admin) notification(ctx context.Context, n notify.Notification) *adminv
 		}
 		out.DataHidden = len(n.Data) > 0
 	}
-	if s.Catalog.Files.Category(n.Category).Required && len(n.Data) > 0 {
+	if c := s.Catalog.Files.Category(n.Category); (c.Required || c.Name == "") && len(n.Data) > 0 {
 		// A sign-in code lets whoever reads it in, for as long as it lasts.
+		// A category that the configuration has no more may have been
+		// required.
 		out.DataHidden = true
 	}
 	if out.DataHidden {

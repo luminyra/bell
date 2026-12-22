@@ -1,12 +1,16 @@
 package rpc
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	adminv1 "github.com/luminyra/bell/api/gen/go/bell/admin/v1"
 	bellv1 "github.com/luminyra/bell/api/gen/go/bell/v1"
+	"github.com/luminyra/bell/internal/adapter/templates"
+	"github.com/luminyra/bell/internal/application/catalog"
 	"github.com/luminyra/bell/internal/domain/notify"
 )
 
@@ -54,5 +58,23 @@ func TestMask(t *testing.T) {
 	maskRecipient(r)
 	if r.UserId != "u-1" || r.Email != "a***@example.com" || r.Phone != "+86*******8000" || r.WecomUserId != "******an" || r.FeishuGroup != "ops" || r.DingtalkUserId != "" {
 		t.Errorf("recipient: %+v", r)
+	}
+}
+
+// TestDataHidden checks whose data an admin sees: that of an optional
+// category, not that of a required one or of one that the configuration has
+// no more, which may have been required.
+func TestDataHidden(t *testing.T) {
+	set, err := templates.Load(templates.Options{Categories: []templates.Category{{Name: "orders"}, {Name: "security", Required: true}}}, fstest.MapFS{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &Admin{Catalog: &catalog.Service{Files: set}}
+	ctx := context.WithValue(t.Context(), operatorKey{}, Operator{ID: "u", Admin: true})
+	for category, hidden := range map[string]bool{"orders": false, "security": true, "gone": true} {
+		n := s.notification(ctx, notify.Notification{Category: category, Data: map[string]string{"code": "123456"}})
+		if n.GetDataHidden() != hidden || (n.GetNotification().GetData()["code"] == "") != hidden {
+			t.Errorf("%s: %v", category, n)
+		}
 	}
 }
