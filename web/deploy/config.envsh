@@ -1,0 +1,15 @@
+#!/bin/sh
+# Sourced by the nginx image before it renders its templates: writes
+# config.json, and has the Content-Security-Policy admit ward and bell.
+set -eu
+: "${WARD_ISSUER:?name the issuer of ward, such as https://auth.example.com}"
+: "${BELL_CONSOLE_APP:?name the app of ward that operators sign in to, as in console.app of bell}"
+: "${BELL_SERVER:?name the address of bell, such as https://bell.example.com, or / for the origin of the console}"
+
+# origin prints the origin of an absolute URL, and nothing for a path.
+origin() { printf '%s' "$1" | sed -nE 's#^(https?://[^/]+).*#\1#p'; }
+
+printf '{"issuer":"%s","client_id":"%s","server":"%s"}\n' "$WARD_ISSUER" "$BELL_CONSOLE_APP" "$BELL_SERVER" > /usr/share/nginx/html/config.json
+BELL_CONNECT="$(origin "$WARD_ISSUER") $(origin "$BELL_SERVER")"
+export BELL_CONNECT
+set +eu

@@ -1,0 +1,69 @@
+# bell console
+
+The web console of [bell](../README.md): a single-page application that calls bell's admin API as an operator who signed in at [ward](https://github.com/luminyra/ward). It is a static site, built and deployed apart from bell.
+
+It shows what each app sent, what failed and why, sends failed deliveries again, and edits, previews, tests and publishes the templates that an app keeps in bell's database. [The console](../README.md#the-console) says what each page does, who may do what, and what is masked.
+
+## Build
+
+Node.js 24 and pnpm 12:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm build          # dist/
+pnpm lint && pnpm types:check && pnpm test
+```
+
+For live reloading against a running bell, `BELL_SERVER=http://127.0.0.1:8080 pnpm dev` serves the console and proxies `/v1/` to bell. It needs a `public/config.json`, which git ignores, with `"server": "/"`, and the dev server's address registered as [below](#configure).
+
+## Code
+
+The console shares its look and its parts with [ward's](https://github.com/luminyra/ward/tree/main/web): [shadcn/ui](https://ui.shadcn.com) on [Base UI](https://base-ui.com) in a [TailAdmin](https://tailadmin.com)-like layout, a clear blue as the brand color (others can be picked), [TanStack](https://tanstack.com) Router, Query and Table, [react-hook-form](https://react-hook-form.com) with [zod](https://zod.dev), [i18next](https://www.i18next.com) and [Motion](https://motion.dev). Text is in `src/locales/en.json` and `zh.json`, set in IBM Plex Sans, bundled from [Fontsource](https://fontsource.org).
+
+`src/features` holds a folder per page, `src/components` the parts pages share, and `src/lib` the API client, signing in, the queries and the logic that `pnpm test` covers.
+
+## Configure
+
+`config.json`, beside `index.html`, names ward, the console's app and bell:
+
+```json
+{ "issuer": "https://auth.example.com", "client_id": "01J9ZQ4M3V6B7N8P9R0S1T2U3W", "server": "https://bell.example.com" }
+```
+
+- `issuer` is ward's `issuer`, where operators sign in.
+- `client_id` is the ID of the console's app in ward, the same as bell's `console.app`.
+- `server` is where bell's API is: an address, whose bell lists the console's origin in `console.cors_origins`, or `/` for the console's own origin behind one reverse proxy.
+
+The app in ward is a public client, without a secret. It needs:
+
+- the console's address, such as `https://bell-console.example.com/`, as a redirect URI and a post-logout redirect URI;
+- the console's origin among its allowed origins, since the browser asks ward for tokens;
+- the roles that bell's `console.admin_roles` and `console.viewer_roles` name, by default `bell.admin` and `bell.viewer`, granted to the operators.
+
+The console has no sign-in form: without a session it goes straight to ward's login page, and comes back to the page that was asked for. A page of its own shows only when that failed, or when the operator has no role. It uses the authorization code flow with PKCE (`S256`), `state` and `nonce` (`src/lib/oidc.ts`, `src/lib/ward.ts`). The tokens stay in the tab's sessionStorage, the access token is renewed a minute before it expires, and signing out goes through ward's logout. A recipient that an operator searches for stays in memory, never in the address.
+
+## Deploy
+
+Upload `dist/` and a `config.json` to any static host or CDN, or run the nginx image:
+
+```sh
+docker build -t bell-console .
+docker run -p 8080:80 \
+  -e WARD_ISSUER=https://auth.example.com \
+  -e BELL_CONSOLE_APP=01J9ZQ4M3V6B7N8P9R0S1T2U3W \
+  -e BELL_SERVER=https://bell.example.com \
+  bell-console
+```
+
+The image writes `config.json` from the three variables, all required, at start and serves the console with the headers below. On another host, set them yourself:
+
+- `Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self'; style-src-attr 'unsafe-inline'; script-src 'self'; connect-src 'self' https://auth.example.com https://bell.example.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`, with the origins of ward and bell in `connect-src`. `style-src-attr` is for the preview of an email, whose frame inherits this policy;
+- `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff` and `X-Frame-Options: DENY`;
+- `Cache-Control: no-cache` for `index.html`, `no-store` for `config.json`, and a long immutable lifetime for `assets/`, whose names carry their content hash.
+
+Serve it over HTTPS: the access token travels in every request's `Authorization` header.
+
+## Limitations
+
+- The preview of an email runs no script and loads nothing: images from elsewhere, `<style>` and `<link>` are left out, which the console says below it. A test shows the whole email.
+- What bell finds wrong with a template or a value, providers' errors, and the reasons in the audit log are in English in both languages.

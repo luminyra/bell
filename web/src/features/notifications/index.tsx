@@ -1,0 +1,151 @@
+import { useQuery } from "@tanstack/react-query";
+import { getRouteApi, Link } from "@tanstack/react-router";
+import { RefreshCw, Search } from "lucide-react";
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+
+import { ComboboxDropdown } from "@/components/combobox-dropdown";
+import { DataTable } from "@/components/data-table/data-table";
+import { columns } from "@/components/data-table/features";
+import { DateRangePicker } from "@/components/date-picker";
+import { ErrorAlert } from "@/components/error-alert";
+import { ChannelIcon, DeliveryState, NotificationState, useChannelName, useRecipient } from "@/components/labels";
+import { PageHeader } from "@/components/page-header";
+import { Pick } from "@/components/pick";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { Clip, When } from "@/components/when";
+import { channels, deliveryStates, type NotificationView, notificationStates } from "@/lib/api";
+import { active, type NotificationFilter } from "@/lib/filters";
+import { toDay } from "@/lib/format";
+import { configuredQuery, notificationsQuery, templatesQuery, usePages } from "@/lib/queries";
+import { lastRecipient, searchRecipient } from "@/lib/recipient";
+
+const page = getRouteApi("/apps/$app/notifications");
+
+// Notifications lists what an app asked bell to send, the newest first, and
+// finds some of it.
+export function Notifications() {
+  const { app } = page.useParams();
+  return <List key={app} app={app} />;
+}
+
+function List({ app }: { app: string }) {
+  const { t } = useTranslation();
+  const search = page.useSearch();
+  const navigate = page.useNavigate();
+  const [recipient, setRecipient] = useState(() => lastRecipient(app));
+  const filter: NotificationFilter = { ...search, ...(recipient ? { recipient } : {}) };
+  const list = usePages(notificationsQuery(app, filter));
+  const own = useQuery(templatesQuery(app)).data ?? [];
+  const configured = useQuery(configuredQuery).data ?? [];
+  const templates = [...new Set([...own.map((x) => x.name), ...configured.map((x) => x.name), ...(search.template ? [search.template] : [])])].sort();
+  const channelName = useChannelName();
+  const recipientOf = useRecipient();
+  const set = (change: NotificationFilter) => void navigate({ to: "/apps/$app/notifications", params: { app }, search: { ...search, ...change }, replace: true });
+  const find = (next: string) => {
+    searchRecipient(app, next);
+    setRecipient(next);
+  };
+  const col = columns<NotificationView>();
+  const cols = col.columns([
+    col.display({
+      id: "template",
+      header: t("fields.template"),
+      cell: ({ row: { original: n } }) => (
+        <Link to="/apps/$app/notifications/$id" params={{ app, id: n.notification.id }} className="text-link block truncate font-medium">
+          {n.notification.template}
+        </Link>
+      ),
+    }),
+    col.display({
+      id: "recipient",
+      header: t("fields.recipient"),
+      cell: ({ row: { original: n } }) => {
+        const [first, ...more] = recipientOf(n.notification.recipient);
+        if (!first) return <span className="text-muted-foreground">—</span>;
+        return (
+          <span className="flex min-w-0 flex-col">
+            <Clip max="max-w-56">{first[1]}</Clip>
+            <span className="truncate text-xs text-muted-foreground">{[first[0], ...more.map((m) => m[1])].join(" · ")}</span>
+          </span>
+        );
+      },
+    }),
+    col.display({
+      id: "deliveries",
+      header: t("notifications.deliveries"),
+      meta: { wide: true },
+      cell: ({ row: { original: n } }) =>
+        n.notification.deliveries?.length ? (
+          <ul className="flex flex-wrap gap-x-4 gap-y-1.5">
+            {n.notification.deliveries.map((d) => (
+              <li key={d.id} className="inline-flex items-center gap-1.5" title={channelName(d.channel)}>
+                <ChannelIcon channel={d.channel} />
+                <span className="sr-only">{channelName(d.channel)}</span>
+                <DeliveryState state={d.state} />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <NotificationState state={n.notification.state} />
+        ),
+    }),
+    col.display({ id: "time", header: t("common.created"), meta: { align: "right" }, cell: ({ row: { original: n } }) => <When value={n.notification.createTime} /> }),
+  ]);
+  return (
+    <>
+      <PageHeader
+        title={t("nav.pages.notifications")}
+        description={t("notifications.description")}
+        actions={
+          <Button variant="outline" onClick={() => void list.refetch()} disabled={list.cursor.loading}>
+            <RefreshCw />
+            {t("common.refresh")}
+          </Button>
+        }
+      />
+      <ErrorAlert error={list.error} className="mb-4" />
+      <Card className="gap-0 py-0">
+        <div className="grid gap-2 p-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-3">
+          <FindRecipient key={recipient} value={recipient} onFind={find} />
+          <ComboboxDropdown aria-label={t("fields.template")} placeholder={t("notifications.anyTemplate")} items={templates.map((value) => ({ value, label: value }))} value={search.template ?? ""} onChange={(v) => set({ template: v || undefined })} />
+          <DateRangePicker label={t("filters.dates")} placeholder={t("filters.anyDate")} last={toDay(new Date())} from={search.from} to={search.to} onChange={(from, to) => set({ from, to })} />
+          <Pick label={t("fields.channel")} all={t("notifications.anyChannel")} items={channels.map((value) => ({ value, label: channelName(value) }))} value={search.channel} onChange={(channel) => set({ channel })} />
+          <Pick label={t("notifications.deliveryState")} all={t("notifications.anyDelivery")} items={deliveryStates.map((value) => ({ value, label: t(`delivery.DELIVERY_STATE_${value}`) }))} value={search.delivery} onChange={(delivery) => set({ delivery })} />
+          <div className="flex gap-2">
+            <Pick className="min-w-0 flex-1" label={t("notifications.state")} all={t("notifications.anyState")} items={notificationStates.map((value) => ({ value, label: t(`notification.NOTIFICATION_STATE_${value}`) }))} value={search.state} onChange={(state) => set({ state })} />
+            <Button
+              variant="ghost"
+              disabled={!active(filter)}
+              onClick={() => {
+                find("");
+                void navigate({ to: "/apps/$app/notifications", params: { app }, search: {}, replace: true });
+              }}
+            >
+              {t("common.clear")}
+            </Button>
+          </div>
+        </div>
+        {!list.error && <DataTable key={JSON.stringify(filter)} columns={cols} rowId={(n) => n.notification.id} cursor={list.cursor} loading={list.loading} empty={active(filter) ? t("common.noMatches") : t("notifications.none")} />}
+      </Card>
+    </>
+  );
+}
+
+function FindRecipient({ value, onFind }: { value: string; onFind: (recipient: string) => void }) {
+  const { t } = useTranslation();
+  const [text, setText] = useState(value);
+  const find = () => text.trim() !== value && onFind(text.trim());
+  return (
+    <form role="search" onSubmit={(e) => { e.preventDefault(); find(); }}>
+      <InputGroup className="h-10">
+        <InputGroupAddon>
+          <Search />
+        </InputGroupAddon>
+        <InputGroupInput type="search" autoComplete="off" aria-label={t("notifications.find")} title={t("notifications.findHint")} placeholder={t("notifications.find")} value={text} onChange={(e) => { setText(e.target.value); if (!e.target.value && value) onFind(""); }} onBlur={find} />
+      </InputGroup>
+    </form>
+  );
+}

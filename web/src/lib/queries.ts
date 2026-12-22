@@ -1,0 +1,74 @@
+import { infiniteQueryOptions, queryOptions, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+
+import type { Cursor } from "@/components/data-table/data-table";
+import { api, type App, appPath, type AuditEvent, type ChannelStatus, type ConfiguredTemplate, enc, type NotificationView, type Overview, type Preferences, type Template, templatePath, type TemplateVersion } from "@/lib/api";
+import { type AuditFilter, auditSearch, type NotificationFilter, notificationSearch } from "@/lib/filters";
+import { qk } from "@/lib/query-keys";
+
+export const appsQuery = queryOptions({
+  queryKey: qk.apps(),
+  queryFn: () => api.get<{ apps?: App[] }>("apps").then((r) => r.apps ?? []),
+  staleTime: 60_000,
+});
+
+// useApp is one of the apps, by its ID.
+export function useApp(id: string): App | undefined {
+  return useQuery(appsQuery).data?.find((a) => a.appId === id);
+}
+
+// bell's lists come in pages, each with the token of the next.
+function pages<T>(key: readonly unknown[], read: (pageToken: string) => Promise<Record<string, unknown>>, name: string) {
+  return infiniteQueryOptions({
+    queryKey: key,
+    queryFn: async ({ pageParam }) => {
+      const r = await read(pageParam);
+      return { items: (r[name] ?? []) as T[], next: String(r.nextPageToken ?? "") };
+    },
+    initialPageParam: "",
+    getNextPageParam: (last) => last.next || undefined,
+  });
+}
+
+const pageSize = 20;
+
+export const notificationsQuery = (app: string, filter: NotificationFilter) =>
+  pages<NotificationView>(qk.notifications(app, filter), (pageToken) => api.post("notifications:search", { ...notificationSearch(app, filter), pageSize, pageToken }), "notifications");
+export const versionsQuery = (app: string, name: string) => pages<TemplateVersion>(qk.versions(app, name), (pageToken) => api.get(templatePath(app, name, "/versions"), { pageSize, pageToken }), "versions");
+export const auditQuery = (filter: AuditFilter) => pages<AuditEvent>(qk.audit(filter), (pageToken) => api.get("audit", { ...auditSearch(filter), pageSize, pageToken }), "events");
+
+// templatesQuery reads all of an app's templates, 500 at most, to list them
+// with those of the configuration.
+export const templatesQuery = (app: string) =>
+  queryOptions({
+    queryKey: qk.templates(app),
+    queryFn: async () => {
+      const out: Template[] = [];
+      for (let pageToken = ""; ; ) {
+        const r = await api.get<{ templates?: Template[]; nextPageToken?: string }>(appPath(app, "/templates"), { pageSize: 100, pageToken });
+        out.push(...(r.templates ?? []));
+        if (!r.nextPageToken) return out;
+        pageToken = r.nextPageToken;
+      }
+    },
+  });
+
+export const configuredQuery = queryOptions({ queryKey: qk.configured(), queryFn: () => api.get<{ templates?: ConfiguredTemplate[] }>("configuredTemplates").then((r) => r.templates ?? []), staleTime: 60_000 });
+
+export const templateQuery = (app: string, name: string) => queryOptions({ queryKey: qk.template(app, name), queryFn: () => api.get<Template>(templatePath(app, name)) });
+export const versionQuery = (app: string, name: string, version: number) =>
+  queryOptions({ queryKey: qk.version(app, name, version), queryFn: () => api.get<TemplateVersion>(templatePath(app, name, `/versions/${version}`)), enabled: version > 0 });
+export const overviewQuery = (app: string, hours: number) => queryOptions({ queryKey: qk.overview(app, hours), queryFn: () => api.get<Overview>("overview", { appId: app, hours }) });
+export const channelsQuery = (app: string) => queryOptions({ queryKey: qk.channels(app), queryFn: () => api.get<{ channels?: ChannelStatus[] }>(appPath(app, "/channels")).then((r) => r.channels ?? []) });
+export const notificationQuery = (id: string) => queryOptions({ queryKey: qk.notification(id), queryFn: () => api.get<NotificationView>(`notifications/${enc(id)}`) });
+export const preferencesQuery = (app: string, user: string) => queryOptions({ queryKey: qk.preferences(app, user), queryFn: () => api.get<Preferences>(appPath(app, `/users/${enc(user)}/preferences`)), enabled: user !== "" });
+
+// usePages reads such a list as a table's cursor.
+export function usePages<T>(options: ReturnType<typeof pages<T>>): { cursor: Cursor<T>; error: Error | null; loading: boolean; refetch: () => unknown } {
+  const q = useInfiniteQuery(options);
+  return {
+    cursor: { pages: q.data?.pages.map((p) => p.items) ?? [], hasMore: q.hasNextPage, loading: q.isFetching, load: () => q.fetchNextPage() },
+    error: q.error,
+    loading: q.isPending,
+    refetch: () => q.refetch(),
+  };
+}
