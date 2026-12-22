@@ -3,7 +3,7 @@ module github.com/luminyra/bell/sdk
 go 1.27
 
 require (
-	github.com/luminyra/bell/api v0.1.2
+	github.com/luminyra/bell/api v0.1.3-0.20261222185906-4b47f80869ac
 	github.com/luminyra/disc v0.5.2
 	github.com/luminyra/dove v0.5.2
 	github.com/luminyra/hail v0.9.3
