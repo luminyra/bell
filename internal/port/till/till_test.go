@@ -12,7 +12,7 @@ import (
 	"github.com/luminyra/bell/internal/application/notifications"
 	"github.com/luminyra/bell/internal/domain/notify"
 	"github.com/luminyra/bell/internal/port/till"
-	"github.com/luminyra/till/api/event"
+	"github.com/luminyra/till/event"
 )
 
 type sent struct {

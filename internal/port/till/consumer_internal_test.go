@@ -11,7 +11,7 @@ import (
 	"github.com/luminyra/bell/internal/domain/notify"
 	"github.com/luminyra/dove"
 	dovenats "github.com/luminyra/dove/nats"
-	"github.com/luminyra/till/api/event"
+	"github.com/luminyra/till/event"
 	"github.com/nats-io/nats-server/v2/server"
 	"github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"

@@ -26,7 +26,7 @@ import (
 	"github.com/luminyra/dove"
 	dovenats "github.com/luminyra/dove/nats"
 	"github.com/luminyra/resil"
-	"github.com/luminyra/till/api/event"
+	"github.com/luminyra/till/event"
 	tillsdk "github.com/luminyra/till/sdk"
 	"github.com/nats-io/nats.go/jetstream"
 )

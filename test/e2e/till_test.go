@@ -11,7 +11,7 @@ import (
 	"github.com/luminyra/bell/internal/adapter/ward/wardtest"
 	"github.com/luminyra/dove"
 	dovenats "github.com/luminyra/dove/nats"
-	"github.com/luminyra/till/api/event"
+	"github.com/luminyra/till/event"
 	"github.com/nats-io/nats.go/jetstream"
 )
 
