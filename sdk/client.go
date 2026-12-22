@@ -2,7 +2,6 @@ package bell
 
 import (
 	"context"
-	"crypto/tls"
 	"errors"
 	"strings"
 	"time"
@@ -14,13 +13,9 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
-// The metadata bell reads from a backend's calls.
-const (
-	authorizationKey = "authorization"
-	// userKey names the user a backend acts for, as bell's Bell-User-Id
-	// header.
-	userKey = "bell-user-id"
-)
+// userKey names the user a backend acts for in a call's metadata, as bell's
+// Bell-User-Id header.
+const userKey = "bell-user-id"
 
 // ClientConfig says how a backend reaches bell.
 type ClientConfig struct {
@@ -67,45 +62,19 @@ func Connect(cfg ClientConfig, opts rpc.ClientOptions) (*Client, error) {
 	if !strings.HasPrefix(cfg.Key, "bk_") {
 		return nil, errors.New("bell: Key must be one of the app's keys, starting with bk_")
 	}
-	if cfg.Insecure {
-		opts.TLS = nil
-	} else if opts.TLS == nil {
-		opts.TLS = &tls.Config{MinVersion: tls.VersionTLS12}
-	}
-	conn, err := rpc.Dial(cfg.Address, opts)
+	conn, err := rpc.DialTLS(cfg.Address, cfg.Insecure, opts)
 	if err != nil {
 		return nil, err
 	}
-	cc := keyed{conn, "Bearer " + cfg.Key}
+	// The key replaces an authorization that a context carries, such as a
+	// user's token, with which bell would act for that user, whomever the
+	// call names.
+	cc := rpc.WithKey(conn, cfg.Key)
 	return &Client{conn: conn, Notifications: bellv1.NewNotificationServiceClient(cc), Inbox: bellv1.NewInboxServiceClient(cc), Templates: bellv1.NewTemplateServiceClient(cc)}, nil
 }
 
 // Close closes the connection.
 func (c *Client) Close() error { return c.conn.Close() }
-
-// keyed sends the app's key with every call, in place of an authorization the
-// context already carries, such as a user's token: bell refuses a call with
-// more than one, and with a user's would act for that user, whomever the call
-// names.
-type keyed struct {
-	cc            *grpc.ClientConn
-	authorization string
-}
-
-func (k keyed) authorize(ctx context.Context) context.Context {
-	md, _ := metadata.FromOutgoingContext(ctx)
-	md = md.Copy()
-	md.Set(authorizationKey, k.authorization)
-	return metadata.NewOutgoingContext(ctx, md)
-}
-
-func (k keyed) Invoke(ctx context.Context, method string, args, reply any, opts ...grpc.CallOption) error {
-	return k.cc.Invoke(k.authorize(ctx), method, args, reply, opts...)
-}
-
-func (k keyed) NewStream(ctx context.Context, desc *grpc.StreamDesc, method string, opts ...grpc.CallOption) (grpc.ClientStream, error) {
-	return k.cc.NewStream(k.authorize(ctx), desc, method, opts...)
-}
 
 // ForUser makes the calls of the context act for the user userID of the
 // app: their inbox and preferences.

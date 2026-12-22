@@ -25,7 +25,6 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `Send` with an idempotency key that was used before returns the first notification also when its template, or a channel or group robot that the call names, is gone since. It was refused.
 - A text that a template and its data would make larger than 1 MiB is refused, not worded in memory.
 - sdk: a call whose context already carries an authorization, such as a user's ward token, sends the app's key in its place and acts for the user its arguments name. It sent both, which bell refuses. The caller's context is unchanged.
-
 - `bell check` reports an `auth.issuer` that ward's keys are read from and that is plain http on another machine without `auth.jwks.allow_http`. It passed, and bell then refused to start.
 
 ### Database
