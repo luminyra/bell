@@ -48,7 +48,6 @@ var ToPublic = ErrorDomain.MapCodes(map[string]trans.Code{
 	"BELL_TEMPLATE_EXISTS":  trans.AlreadyExists,
 	"BELL_TEMPLATE_CHANGED": trans.Aborted,
 	"BELL_RATE_LIMITED":     trans.ResourceExhausted,
-	"BELL_FORBIDDEN":        trans.PermissionDenied,
 	"BELL_UNKNOWN_APP":      trans.NotFound,
 	"BELL_NOT_RESENDABLE":   trans.FailedPrecondition,
 })

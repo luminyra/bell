@@ -60,10 +60,6 @@ func (c Config) Validate() error {
 	return err
 }
 
-// Templated reports whether the provider sends approved templates rather
-// than free text.
-func (c Config) Templated() bool { return c.Twilio == nil }
-
 // New returns the provider that c configures. client sends its requests;
 // nil means a client with a 10-second timeout.
 func New(c Config, client *http.Client) (Sender, error) {

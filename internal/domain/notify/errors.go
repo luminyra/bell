@@ -12,7 +12,6 @@ var (
 	ErrTemplateChanged = sentinel("BELL_TEMPLATE_CHANGED", "The template was changed meanwhile. Read it again.")
 	ErrInvalid         = sentinel("BELL_INVALID_ARGUMENT", "The request is invalid.")
 	ErrRateLimited     = sentinel("BELL_RATE_LIMITED", "Too many notifications. Try again later.")
-	ErrForbidden       = sentinel("BELL_FORBIDDEN", "You may not do that.")
 	ErrNotResendable   = sentinel("BELL_NOT_RESENDABLE", "Only a failed or throttled delivery of a notification that has not expired can be sent again.")
 )
 

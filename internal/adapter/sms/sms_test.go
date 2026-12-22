@@ -68,9 +68,6 @@ func TestConfig(t *testing.T) {
 		if err != nil || s == nil {
 			t.Errorf("%s: %v", name, err)
 		}
-		if c.Templated() != (name != "twilio") {
-			t.Errorf("%s templated", name)
-		}
 	}
 	for name, c := range map[string]Config{
 		"none":     {},
