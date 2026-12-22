@@ -15,7 +15,6 @@ import (
 	"io"
 	"maps"
 	"net/http"
-	"net/netip"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -23,6 +22,7 @@ import (
 	"time"
 
 	"github.com/luminyra/bell/internal/application/notifications"
+	"github.com/luminyra/veto"
 )
 
 // Sender sends a message and returns the ID the platform gave it, empty when
@@ -141,20 +141,15 @@ func validRobots(robots map[string]Robot, signed bool) error {
 	return nil
 }
 
+var httpsURL = veto.HTTPS(veto.Loopback)
+
 // validURL accepts an https URL, or an http one of this machine. Its error
 // does not show the URL.
 func validURL(s string) error {
-	u, err := url.Parse(s)
-	if err == nil && u.Host != "" {
-		if u.Scheme == "https" {
-			return nil
-		}
-		ip, ipErr := netip.ParseAddr(u.Hostname())
-		if u.Scheme == "http" && (u.Hostname() == "localhost" || ipErr == nil && ip.IsLoopback()) {
-			return nil
-		}
+	if httpsURL(s) != nil {
+		return errors.New("must be an https URL")
 	}
-	return errors.New("must be an https URL")
+	return nil
 }
 
 func validEndpoint(name, s string) error {
