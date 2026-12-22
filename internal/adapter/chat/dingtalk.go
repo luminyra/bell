@@ -197,9 +197,13 @@ func (d *DingTalk) sendGroup(ctx context.Context, m Message) error {
 	switch code := a.ErrCode.String(); code {
 	case "0":
 		return nil
-	case "", "-1", "410100", "90002", "130101": // busy, or one of its rate limits
+	case "", "-1", "410100", "130101": // busy, or the robot's rate limit
 		return later("dingtalk", cmp.Or(code, "NoCode"), a.ErrMsg)
 	default:
+		if n, err := strconv.Atoi(code); err == nil && 90001 <= n && n <= 90017 {
+			// Calls are turned away for a while, after too many.
+			return later("dingtalk", code, a.ErrMsg)
+		}
 		return refused("dingtalk", code, a.ErrMsg)
 	}
 }

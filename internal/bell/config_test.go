@@ -111,7 +111,7 @@ func TestDisabledWebhook(t *testing.T) {
 
 func TestChats(t *testing.T) {
 	all := `wecom = { %[1]s, corp_id = "ww1", agent_id = 1000002, secret = "s", groups = { ops = { url = "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=k" } } }, ` +
-		`dingtalk = { %[1]s, groups = { ops = { url = "https://api.dingtalk.com/robot/send?access_token=t", secret = "SEC1" } } }, ` +
+		`dingtalk = { %[1]s, groups = { ops = { url = "https://oapi.dingtalk.com/robot/send?access_token=t", secret = "SEC1" } } }, ` +
 		`feishu = { %[1]s, app_id = "cli_1", app_secret = "s" }, wechat = { %[1]s, app_id = "wx1", app_secret = "s" }`
 	cfg, err := load(t, app(strings.ReplaceAll(all, "%[1]s", "enabled = true")), nil)
 	if err != nil {

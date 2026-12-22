@@ -135,7 +135,7 @@ secret = "…"                    # when the robot checks a signature; not for W
 - **Access tokens** are kept until shortly before they expire; deliveries at the same time share one request for a token. One that the platform ended early is replaced once within the delivery. Credentials that a platform refuses fail the delivery and are not tried again for a minute, since WeCom blocks an address that keeps trying.
 - **Rate limits** that the platforms document are kept across replicas: 20 messages a minute per robot in WeCom and DingTalk, 5 a second and 100 a minute in Feishu, 30 a minute and 1000 an hour per person in WeCom, 5 a second per person in Feishu. A message over one is tried again later, which counts towards `delivery.max_attempts`. `limits` may set lower ones, which throttle.
 - **Errors.** Busy, rate-limited and network answers are tried again; any other code of the platform, such as an unknown user or a robot's failed security check, ends the delivery as `refused` with the code in its error.
-- **Duplicates.** After a lost answer a message is sent again with the same ID, which Feishu drops for an hour, WeChat for ten minutes, and DingTalk's group robots too.
+- **Duplicates.** After a lost answer a message is sent again with the same ID, which Feishu drops for an hour when it goes to a person, WeChat for ten minutes, and DingTalk's group robots too. The others take no such ID; see [Limitations](#limitations).
 
 A robot's URL is its credential: bell keeps it out of its logs, errors and API, which show only the group's name.
 
@@ -413,7 +413,7 @@ Calls to ward carry the trace of the request, get `ward.timeout` as their deadli
 - Aliyun's and Tencent Cloud's delivery reports are polled, not pushed, so a text can stay `sent` for up to `reports.every` after it arrives; one still unreported after `reports.window` stays `sent`.
 - A notification to a user with no ward `secret_key` for the app gets only the inbox and webhook channels, unless it names an address.
 - WeCom, DingTalk and Feishu reach only the people and groups that a notification names: ward has no IDs of theirs. Chat messages are plain text, without cards or Markdown, and stay `sent`: bell does not ask whether they were read.
-- WeCom, and DingTalk for messages to people, take no ID that drops a repeated message, so one whose answer was lost may arrive twice.
+- WeCom, DingTalk for messages to people, and Feishu's group robots take no ID that drops a repeated message, so one whose answer was lost may arrive twice.
 - A burst far over a group robot's rate limit fails in part: a message is tried again only `delivery.max_attempts` times.
 - WeChat sends template messages only to followers of the account, with templates approved for it. Subscription messages (订阅通知) and mini programs are not supported.
 - Templates in the database cannot be deleted, only withdrawn with a rollback to version 0; and they have no plural forms, which locale files have. `bell check` does not see them: after a change of `templates.categories` or `templates.default_locale`, look at the `problems` of the live versions, which go on being used as far as they can.

@@ -44,7 +44,7 @@ email = { addr = "mailpit:1025", security = "none", from = "Example <noreply@exa
 #   client_id = "ding..."
 #   client_secret = "..."
 #   robot_code = "ding..."
-#   groups = { ops = { url = "https://api.dingtalk.com/robot/send?access_token=...", secret = "SEC..." } }
+#   groups = { ops = { url = "https://oapi.dingtalk.com/robot/send?access_token=...", secret = "SEC..." } }
 #   [apps.feishu]     # for Lark: endpoint = "https://open.larksuite.com", accounts_endpoint = "https://accounts.larksuite.com"
 #   enabled = true
 #   app_id = "cli_..."

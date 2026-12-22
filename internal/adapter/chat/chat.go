@@ -26,8 +26,8 @@ import (
 // Message is one message to one person or one group.
 type Message struct {
 	// ID identifies the message. The platforms that take one drop a second
-	// message with the same ID, as when an answer was lost: Feishu for an
-	// hour, WeChat for ten minutes, DingTalk's group robots.
+	// message with the same ID, as when an answer was lost: Feishu, to a
+	// person, for an hour, WeChat for ten minutes, DingTalk's group robots.
 	ID string
 	// To is the person: a WeCom or DingTalk user ID, a Feishu open_id or a
 	// WeChat openid. Empty for a group.

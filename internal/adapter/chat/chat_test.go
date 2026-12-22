@@ -340,6 +340,8 @@ func TestErrors(t *testing.T) {
 		{"dingtalk", person, reply{200, `{"invalidStaffIdList":["u"]}`}, true},
 		{"dingtalk", person, reply{400, `{"code":"robot.not.exist","message":"no robot"}`}, true},
 		{"dingtalk", group, reply{200, `{"errcode":410100,"errmsg":"fast"}`}, false},
+		{"dingtalk", group, reply{200, `{"errcode":90001,"errmsg":"every call is turned away for now"}`}, false},
+		{"dingtalk", group, reply{200, `{"errcode":"90005","errmsg":"too many calls"}`}, false},
 		{"dingtalk", group, reply{200, `{"status":1111}`}, false},
 		{"dingtalk", group, reply{200, `{"errcode":310000,"errmsg":"sign not match"}`}, true},
 		{"feishu", person, reply{400, `{"code":99991400,"msg":"limit"}`}, false},
