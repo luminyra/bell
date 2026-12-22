@@ -8,16 +8,13 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"log/slog"
-	"maps"
 	"slices"
 	"strings"
 	"time"
 
 	bellv1 "github.com/luminyra/bell/api/gen/go/bell/v1"
 	"github.com/luminyra/bell/internal/application/notifications"
-	"github.com/luminyra/errs"
 	"github.com/luminyra/seal"
-	"github.com/luminyra/seal/pass"
 	"github.com/luminyra/trans"
 	"github.com/luminyra/trans/rpc/mw"
 	"github.com/luminyra/wake"
@@ -41,8 +38,10 @@ var (
 	errManyUsers   = ErrorDomain.Error(trans.InvalidArgument, "BELL_INVALID_ARGUMENT", "A call names one user at most.")
 )
 
-// statuses are the trans codes of bell's error codes.
-var statuses = map[string]trans.Code{
+// ToPublic turns bell's domain errors into trans errors, whose reason is the
+// error's BELL_ code and whose message is its public one. Other errors pass,
+// and trans hides them.
+var ToPublic = ErrorDomain.MapCodes(map[string]trans.Code{
 	"BELL_NOT_FOUND":        trans.NotFound,
 	"BELL_UNKNOWN_TEMPLATE": trans.NotFound,
 	"BELL_INVALID_ARGUMENT": trans.InvalidArgument,
@@ -52,24 +51,11 @@ var statuses = map[string]trans.Code{
 	"BELL_FORBIDDEN":        trans.PermissionDenied,
 	"BELL_UNKNOWN_APP":      trans.NotFound,
 	"BELL_NOT_RESENDABLE":   trans.FailedPrecondition,
-}
-
-// ToPublic turns bell's domain errors into trans errors, whose reason is the
-// error's BELL_ code and whose message is its public one. Other errors pass,
-// and trans hides them.
-func ToPublic(err error) error {
-	code, _ := errs.Code.Outer(err)
-	status, ok := statuses[code]
-	if !ok {
-		return err
-	}
-	message, _ := errs.Public.Outer(err)
-	return errs.Wrap(ErrorDomain.Error(status, code, message), err.Error())
-}
+})
 
 // Auth authenticates calls: an app's backend by one of the app's keys, a
 // user by ward's access token, or by the Identity-* headers that a gateway
-// signed, when Gateway is set.
+// signed, when Verifier has gateway secrets.
 type Auth struct {
 	// Apps are the app IDs bell serves.
 	Apps []string
@@ -80,23 +66,17 @@ type Auth struct {
 	// Verifier checks access tokens and, with gateway secrets, the signed
 	// identity headers.
 	Verifier *ward.Verifier
-	// Gateway says that Verifier has gateway secrets.
-	Gateway bool
 
 	hashes map[[sha256.Size]byte]backend
 }
 
-// IdentityHeaders are the headers that the HTTP gateway passes on to the
+// ForwardHeaders are the headers that the HTTP gateway passes on to the
 // RPCs: a gateway's signed identity, and the user a backend acts for.
-var IdentityHeaders = []string{
-	pass.HeaderIssuer, pass.HeaderSubject, pass.HeaderApp, pass.HeaderSession, pass.HeaderDevice,
-	pass.HeaderPlatform, pass.HeaderRoles, pass.HeaderOrg, pass.HeaderOrgRoles, pass.HeaderScopes,
-	pass.HeaderAuthMethod, pass.HeaderClientIP, pass.HeaderSignature, UserHeader,
-}
+var ForwardHeaders = append(slices.Clone(ward.GatewayHeaders), UserHeader)
 
 // NewAuth returns an Auth that knows the keys of apps.
-func NewAuth(apps []string, keys, adminKeys map[string][]string, verifier *ward.Verifier, gateway bool) *Auth {
-	a := &Auth{Apps: apps, Keys: keys, AdminKeys: adminKeys, Verifier: verifier, Gateway: gateway, hashes: map[[sha256.Size]byte]backend{}}
+func NewAuth(apps []string, keys, adminKeys map[string][]string, verifier *ward.Verifier) *Auth {
+	a := &Auth{Apps: apps, Keys: keys, AdminKeys: adminKeys, Verifier: verifier, hashes: map[[sha256.Size]byte]backend{}}
 	for app, list := range keys {
 		for _, k := range list {
 			a.hashes[sha256.Sum256([]byte(k))] = backend{app: app}
@@ -149,15 +129,7 @@ func (a *Auth) Authenticate(ctx context.Context, authorization string) (context.
 		}
 		return context.WithValue(ctx, backendKey{}, b), nil
 	}
-	if !a.Gateway || len(md.Get(pass.HeaderSignature)) == 0 {
-		return a.Verifier.Authenticate(ctx, authorization)
-	}
-	id, err := a.Verifier.ReadIdentity(metadataCarrier(md))
-	if err != nil {
-		return ctx, err
-	}
-	p := id.Pass()
-	return pass.WithIdentity(seal.WithClaims(ctx, p.Claims()), p), nil
+	return a.Verifier.Authenticate(ctx, authorization)
 }
 
 // Authorize fits mw.Authorize: a backend may call any method that its app's
@@ -168,17 +140,6 @@ func (a *Auth) Authorize(ctx context.Context, scopes ...string) error {
 	}
 	return seal.RequireScopes(ctx, scopes...)
 }
-
-// metadataCarrier adapts gRPC metadata for pass.
-type metadataCarrier metadata.MD
-
-func (m metadataCarrier) Get(name string) string { return strings.Join(metadata.MD(m).Get(name), "\n") }
-
-func (m metadataCarrier) Set(name, value string) { metadata.MD(m).Set(name, value) }
-
-func (m metadataCarrier) Del(name string) { metadata.MD(m).Delete(name) }
-
-func (m metadataCarrier) Keys() []string { return slices.Collect(maps.Keys(m)) }
 
 // Backend returns the app of a call made with a backend key.
 func (a *Auth) Backend(ctx context.Context) (string, error) {

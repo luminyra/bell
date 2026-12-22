@@ -233,7 +233,7 @@ func every(ctx context.Context, d time.Duration, fn func(context.Context)) error
 // newServer serves bell's API over gRPC and HTTP/JSON.
 func newServer(c *ioc.Container, lifecycle *srv.App) (*rest.Server, error) {
 	cfg, logger := c.Need[Config](), c.Need[*slog.Logger]()
-	auth := rpc.NewAuth(cfg.AppIDs(), cfg.Keys(), cfg.AdminKeys(), c.Need[*wardsdk.Verifier](), len(cfg.Auth.GatewaySecrets) > 0)
+	auth := rpc.NewAuth(cfg.AppIDs(), cfg.Keys(), cfg.AdminKeys(), c.Need[*wardsdk.Verifier]())
 	id := c.Need[membership]().identity
 	var operators *rpc.Operators
 	var httpMiddleware []func(http.Handler) http.Handler
@@ -261,7 +261,7 @@ func newServer(c *ioc.Container, lifecycle *srv.App) (*rest.Server, error) {
 		GRPCAddr: cfg.GRPC.Addr, HTTPAddr: cfg.HTTP.Addr, Logger: logger,
 		GRPCTLS: id.ServerTLS(), TLSConfig: id.ServerTLS(), HTTPMiddleware: httpMiddleware,
 		Middleware:      middleware,
-		Gateway:         rest.Options{ForwardHeaders: rpc.IdentityHeaders, CrossOrigin: crossOrigin},
+		Gateway:         rest.Options{ForwardHeaders: rpc.ForwardHeaders, CrossOrigin: crossOrigin},
 		Ready:           lifecycle.ReadyHandler(),
 		Instrumentation: oteltrans.Instrumentation(c.Need[*telemetry.Instruments]()),
 		TrustedProxies:  cfg.HTTP.TrustedProxies,
