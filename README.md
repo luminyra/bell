@@ -10,6 +10,7 @@ bell is the notification service of the Luminyra platform. Your backends ask it 
 - **Preferences.** Users opt out of a category, on one channel or all. Quiet hours in their own time zone hold back push, text and chat messages until morning. Required categories, such as security, ignore both.
 - **Fallbacks.** A template says which channel takes over when another cannot deliver: push with no device falls back to email, a refused mail to a text.
 - **Reliable.** Notifications and deliveries are stored with a transactional outbox, delivered after commit, and retried with backoff up to `delivery.max_attempts`. Rate limits per recipient or per app, shared across replicas, keep a bug from flooding anyone.
+- **A console.** Operators sign in through ward to a [web console](#the-console) that shows what was sent, what failed and why, sends failed deliveries again, and edits, previews, tests and publishes templates. Every change is in an audit log.
 - **Records.** Every delivery has a state, a reason, its attempts and the provider's ID. Backends read them with `GetNotification`, or hear of them as `delivery.finished` events.
 - **ward's texts.** bell serves ward's `sms.url`. ward posts its sign-in codes and notices, signed as Standard Webhooks, and bell words them in the user's language and texts them, with no change to ward.
 - **Billing notices from till.** bell reads [till](https://github.com/luminyra/till)'s events from NATS and tells customers of their receipts, refunds, failed invoices, trials that end and subscriptions that ended, so that no backend words billing mail.
@@ -20,7 +21,7 @@ bell is the notification service of the Luminyra platform. Your backends ask it 
 ## Contents
 
 - [Status](#status) · [Quick start](#quick-start) · [Sending](#sending) · [Channels](#channels) · [Chat channels](#chat-channels) · [Templates](#templates) · [Templates in the database](#templates-in-the-database) · [Preferences](#preferences) · [Delivery](#delivery)
-- [The inbox](#the-inbox) · [Texts for ward](#texts-for-ward) · [Billing notices from till](#billing-notices-from-till) · [Events](#events) · [API](#api) · [Go SDK](#go-sdk) · [Configuration](#configuration) · [Limitations](#limitations) · [Development](#development)
+- [The inbox](#the-inbox) · [Texts for ward](#texts-for-ward) · [Billing notices from till](#billing-notices-from-till) · [Events](#events) · [The console](#the-console) · [API](#api) · [Go SDK](#go-sdk) · [Configuration](#configuration) · [Limitations](#limitations) · [Development](#development)
 
 ## Status
 
@@ -188,7 +189,7 @@ An email with an `html` part is sent as `multipart/alternative` with its text; d
 
 ## Templates in the database
 
-Besides the templates of the configuration, each app can keep its own in bell's database and change them while bell runs. They are edited through `TemplateService`, with one of the app's `admin_keys`; an app without one has no such API. An admin key can also do what the app's other keys can, and sees only its own app's templates.
+Besides the templates of the configuration, each app can keep its own in bell's database and change them while bell runs. They are edited in [the console](#the-console), or through `TemplateService`, with one of the app's `admin_keys`; an app without one has no such API. An admin key can also do what the app's other keys can, and sees only its own app's templates.
 
 | Call | HTTP |
 |---|---|
@@ -321,17 +322,49 @@ Amounts are written in the currency's major unit, as Stripe counts its decimals:
 
 With `events.enabled`, bell publishes them to NATS JetStream on `bell.events.<app>.<type>` in the `BELL_EVENTS` stream, which it creates, staged with the change in the same transaction. Each message carries the headers `Bell-Event-Type`, `Bell-App-Id` and `Bell-User-Id` besides dove's `Dove-Id`, the event's ID, and `Dove-Key`, the app and the user. An app's webhook takes the types in `apps[].webhook.events`, such as `[delivery.finished, "inbox.*"]`. The types are in [`github.com/luminyra/bell/api/event`](api/event).
 
+## The console
+
+[web](web) is a console for the people who operate bell: a static single-page site, in English and Simplified Chinese, built and deployed apart from bell. Its pages:
+
+| Page | What it shows and does |
+|---|---|
+| Overview | Deliveries sent, failed, pending and not sent by channel in the last 24 hours, 7 or 30 days, and what failed most |
+| Notifications | Search by recipient (a whole user ID or address), template, state, channel and date; each notification's deliveries, attempts, errors and fallbacks; sending a failed or throttled delivery again |
+| Templates | The app's templates in the database and those of the configuration; an editor per locale and channel with a live preview and sample data; a test to an address; version history, differences, publishing and rollback |
+| Preferences | What a user chose, to read only |
+| Channels | How each channel is set up, without secrets, and how it did in the last 7 days |
+| Audit log | Who changed what, and when |
+
+Register a public client app for it in ward, with the console's `https://<console>/callback` as redirect URI, and turn on its API:
+
+```toml
+[console]
+app = "bell-console"                          # the ward app, not one of [[apps]]
+admin_roles = ["bell.admin"]                  # the default
+viewer_roles = ["bell.viewer"]                # the default
+cors_origins = ["https://bell-console.example.com"]
+```
+
+- **Who may do what.** Operators sign in with OpenID Connect (code and PKCE), and the browser calls `AdminService` with ward's access token of `console.app`. bell checks the token and its roles in that app at each call. A viewer may read; every call that changes something, or sends a test, needs an admin role. Neither an app's keys nor its users' tokens work here, nor does an operator's token anywhere else in bell. An operator sees all of bell's apps. Without `console.app` there is no such API.
+- **What is masked.** A viewer sees addresses as `a***@example.com`, in providers' errors too, and no values of a notification's data. An admin sees them, except the values of required categories, such as sign-in codes, which bell shows no one. User IDs and the names of group robots are not masked.
+- **Sending again** plans a new delivery on the same channel, with the address and preferences that the user has now, and marks it `resendOf`. A delivery is sent again once, however often it is asked for; the new one can be sent again if it fails. It is refused for a notification that expired, or a user who cannot be reached or has opted out meanwhile.
+- **A test** sends the saved draft, or a version, to one address by email, SMS or a chat channel. It counts towards `limits`, keeps to `sms_countries`, is sent at most once per request, and leaves no notification.
+- **The audit log** records each change with the operator's ward user ID, or the app whose admin key made it, in the same transaction, in a table whose rows cannot be updated ([wake](https://github.com/luminyra/wake)). It holds no message content, and addresses only masked. Events are kept for `retention.audit`.
+
+[web/README.md](web/README.md) says how to build and deploy it.
+
 ## API
 
-gRPC on `grpc.addr` and HTTP/JSON on `http.addr`, from [api/proto/bell/v1](api/proto/bell/v1):
+gRPC on `grpc.addr` and HTTP/JSON on `http.addr`, from [api/proto/bell/v1](api/proto/bell/v1) and [api/proto/bell/admin/v1](api/proto/bell/admin/v1):
 
 | Service | Methods | Callers |
 |---|---|---|
 | `NotificationService` | `Send`, `GetNotification` | Backends, with a `bk_` key |
 | `TemplateService` | `CreateTemplate`, `UpdateTemplate`, `GetTemplate`, `ListTemplates`, `PreviewTemplate`, `PublishTemplate`, `RollbackTemplate`, `ListTemplateVersions`, `GetTemplateVersion` | An app's `admin_keys` |
 | `InboxService` | `ListInbox`, `GetUnreadCount`, `MarkRead`, `MarkAllRead`, `GetPreferences`, `UpdatePreferences` | Users with ward tokens or quay's identity; backends with a key and `Bell-User-Id` |
+| `bell.admin.v1.AdminService` | What [the console](#the-console) does, under `/v1/admin/` | Operators with ward tokens of `console.app` and a role |
 
-Errors carry the domain `bell.luminyra.dev` and a reason: `BELL_INVALID_ARGUMENT`, `BELL_NOT_FOUND`, `BELL_UNKNOWN_TEMPLATE`, `BELL_TEMPLATE_EXISTS`, `BELL_TEMPLATE_CHANGED`, `BELL_FORBIDDEN`, `BELL_UNKNOWN_APP`, `BELL_UNAUTHENTICATED`.
+Errors carry the domain `bell.luminyra.dev` and a reason: `BELL_INVALID_ARGUMENT`, `BELL_NOT_FOUND`, `BELL_UNKNOWN_TEMPLATE`, `BELL_TEMPLATE_EXISTS`, `BELL_TEMPLATE_CHANGED`, `BELL_NOT_RESENDABLE`, `BELL_FORBIDDEN`, `BELL_UNKNOWN_APP`, `BELL_UNAUTHENTICATED`.
 
 ## Go SDK
 
@@ -358,13 +391,14 @@ Every setting is in [deploy/bell.toml](deploy/bell.toml) and can be set with a `
 
 | Section | What it sets |
 |---|---|
-| `apps` | Each app: `id`, backend `keys`, `admin_keys` that also edit its templates, ward `secret_key`, `default_locale`, `email`, `sms`, `sms_countries`, `push`, `webhook`, and the chat channels `wecom`, `dingtalk`, `feishu` and `wechat`, off until `enabled` |
+| `apps` | Each app: `id`, its `name` in the console, backend `keys`, `admin_keys` that also edit its templates, ward `secret_key`, `default_locale`, `email`, `sms`, `sms_countries`, `push`, `webhook`, and the chat channels `wecom`, `dingtalk`, `feishu` and `wechat`, off until `enabled` |
 | `auth` | ward's `issuer`, `jwks_url`, and quay's `gateway_secrets` |
+| `console` | The API of [the console](#the-console), off until `app` names its ward app: `admin_roles`, `viewer_roles`, `cors_origins` |
 | `till` | Notices of till's events: `enabled`, till's `stream` and `subject_prefix`, the consumer `group`, `events`, `concurrency` |
 | `ward` | ward's gRPC `address` (`host:port`, or `disc:///ward` with `discovery`), its `timeout`, and `texts` for its `sms.url` |
 | `templates`, `limits` | As above |
 | `database`, `nats`, `events` | Storage and events |
-| `delivery`, `webhooks`, `retention` | Relays, retries and cleanup |
+| `delivery`, `webhooks`, `retention` | Relays, retries and cleanup; `retention` has `notifications`, `read_inbox` and `audit` |
 | `reports` | How often, how far back and how many SMS delivery reports are polled |
 | `http`, `grpc`, `internal`, `log`, `telemetry` | Listeners and observability through [obs](https://github.com/luminyra/obs) |
 | `discovery` | Registers bell's gRPC `address` in Consul while it is ready, and resolves `ward.address = "disc:///ward"`, through [disc](https://github.com/luminyra/disc) |
@@ -382,7 +416,12 @@ Calls to ward carry the trace of the request, get `ward.timeout` as their deadli
 - WeCom, and DingTalk for messages to people, take no ID that drops a repeated message, so one whose answer was lost may arrive twice.
 - A burst far over a group robot's rate limit fails in part: a message is tried again only `delivery.max_attempts` times.
 - WeChat sends template messages only to followers of the account, with templates approved for it. Subscription messages (订阅通知) and mini programs are not supported.
-- Templates in the database cannot be deleted, only withdrawn with a rollback to version 0; they have no plural forms, which locale files have; and bell does not record who changed them. `bell check` does not see them: after a change of `templates.categories` or `templates.default_locale`, look at the `problems` of the live versions, which go on being used as far as they can.
+- Templates in the database cannot be deleted, only withdrawn with a rollback to version 0; and they have no plural forms, which locale files have. `bell check` does not see them: after a change of `templates.categories` or `templates.default_locale`, look at the `problems` of the live versions, which go on being used as far as they can.
+- Operators have their role for all of bell's apps, not for some of them. A role that ward takes away holds until the access token expires.
+- A test whose process stops while the provider is asked stays `TEST_STATE_UNKNOWN`: bell does not send it again, and cannot say whether it arrived.
+- In a viewer's view of a provider's error, bell masks the recipient's addresses and whatever else looks like an email address or an international phone number; a name that a provider adds stays.
+- The console's counts read the deliveries themselves, so they go back no further than `retention.notifications`.
+- With `[identity]`, bell's listeners ask for a client certificate, which a browser has not: the console then needs a gateway in front of `/v1/admin/` that passes the `Authorization` header on.
 - Quiet hours delay a delivery when it is planned; changing them later does not move it.
 
 ## Development
@@ -396,9 +435,11 @@ make lint         # golangci-lint with .golangci.yml
 make generate     # Regenerate the API bindings with buf
 make run          # Run bell with deploy/bell.local.toml, or CONFIG=<file>
 make image        # The bell:dev image, built from the workspace root
+make web          # Build the console into web/dist
+make web-check    # The console's lint, type checks, tests and build
 ```
 
-The use cases in `internal/application/notifications`, and those of the templates in the database in `internal/application/catalog`, are [writ](https://github.com/luminyra/writ) commands and queries, one command per file, traced by otelwrit and logged by `writ.Log`. Each command runs in one transaction in which `writsql.CommitTo` hands its domain events to three sinks: an outbox for the work of the relay (`bell.plan`, `bell.deliver`) in `bell_outbox`, an outbox for the events above in `bell_events`, staged without writ's headers, and hail's queue for an app's webhook endpoint. The relay's jobs call ward and the providers outside any transaction, then run the command that records the outcome.
+The use cases in `internal/application/notifications`, those of the templates in the database in `internal/application/catalog`, and the console's own in `internal/application/console`, are [writ](https://github.com/luminyra/writ) commands and queries, one command per file, traced by otelwrit and logged by `writ.Log`. Each command runs in one transaction in which `writsql.CommitTo` hands its domain events to three sinks: an outbox for the work of the relay (`bell.plan`, `bell.deliver`) in `bell_outbox`, an outbox for the events above in `bell_events`, staged without writ's headers, and hail's queue for an app's webhook endpoint. The relay's jobs call ward and the providers outside any transaction, then run the command that records the outcome.
 
 The end-to-end tests run bell in process against PostgreSQL, an embedded NATS server and a fake ward, with fake mail, SMS and push providers. A backend uses the SDK, users call HTTP with ward tokens, ward posts its texts, and the app's webhook is the SDK's receiver.
 

@@ -11,7 +11,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Chat channels: `wecom`, `dingtalk` and `feishu` send text messages to a person, by the ID that the recipient names, or to a group through a robot in the app's configuration, signed where the platform signs; `wechat` sends the template messages of a WeChat Official Account to an openid, named or known to ward. They are configured in `apps[].wecom`, `apps[].dingtalk`, `apps[].feishu` and `apps[].wechat`, off until `enabled = true`, and take part in fallbacks, preferences, quiet hours and `limits` as push does. The platforms' own rate limits are kept across replicas.
 - Templates have a `wechat` setting that names the Official Account's template, its keywords and the page it opens.
 - An app's templates can be kept in the database, besides those of the configuration: created, edited, previewed with sample data, published as numbered versions and rolled back through the new `TemplateService`, with one of the app's `admin_keys` (none by default, which refuses it). A live version takes the place of the configuration's template of the same name for that app, on every replica from the next `Send`. A notification keeps the version it was accepted with, its `template_version`.
-- New error reasons `BELL_TEMPLATE_EXISTS` and `BELL_TEMPLATE_CHANGED`.
+- A web console in [web](web), a static site deployed apart from bell: deliveries by channel, notifications with their attempts and errors, sending a failed delivery again, an editor of the templates in the database with previews, tests, versions and rollbacks, users' preferences, how each channel is set up, and the audit log. In English and Simplified Chinese.
+- `bell.admin.v1.AdminService`, the API of the console under `/v1/admin/`, served only when `console.app` names the ward app that operators sign in to. `console.viewer_roles` may read, with addresses masked; `console.admin_roles` may make changes. `console.cors_origins` are the origins that the console is served from.
+- An audit log of what operators, and callers with an app's admin key, change, written in the transaction of the change and kept for `retention.audit` (a year by default).
+- `apps[].name`, what the console calls an app.
+- New error reasons `BELL_TEMPLATE_EXISTS`, `BELL_TEMPLATE_CHANGED` and `BELL_NOT_RESENDABLE`.
+- api: package `bell.admin.v1`, and `Delivery.resend_of`, which names the failed delivery that an operator had sent again.
 - api, sdk: `TemplateService` and `Client.Templates`, and `Notification.template_version`.
 - api, sdk: `Recipient` has `wecom_user_id`, `dingtalk_user_id`, `feishu_open_id`, `wechat_openid`, `wecom_group`, `dingtalk_group` and `feishu_group`, `Channel` has `CHANNEL_WECOM`, `CHANNEL_DINGTALK`, `CHANNEL_FEISHU` and `CHANNEL_WECHAT`, and `NotificationData` carries the recipient's.
 
@@ -47,8 +52,86 @@ CREATE TABLE template_versions (
 	FOREIGN KEY (app_id, name) REFERENCES templates (app_id, name)
 );
 
+ALTER TABLE deliveries ADD COLUMN resend_of TEXT NOT NULL DEFAULT '';
+CREATE UNIQUE INDEX deliveries_resend ON deliveries (resend_of) WHERE resend_of <> '';
+CREATE INDEX deliveries_created ON deliveries (created_at);
+CREATE INDEX deliveries_address ON deliveries (lower(address)) WHERE address <> '';
+CREATE INDEX notifications_app ON notifications (app_id, created_at, id);
+CREATE INDEX notifications_user ON notifications (user_id) WHERE user_id <> '';
+CREATE INDEX notifications_email ON notifications (lower(email)) WHERE email <> '';
+CREATE INDEX notifications_phone ON notifications (phone) WHERE phone <> '';
+
+CREATE TABLE test_sends (
+	app_id      TEXT        NOT NULL,
+	request_id  TEXT        NOT NULL,
+	digest      TEXT        NOT NULL,
+	state       TEXT        NOT NULL,
+	error       TEXT        NOT NULL DEFAULT '',
+	provider_id TEXT        NOT NULL DEFAULT '',
+	created_at  TIMESTAMPTZ NOT NULL,
+	PRIMARY KEY (app_id, request_id)
+);
+CREATE INDEX test_sends_created ON test_sends (created_at);
+
+CREATE TABLE IF NOT EXISTS bell_audit (
+	id uuid PRIMARY KEY,
+	stream text NOT NULL,
+	seq bigint NOT NULL DEFAULT 0,
+	occurred_at timestamptz NOT NULL,
+	recorded_at timestamptz NOT NULL,
+	actor_kind text NOT NULL,
+	actor_id text NOT NULL,
+	on_behalf_of_kind text NOT NULL DEFAULT '',
+	on_behalf_of_id text NOT NULL DEFAULT '',
+	action text NOT NULL,
+	resource_type text NOT NULL,
+	resource_id text NOT NULL DEFAULT '',
+	parent_type text NOT NULL DEFAULT '',
+	parent_id text NOT NULL DEFAULT '',
+	outcome text NOT NULL,
+	reason text NOT NULL DEFAULT '',
+	request_id text NOT NULL DEFAULT '',
+	trace_id text NOT NULL DEFAULT '',
+	client_ip text NOT NULL DEFAULT '',
+	user_agent text NOT NULL DEFAULT '',
+	attrs json NOT NULL DEFAULT '{}',
+	prev_hash text NOT NULL DEFAULT '',
+	hash text NOT NULL DEFAULT ''
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS bell_audit_chain ON bell_audit (stream, seq) WHERE seq > 0;
+
+CREATE INDEX IF NOT EXISTS bell_audit_stream ON bell_audit (stream, occurred_at, id);
+
+CREATE INDEX IF NOT EXISTS bell_audit_time ON bell_audit (occurred_at, id);
+
+CREATE INDEX IF NOT EXISTS bell_audit_actor ON bell_audit (actor_id, occurred_at, id);
+
+CREATE INDEX IF NOT EXISTS bell_audit_resource ON bell_audit (resource_type, resource_id, occurred_at, id);
+
+CREATE INDEX IF NOT EXISTS bell_audit_request ON bell_audit (request_id) WHERE request_id <> '';
+
+CREATE INDEX IF NOT EXISTS bell_audit_trace ON bell_audit (trace_id) WHERE trace_id <> '';
+
+CREATE TABLE IF NOT EXISTS bell_audit_heads (
+	stream text PRIMARY KEY,
+	seq bigint NOT NULL,
+	hash text NOT NULL,
+	purged_seq bigint NOT NULL DEFAULT 0,
+	purged_hash text NOT NULL DEFAULT ''
+);
+
+CREATE OR REPLACE FUNCTION bell_audit_append_only() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+	RAISE EXCEPTION 'wake: % is append-only', TG_TABLE_NAME;
+END
+$$;
+
+CREATE OR REPLACE TRIGGER bell_audit_append_only BEFORE UPDATE ON bell_audit
+	FOR EACH ROW EXECUTE FUNCTION bell_audit_append_only();
+
 -- 0001_init.sql changed in place; without its new checksum bell does not start.
-UPDATE cask_migrations SET checksum = '82cdafe43244af3e6429b6a0ae80b11fa7e1e7ec47f97b23120c6c41205b5ab0' WHERE version = 1;
+UPDATE cask_migrations SET checksum = '3ffbec73dcd685f21ac8ecda4a8648b87db604029dc363a2841105c402c25e22' WHERE version = 1;
 ```
 
 ## [0.9.2] - 2026-12-22
