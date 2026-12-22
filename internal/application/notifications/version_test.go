@@ -8,9 +8,9 @@ import (
 	"testing"
 
 	"github.com/luminyra/bell/internal/adapter/persistence"
-	"github.com/luminyra/bell/internal/adapter/templates"
 	"github.com/luminyra/bell/internal/application/catalog"
 	"github.com/luminyra/bell/internal/application/notifications"
+	"github.com/luminyra/bell/internal/application/templates"
 	"github.com/luminyra/bell/internal/domain/notify"
 )
 

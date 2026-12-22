@@ -3,8 +3,8 @@ package catalog
 import (
 	"context"
 
-	"github.com/luminyra/bell/internal/adapter/templates"
 	"github.com/luminyra/bell/internal/application/audit"
+	"github.com/luminyra/bell/internal/application/templates"
 	"github.com/luminyra/bell/internal/domain/notify"
 )
 

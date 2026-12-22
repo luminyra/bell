@@ -20,8 +20,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/luminyra/bell/internal/adapter/templates"
 	"github.com/luminyra/bell/internal/application/notifications"
+	"github.com/luminyra/bell/internal/application/templates"
 	"github.com/luminyra/bell/internal/domain/notify"
 	"github.com/luminyra/dove"
 	dovenats "github.com/luminyra/dove/nats"

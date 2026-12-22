@@ -3,7 +3,7 @@ package notifications
 import (
 	"context"
 
-	"github.com/luminyra/bell/internal/adapter/templates"
+	"github.com/luminyra/bell/internal/application/templates"
 	"github.com/luminyra/bell/internal/domain/notify"
 	"github.com/luminyra/writ"
 )

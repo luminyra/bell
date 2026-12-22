@@ -9,8 +9,8 @@ import (
 
 	adminv1 "github.com/luminyra/bell/api/gen/go/bell/admin/v1"
 	bellv1 "github.com/luminyra/bell/api/gen/go/bell/v1"
-	"github.com/luminyra/bell/internal/adapter/templates"
 	"github.com/luminyra/bell/internal/application/catalog"
+	"github.com/luminyra/bell/internal/application/templates"
 	"github.com/luminyra/bell/internal/domain/notify"
 )
 
