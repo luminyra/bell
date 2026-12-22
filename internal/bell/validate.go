@@ -182,7 +182,7 @@ func (a App) validate() error {
 
 func (c AppPush) validate() error {
 	var p veto.Collector
-	p.Check("", c.Config.Validate())
+	p.Check("", c.Validate())
 	if c.TTL < 0 {
 		p.Addf("ttl", "must not be negative")
 	}
