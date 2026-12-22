@@ -1,0 +1,534 @@
+syntax = "proto3";
+
+package bell.admin.v1;
+
+import "bell/v1/resources.proto";
+import "bell/v1/bell.proto";
+import "google/api/annotations.proto";
+import "google/protobuf/timestamp.proto";
+import "trans/v1/access.proto";
+
+option go_package = "github.com/luminyra/bell/api/gen/go/bell/admin/v1;adminv1";
+
+// AdminService is the API of bell's web console, for the people who operate
+// bell. It is served only when console.app names a ward app. Call it with
+// Authorization: Bearer <the operator's access token of that app>; an app's
+// keys and its users' tokens do not work here. An operator with one of
+// console.viewer_roles may read, with addresses and values masked; one with
+// one of console.admin_roles may read everything and make changes. Each
+// change is recorded in the audit log in the transaction that makes it.
+service AdminService {
+  // GetOperator returns who is calling and what they may do.
+  rpc GetOperator(GetOperatorRequest) returns (Operator) {
+    option (google.api.http) = {get: "/v1/admin/operator"};
+    option (trans.v1.access) = {};
+  }
+
+  // ListApps lists the apps of bell's configuration, all of them.
+  rpc ListApps(ListAppsRequest) returns (ListAppsResponse) {
+    option (google.api.http) = {get: "/v1/admin/apps"};
+    option (trans.v1.access) = {};
+  }
+
+  // ListChannels lists how each channel of an app is set up, without
+  // secrets, and how it did lately.
+  rpc ListChannels(ListChannelsRequest) returns (ListChannelsResponse) {
+    option (google.api.http) = {get: "/v1/admin/apps/{app_id}/channels"};
+    option (trans.v1.access) = {};
+  }
+
+  // GetOverview counts the deliveries of the last hours by channel and state.
+  rpc GetOverview(GetOverviewRequest) returns (Overview) {
+    option (google.api.http) = {get: "/v1/admin/overview"};
+    option (trans.v1.access) = {};
+  }
+
+  // SearchNotifications lists notifications, the newest first. It is a POST
+  // so that the address searched for stays out of URLs and their logs.
+  rpc SearchNotifications(SearchNotificationsRequest) returns (SearchNotificationsResponse) {
+    option (google.api.http) = {
+      post: "/v1/admin/notifications:search"
+      body: "*"
+    };
+    option (trans.v1.access) = {};
+  }
+
+  // GetNotification returns a notification with its deliveries.
+  rpc GetNotification(GetNotificationRequest) returns (Notification) {
+    option (google.api.http) = {get: "/v1/admin/notifications/{id}"};
+    option (trans.v1.access) = {};
+  }
+
+  // ResendDelivery plans a failed or throttled delivery anew, as the user
+  // and their preferences are now. A delivery is resent once: calling again
+  // returns the same new delivery, which can be resent in turn if it fails.
+  rpc ResendDelivery(ResendDeliveryRequest) returns (ResendDeliveryResponse) {
+    option (google.api.http) = {
+      post: "/v1/admin/deliveries/{id}:resend"
+      body: "*"
+    };
+    option (trans.v1.access) = {};
+  }
+
+  // ListConfiguredTemplates lists the templates of bell's configuration and
+  // the built-in ones, with their texts. They serve every app that has no
+  // live template of the same name in the database.
+  rpc ListConfiguredTemplates(ListConfiguredTemplatesRequest) returns (ListConfiguredTemplatesResponse) {
+    option (google.api.http) = {get: "/v1/admin/configuredTemplates"};
+    option (trans.v1.access) = {};
+  }
+
+  // ListTemplates lists an app's templates in the database by name.
+  rpc ListTemplates(ListTemplatesRequest) returns (ListTemplatesResponse) {
+    option (google.api.http) = {get: "/v1/admin/apps/{app_id}/templates"};
+    option (trans.v1.access) = {};
+  }
+
+  // GetTemplate returns a template with its draft.
+  rpc GetTemplate(GetTemplateRequest) returns (bell.v1.Template) {
+    option (google.api.http) = {get: "/v1/admin/apps/{app_id}/templates/{name}"};
+    option (trans.v1.access) = {};
+  }
+
+  // CreateTemplate stores a new template as a draft.
+  rpc CreateTemplate(CreateTemplateRequest) returns (bell.v1.Template) {
+    option (google.api.http) = {
+      post: "/v1/admin/apps/{app_id}/templates"
+      body: "*"
+    };
+    option (trans.v1.access) = {};
+  }
+
+  // UpdateTemplate replaces the draft of the revision that was read.
+  rpc UpdateTemplate(UpdateTemplateRequest) returns (bell.v1.Template) {
+    option (google.api.http) = {
+      put: "/v1/admin/apps/{app_id}/templates/{name}"
+      body: "*"
+    };
+    option (trans.v1.access) = {};
+  }
+
+  // PreviewTemplate words the given content with sample data, saves nothing
+  // and sends nothing.
+  rpc PreviewTemplate(PreviewTemplateRequest) returns (bell.v1.PreviewTemplateResponse) {
+    option (google.api.http) = {
+      post: "/v1/admin/apps/{app_id}/templates/{name}:preview"
+      body: "*"
+    };
+    option (trans.v1.access) = {};
+  }
+
+  // PublishTemplate makes the draft of a revision live, as TemplateService
+  // does.
+  rpc PublishTemplate(PublishTemplateRequest) returns (bell.v1.Template) {
+    option (google.api.http) = {
+      post: "/v1/admin/apps/{app_id}/templates/{name}:publish"
+      body: "*"
+    };
+    option (trans.v1.access) = {};
+  }
+
+  // RollbackTemplate makes an earlier version live again, or none.
+  rpc RollbackTemplate(RollbackTemplateRequest) returns (bell.v1.Template) {
+    option (google.api.http) = {
+      post: "/v1/admin/apps/{app_id}/templates/{name}:rollback"
+      body: "*"
+    };
+    option (trans.v1.access) = {};
+  }
+
+  // ListTemplateVersions lists the published versions, the newest first.
+  rpc ListTemplateVersions(ListTemplateVersionsRequest) returns (ListTemplateVersionsResponse) {
+    option (google.api.http) = {get: "/v1/admin/apps/{app_id}/templates/{name}/versions"};
+    option (trans.v1.access) = {};
+  }
+
+  // GetTemplateVersion returns a published version.
+  rpc GetTemplateVersion(GetTemplateVersionRequest) returns (bell.v1.TemplateVersion) {
+    option (google.api.http) = {get: "/v1/admin/apps/{app_id}/templates/{name}/versions/{version}"};
+    option (trans.v1.access) = {};
+  }
+
+  // SendTest sends the draft or a version once, on one channel, to the given
+  // address, and answers with what the provider said. It makes no
+  // notification. A request_id is sent at most once: calling again returns
+  // the first outcome.
+  rpc SendTest(SendTestRequest) returns (SendTestResponse) {
+    option (google.api.http) = {
+      post: "/v1/admin/apps/{app_id}/templates/{name}:sendTest"
+      body: "*"
+    };
+    option (trans.v1.access) = {};
+  }
+
+  // GetPreferences returns what a user chose about their notifications. It
+  // is empty for a user who chose nothing, or whom bell has never seen.
+  rpc GetPreferences(GetPreferencesRequest) returns (bell.v1.Preferences) {
+    option (google.api.http) = {get: "/v1/admin/apps/{app_id}/users/{user_id}/preferences"};
+    option (trans.v1.access) = {};
+  }
+
+  // ListAuditEvents lists who changed what, the newest first.
+  rpc ListAuditEvents(ListAuditEventsRequest) returns (ListAuditEventsResponse) {
+    option (google.api.http) = {get: "/v1/admin/audit"};
+    option (trans.v1.access) = {};
+  }
+}
+
+message GetOperatorRequest {}
+
+// Operator is the person who signed in to the console.
+message Operator {
+  // Their ward user ID, which the audit log records.
+  string user_id = 1;
+  // Their username or email address, when the token carries one.
+  string name = 2;
+  // Whether they may make changes and see addresses in full.
+  bool admin = 3;
+}
+
+message ListAppsRequest {}
+
+message ListAppsResponse {
+  repeated App apps = 1;
+}
+
+// App is one of the apps that bell serves.
+message App {
+  string app_id = 1;
+  // What the configuration calls it; its ID when that says nothing.
+  string name = 2;
+  // The language of users who chose none.
+  string default_locale = 3;
+  // The categories that its templates may have.
+  repeated Category categories = 4;
+}
+
+// Category groups templates for users' opt-outs.
+message Category {
+  string name = 1;
+  // Whether opt-outs and quiet hours do not apply to it.
+  bool required = 2;
+}
+
+message ListChannelsRequest {
+  string app_id = 1;
+}
+
+message ListChannelsResponse {
+  // Every channel that bell has, set up or not.
+  repeated ChannelStatus channels = 1;
+}
+
+// ChannelSetup is whether an app can send on a channel.
+enum ChannelSetup {
+  CHANNEL_SETUP_UNSPECIFIED = 0;
+  // The configuration has it, and it sends.
+  CHANNEL_SETUP_ON = 1;
+  // The configuration has it with enabled = false.
+  CHANNEL_SETUP_DISABLED = 2;
+  // The configuration does not have it.
+  CHANNEL_SETUP_ABSENT = 3;
+}
+
+// ChannelStatus is how a channel of an app is set up and how it did in the
+// last 7 days. It carries no secret.
+message ChannelStatus {
+  bell.v1.Channel channel = 1;
+  ChannelSetup setup = 2;
+  // Whom it sends through, such as aliyun, or apns and fcm.
+  repeated string providers = 3;
+  // Whom it sends as: a From address, a signature, a number, or the ID of
+  // the company's app. For a webhook, the endpoint's host.
+  string sender = 4;
+  // Whether a chat channel reaches people, and the names of its groups.
+  bool people = 5;
+  repeated string groups = 6;
+  // The calling codes that texts may go to. Empty is all.
+  repeated string countries = 7;
+  repeated ChannelLimit limits = 8;
+  int64 sent = 9;
+  int64 failed = 10;
+  int64 pending = 11;
+  google.protobuf.Timestamp last_sent_time = 12;
+  google.protobuf.Timestamp last_failed_time = 13;
+  // Why the last failed one did, as in Delivery.reason.
+  string last_failure = 14;
+}
+
+// ChannelLimit is a rate limit of bell's configuration.
+message ChannelLimit {
+  // recipient or app.
+  string per = 1;
+  int32 limit = 2;
+  int64 window_seconds = 3;
+}
+
+message GetOverviewRequest {
+  // Counts one app; empty is all.
+  string app_id = 1;
+  // From 1 to 720; zero is 24.
+  int32 hours = 2;
+}
+
+message Overview {
+  google.protobuf.Timestamp since = 1;
+  // Only channels with deliveries.
+  repeated ChannelCount channels = 2;
+  // What failed most, at most 10.
+  repeated FailureCount failures = 3;
+  // The notifications that wait to be planned, and those that could not be.
+  int64 accepted = 4;
+  int64 unplanned = 5;
+}
+
+// ChannelCount is the deliveries of a channel by state.
+message ChannelCount {
+  bell.v1.Channel channel = 1;
+  // Sent, delivered ones included.
+  int64 sent = 2;
+  int64 failed = 3;
+  int64 pending = 4;
+  // Skipped, throttled and expired.
+  int64 not_sent = 5;
+}
+
+message FailureCount {
+  string app_id = 1;
+  bell.v1.Channel channel = 2;
+  string reason = 3;
+  int64 count = 4;
+}
+
+message SearchNotificationsRequest {
+  // At most 100; zero is 20.
+  int32 page_size = 1;
+  // The next_page_token of the previous page of the same search.
+  string page_token = 2;
+  string app_id = 3;
+  // A whole user ID, email address, phone number or chat ID, or group: and
+  // the name of a group.
+  string recipient = 4;
+  // The whole name of a template.
+  string template = 5;
+  // Notifications in this state.
+  bell.v1.NotificationState state = 6;
+  // Notifications with a delivery on this channel and in this state, the
+  // same delivery when both are given.
+  bell.v1.Channel channel = 7;
+  bell.v1.DeliveryState delivery_state = 8;
+  // Created at or after since, and before until.
+  google.protobuf.Timestamp since = 9;
+  google.protobuf.Timestamp until = 10;
+}
+
+message SearchNotificationsResponse {
+  // Without data.
+  repeated Notification notifications = 1;
+  // Empty on the last page.
+  string next_page_token = 2;
+}
+
+message GetNotificationRequest {
+  string id = 1;
+}
+
+// Notification is a notification as an operator sees it.
+message Notification {
+  string app_id = 1;
+  // For a viewer, addresses are masked, in errors too, and the idempotency
+  // key is left out.
+  bell.v1.Notification notification = 2;
+  // Whether the values of its data are hidden: from viewers always, and
+  // from everyone when its category is required, as that of sign-in codes.
+  bool data_hidden = 3;
+  // The IDs of the deliveries that ResendDelivery takes.
+  repeated string resendable = 4;
+}
+
+message ResendDeliveryRequest {
+  string id = 1;
+}
+
+message ResendDeliveryResponse {
+  // The notification with its new delivery.
+  Notification notification = 1;
+  // The ID of the new delivery.
+  string delivery_id = 2;
+  // Set when it had been resent before, and nothing was sent now.
+  bool duplicate = 3;
+}
+
+message ListConfiguredTemplatesRequest {}
+
+message ListConfiguredTemplatesResponse {
+  repeated ConfiguredTemplate templates = 1;
+}
+
+// ConfiguredTemplate is a template of bell's configuration.
+message ConfiguredTemplate {
+  string name = 1;
+  // Plural forms are left out: the database has none.
+  bell.v1.TemplateContent content = 2;
+}
+
+message ListTemplatesRequest {
+  string app_id = 1;
+  // At most 100; zero is 50.
+  int32 page_size = 2;
+  string page_token = 3;
+}
+
+message ListTemplatesResponse {
+  // Without texts and problems.
+  repeated bell.v1.Template templates = 1;
+  string next_page_token = 2;
+}
+
+message GetTemplateRequest {
+  string app_id = 1;
+  string name = 2;
+}
+
+message CreateTemplateRequest {
+  string app_id = 1;
+  string name = 2;
+  bell.v1.TemplateContent content = 3;
+}
+
+message UpdateTemplateRequest {
+  string app_id = 1;
+  string name = 2;
+  // The revision that was read.
+  int64 revision = 3;
+  bell.v1.TemplateContent content = 4;
+}
+
+message PreviewTemplateRequest {
+  string app_id = 1;
+  string name = 2;
+  // What to word, saved or not.
+  bell.v1.TemplateContent content = 3;
+  string locale = 4;
+  map<string, string> data = 5;
+}
+
+message PublishTemplateRequest {
+  string app_id = 1;
+  string name = 2;
+  // The revision that was previewed.
+  int64 revision = 3;
+}
+
+message RollbackTemplateRequest {
+  string app_id = 1;
+  string name = 2;
+  // A published version, or 0 for none.
+  int32 version = 3;
+}
+
+message ListTemplateVersionsRequest {
+  string app_id = 1;
+  string name = 2;
+  // At most 100; zero is 50.
+  int32 page_size = 3;
+  string page_token = 4;
+}
+
+message ListTemplateVersionsResponse {
+  // Without texts and problems.
+  repeated bell.v1.TemplateVersion versions = 1;
+  string next_page_token = 2;
+}
+
+message GetTemplateVersionRequest {
+  string app_id = 1;
+  string name = 2;
+  int32 version = 3;
+}
+
+message SendTestRequest {
+  string app_id = 1;
+  string name = 2;
+  // Names this test: a new random ID for each, at most 64 letters, digits
+  // and hyphens.
+  string request_id = 3;
+  // A published version, or 0 for the draft at revision.
+  int32 version = 4;
+  int64 revision = 5;
+  // Email, SMS or a chat channel. The others reach no bare address.
+  bell.v1.Channel channel = 6;
+  // An email address, a phone number in E.164 form, an ID on the chat
+  // platform, or group: and the name of a group.
+  string address = 7;
+  string locale = 8;
+  map<string, string> data = 9;
+}
+
+// TestState is how a test ended.
+enum TestState {
+  TEST_STATE_UNSPECIFIED = 0;
+  // The provider took it.
+  TEST_STATE_SENT = 1;
+  // It was not sent; error says why.
+  TEST_STATE_FAILED = 2;
+  // Another call with the same request_id is sending it, or stopped before
+  // it could record the outcome. It may have been sent.
+  TEST_STATE_UNKNOWN = 3;
+}
+
+message SendTestResponse {
+  TestState state = 1;
+  string error = 2;
+  // The ID that the provider gave the message, when it gave one.
+  string provider_id = 3;
+}
+
+message GetPreferencesRequest {
+  string app_id = 1;
+  string user_id = 2;
+}
+
+message ListAuditEventsRequest {
+  // At most 100; zero is 50.
+  int32 page_size = 1;
+  // The next_page_token of the previous page of the same query.
+  string page_token = 2;
+  string app_id = 3;
+  // The ward user ID of the operator.
+  string actor_id = 4;
+  // Such as template.publish.
+  string action = 5;
+  // The name of a template or the ID of a notification.
+  string resource_id = 6;
+  google.protobuf.Timestamp since = 7;
+  google.protobuf.Timestamp until = 8;
+}
+
+message ListAuditEventsResponse {
+  repeated AuditEvent events = 1;
+  string next_page_token = 2;
+}
+
+// AuditEvent is one change: who made it, and what it changed.
+message AuditEvent {
+  string id = 1;
+  string app_id = 2;
+  google.protobuf.Timestamp time = 3;
+  // user for an operator, service for a caller with an app's admin key.
+  string actor_kind = 4;
+  // The operator's ward user ID, or the app whose admin key it was.
+  string actor_id = 5;
+  // template.create, template.update, template.publish, template.rollback,
+  // template.test or delivery.resend.
+  string action = 6;
+  // template or notification.
+  string resource_type = 7;
+  string resource_id = 8;
+  // success, failed, or pending for a test that is about to be sent.
+  string outcome = 9;
+  string reason = 10;
+  // Details, such as the version that was published. Addresses are masked.
+  map<string, string> attributes = 11;
+  string client_ip = 12;
+}

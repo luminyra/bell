@@ -539,7 +539,9 @@ type Delivery struct {
 	CreateTime *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
 	UpdateTime *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=update_time,json=updateTime,proto3" json:"update_time,omitempty"`
 	// When it waits for the end of the user's quiet hours, the time it is due.
-	DeliverTime   *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=deliver_time,json=deliverTime,proto3" json:"deliver_time,omitempty"`
+	DeliverTime *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=deliver_time,json=deliverTime,proto3" json:"deliver_time,omitempty"`
+	// The failed delivery that an operator had sent again as this one.
+	ResendOf      string `protobuf:"bytes,13,opt,name=resend_of,json=resendOf,proto3" json:"resend_of,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -656,6 +658,13 @@ func (x *Delivery) GetDeliverTime() *timestamppb.Timestamp {
 		return x.DeliverTime
 	}
 	return nil
+}
+
+func (x *Delivery) GetResendOf() string {
+	if x != nil {
+		return x.ResendOf
+	}
+	return ""
 }
 
 // InboxItem is a notification in a user's inbox.
@@ -1674,7 +1683,7 @@ const file_bell_v1_resources_proto_rawDesc = "" +
 	"\x10template_version\x18\f \x01(\x05R\x0ftemplateVersion\x1a7\n" +
 	"\tDataEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xd3\x03\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xf0\x03\n" +
 	"\bDelivery\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12*\n" +
 	"\achannel\x18\x02 \x01(\x0e2\x10.bell.v1.ChannelR\achannel\x12,\n" +
@@ -1692,7 +1701,8 @@ const file_bell_v1_resources_proto_rawDesc = "" +
 	"createTime\x12;\n" +
 	"\vupdate_time\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"updateTime\x12=\n" +
-	"\fdeliver_time\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\vdeliverTime\"\x87\x03\n" +
+	"\fdeliver_time\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\vdeliverTime\x12\x1b\n" +
+	"\tresend_of\x18\r \x01(\tR\bresendOf\"\x87\x03\n" +
 	"\tInboxItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12'\n" +
 	"\x0fnotification_id\x18\x02 \x01(\tR\x0enotificationId\x12\x1a\n" +

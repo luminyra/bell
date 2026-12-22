@@ -148,6 +148,8 @@ message Delivery {
   google.protobuf.Timestamp update_time = 11;
   // When it waits for the end of the user's quiet hours, the time it is due.
   google.protobuf.Timestamp deliver_time = 12;
+  // The failed delivery that an operator had sent again as this one.
+  string resend_of = 13;
 }
 
 // InboxItem is a notification in a user's inbox.
