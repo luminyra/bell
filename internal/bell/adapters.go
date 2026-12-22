@@ -22,6 +22,7 @@ import (
 	"github.com/luminyra/bell/internal/adapter/templates"
 	"github.com/luminyra/bell/internal/adapter/ward"
 	"github.com/luminyra/bell/internal/application/catalog"
+	"github.com/luminyra/bell/internal/application/console"
 	"github.com/luminyra/bell/internal/application/notifications"
 	"github.com/luminyra/bell/internal/domain/notify"
 	"github.com/luminyra/cask"
@@ -41,6 +42,7 @@ import (
 	"github.com/luminyra/resil"
 	"github.com/luminyra/seal/workload"
 	"github.com/luminyra/srv"
+	"github.com/luminyra/wake"
 	wardsdk "github.com/luminyra/ward/sdk"
 	"github.com/luminyra/writ"
 	"github.com/luminyra/writ/otelwrit"
@@ -146,19 +148,18 @@ func registerAdapters(c *ioc.Container) {
 	})
 	c.Provide(func(c *ioc.Container) (*wardsdk.Verifier, error) {
 		cfg := c.Need[Config]()
-		jwks := cfg.Auth.JWKS
-		if id := c.Need[membership]().identity; id != nil {
-			// ward's keys come from ward itself, over mutual TLS.
-			jwks.Client = id.HTTPClient("ward")
-		}
-		v, err := wardsdk.NewVerifier(wardsdk.VerifierConfig{
-			Issuer: cfg.Auth.Issuer, Apps: cfg.AppIDs(), JWKSURL: cfg.Auth.JWKSURL, JWKS: jwks, Leeway: cfg.Auth.Leeway,
-			GatewaySecrets: cfg.Auth.GatewaySecrets,
-		})
+		return newVerifier(c, cfg.AppIDs(), cfg.Auth.GatewaySecrets)
+	})
+	c.Provide(func(c *ioc.Container) (consoleVerifier, error) {
+		v, err := newVerifier(c, []string{c.Need[Config]().Console.App}, nil)
+		return consoleVerifier{v}, err
+	})
+	c.Provide(func(c *ioc.Container) (*wake.Recorder, error) {
+		store, err := wake.NewSQL(c.Need[*cask.DB](), wake.SQLConfig{Table: "bell_audit"})
 		if err != nil {
-			return nil, srv.UsageError(fmt.Errorf("auth: %w", err))
+			return nil, fmt.Errorf("audit: %w", err)
 		}
-		return v, nil
+		return wake.New(store, wake.Options{})
 	})
 	c.Provide(func(c *ioc.Container) (*channels.Senders, error) {
 		cfg, o, logger := c.Need[Config](), c.Need[Options](), c.Need[*slog.Logger]()
@@ -205,7 +206,17 @@ func registerAdapters(c *ioc.Container) {
 			Files:  c.Need[*templates.Set](),
 			Layers: []writ.Layer{otelwrit.Middleware(c.Need[*telemetry.Instruments]()), writ.Log(logger)},
 			Commit: writ.Transaction(db),
+			Audit:  c.Need[*wake.Recorder](),
 			Logger: logger,
+		}, nil
+	})
+	c.Provide(func(c *ioc.Container) (*console.Service, error) {
+		cfg, logger := c.Need[Config](), c.Need[*slog.Logger]()
+		return &console.Service{
+			Store: c.Need[*persistence.Store](), Apps: cfg.consoleApps(c.Need[Options]()),
+			Catalog: c.Need[*catalog.Service](), Notifications: c.Need[*notifications.Service](), Audit: c.Need[*wake.Recorder](),
+			Layers: []writ.Layer{otelwrit.Middleware(c.Need[*telemetry.Instruments]()), writ.Log(logger)},
+			Commit: writ.Transaction(c.Need[*cask.DB]()), Logger: logger,
 		}, nil
 	})
 	c.Provide(func(c *ioc.Container) (*notifications.Service, error) {
@@ -223,9 +234,31 @@ func registerAdapters(c *ioc.Container) {
 			Apps:      cfg.apps(o),
 			Layers:    []writ.Layer{otelwrit.Middleware(c.Need[*telemetry.Instruments]()), writ.Log(logger)},
 			Commit:    c.Need[*outbound.Events]().Commit(db, c.Need[workOutbox]().Outbox, events),
+			Audit:     c.Need[*wake.Recorder](),
 			Logger:    logger,
 		}, nil
 	})
+}
+
+// consoleVerifier checks the access tokens of the console's app.
+type consoleVerifier struct{ *wardsdk.Verifier }
+
+// newVerifier checks ward's access tokens of apps and, with secrets, the
+// identity headers that a gateway signed.
+func newVerifier(c *ioc.Container, apps, secrets []string) (*wardsdk.Verifier, error) {
+	cfg := c.Need[Config]()
+	jwks := cfg.Auth.JWKS
+	if id := c.Need[membership]().identity; id != nil {
+		// ward's keys come from ward itself, over mutual TLS.
+		jwks.Client = id.HTTPClient("ward")
+	}
+	v, err := wardsdk.NewVerifier(wardsdk.VerifierConfig{
+		Issuer: cfg.Auth.Issuer, Apps: apps, JWKSURL: cfg.Auth.JWKSURL, JWKS: jwks, Leeway: cfg.Auth.Leeway, GatewaySecrets: secrets,
+	})
+	if err != nil {
+		return nil, srv.UsageError(fmt.Errorf("auth: %w", err))
+	}
+	return v, nil
 }
 
 // providers makes each app's mailer, SMS provider, push services and chat

@@ -6,6 +6,8 @@
 # The ward apps bell serves, one [[apps]] table each.
 [[apps]]
 id = ""
+# What the console calls it; its ID without a name.
+name = ""
 # The bk_ keys the app's backends call bell with: bk_ and at least 32
 # random characters, such as "bk_$(openssl rand -hex 24)".
 keys = []
@@ -79,6 +81,17 @@ insecure = true
 path = "/hooks/ward/sms"
 secrets = []
 
+# The API of bell's web console, for the people who operate bell; see
+# web/README.md. Off until app names the ward app that they sign in to,
+# which must not be one of [[apps]]. Give operators one of these roles in it.
+[console]
+app = ""
+admin_roles = ["bell.admin"]    # may read everything and make changes
+viewer_roles = ["bell.viewer"]  # may read, with addresses masked
+# The origins that the console is served from, such as
+# "https://bell-console.example.com".
+cors_origins = []
+
 # Templates by name, in a category; their texts are in <dir>/<locale>.toml.
 # compose.yaml mounts deploy/templates at /etc/bell/templates.
 [templates]
@@ -131,6 +144,12 @@ group = "bell"
 #   every = "1m"
 #   window = "48h"
 #   batch = 100
+
+# How long records are kept:
+#   [retention]
+#   notifications = "720h"
+#   read_inbox = "2160h"
+#   audit = "8760h"
 
 [http]
 addr = ":8080"

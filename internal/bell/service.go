@@ -4,18 +4,22 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/luminyra/bell/api/event"
+	adminv1 "github.com/luminyra/bell/api/gen/go/bell/admin/v1"
 	bellv1 "github.com/luminyra/bell/api/gen/go/bell/v1"
 	"github.com/luminyra/bell/internal/adapter/channels"
 	"github.com/luminyra/bell/internal/adapter/outbound"
 	"github.com/luminyra/bell/internal/adapter/persistence/migrations"
 	"github.com/luminyra/bell/internal/adapter/sms"
 	"github.com/luminyra/bell/internal/application/catalog"
+	"github.com/luminyra/bell/internal/application/console"
 	"github.com/luminyra/bell/internal/application/notifications"
 	"github.com/luminyra/bell/internal/port/hook"
 	"github.com/luminyra/bell/internal/port/rpc"
@@ -34,8 +38,10 @@ import (
 	"github.com/luminyra/obs/telemetry"
 	"github.com/luminyra/resil"
 	"github.com/luminyra/srv"
+	"github.com/luminyra/trans"
 	"github.com/luminyra/trans/rest"
 	"github.com/luminyra/trans/rpc/mw"
+	"github.com/luminyra/wake"
 	wardsdk "github.com/luminyra/ward/sdk"
 	"github.com/nats-io/nats.go/jetstream"
 )
@@ -114,6 +120,9 @@ func registerService(c *ioc.Container) {
 			srv.Worker("housekeeping", func(ctx context.Context) error {
 				return housekeep(ctx, cfg.Retention, logger, func(ctx context.Context) error {
 					if _, err := service.Housekeep(ctx, cfg.Retention.Notifications, cfg.Retention.ReadInbox); err != nil {
+						return err
+					}
+					if _, err := c.Need[*wake.Recorder]().Retain(ctx, func(string) time.Duration { return cfg.Retention.Audit }); err != nil {
 						return err
 					}
 					_, err := counters.DeleteExpired(ctx)
@@ -226,8 +235,21 @@ func newServer(c *ioc.Container, lifecycle *srv.App) (*rest.Server, error) {
 	cfg, logger := c.Need[Config](), c.Need[*slog.Logger]()
 	auth := rpc.NewAuth(cfg.AppIDs(), cfg.Keys(), cfg.AdminKeys(), c.Need[*wardsdk.Verifier](), len(cfg.Auth.GatewaySecrets) > 0)
 	id := c.Need[membership]().identity
-	middleware := rpc.Middleware(auth, logger)
+	var operators *rpc.Operators
 	var httpMiddleware []func(http.Handler) http.Handler
+	crossOrigin := http.NewCrossOriginProtection()
+	if k := cfg.Console; k.App != "" {
+		operators = &rpc.Operators{Verifier: c.Need[consoleVerifier]().Verifier, AdminRoles: k.AdminRoles, ViewerRoles: k.ViewerRoles}
+		if len(k.CORSOrigins) > 0 {
+			httpMiddleware = append(httpMiddleware, consoleCORS(k.CORSOrigins))
+		}
+		for _, o := range k.CORSOrigins {
+			if err := crossOrigin.AddTrustedOrigin(o); err != nil {
+				return nil, srv.UsageError(fmt.Errorf("console.cors_origins: %w", err))
+			}
+		}
+	}
+	middleware := rpc.Middleware(auth, operators, logger)
 	if id != nil {
 		// The calling service, such as the gateway, by its certificate or
 		// service token, apart from the app or user in authorization.
@@ -239,7 +261,7 @@ func newServer(c *ioc.Container, lifecycle *srv.App) (*rest.Server, error) {
 		GRPCAddr: cfg.GRPC.Addr, HTTPAddr: cfg.HTTP.Addr, Logger: logger,
 		GRPCTLS: id.ServerTLS(), TLSConfig: id.ServerTLS(), HTTPMiddleware: httpMiddleware,
 		Middleware:      middleware,
-		Gateway:         rest.Options{ForwardHeaders: rpc.IdentityHeaders},
+		Gateway:         rest.Options{ForwardHeaders: rpc.IdentityHeaders, CrossOrigin: crossOrigin},
 		Ready:           lifecycle.ReadyHandler(),
 		Instrumentation: oteltrans.Instrumentation(c.Need[*telemetry.Instruments]()),
 		TrustedProxies:  cfg.HTTP.TrustedProxies,
@@ -251,8 +273,33 @@ func newServer(c *ioc.Container, lifecycle *srv.App) (*rest.Server, error) {
 	if err := bellv1.RegisterTemplateServiceTrans(server.Gateway(), &rpc.Templates{Service: c.Need[*catalog.Service](), Auth: auth}); err != nil {
 		return nil, err
 	}
+	if operators != nil {
+		admin := &rpc.Admin{Console: c.Need[*console.Service](), Notifications: service, Catalog: c.Need[*catalog.Service]()}
+		if err := adminv1.RegisterAdminServiceTrans(server.Gateway(), admin); err != nil {
+			return nil, err
+		}
+	}
 	err := bellv1.RegisterInboxServiceTrans(server.Gateway(), &rpc.Inbox{Service: service, Auth: auth})
 	return server, err
+}
+
+// consoleCORS lets pages of origins call AdminService, and nothing else of
+// bell's.
+func consoleCORS(origins []string) func(http.Handler) http.Handler {
+	cors := trans.CORS(trans.CORSConfig{
+		AllowedOrigins: origins, AllowedMethods: []string{http.MethodGet, http.MethodPost, http.MethodPut},
+		AllowedHeaders: []string{"Authorization", "Content-Type"}, MaxAge: time.Hour,
+	})
+	return func(next http.Handler) http.Handler {
+		admin := cors(next)
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if strings.HasPrefix(r.URL.Path, "/v1/admin/") {
+				admin.ServeHTTP(w, r)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
 }
 
 // newRelay plans and delivers what the work outbox holds, and ends what it

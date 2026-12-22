@@ -233,6 +233,17 @@ events = { enabled = true }
 		"till concurrency":  {minimal + `till = { enabled = true, concurrency = 0 }` + "\n", "till.concurrency"},
 		"events":            {minimal + "events = { enabled = true, concurrency = 0 }\n", "events"},
 		"events app":        {strings.Replace(minimal, `id = "shop"`, `id = "shop.eu"`, 1) + "events = { enabled = true }\n", "apps[0].id"},
+		"audit retention":   {minimal + `retention = { audit = "0s" }` + "\n", "retention"},
+		"console app":       {minimal + `console = { app = "a/b" }` + "\n", "console.app"},
+		"console served":    {minimal + `console = { app = "shop" }` + "\n", "console.app"},
+		"console off":       {minimal + `console = { cors_origins = ["https://c.example.com"] }` + "\n", "console.app"},
+		"console role":      {minimal + `console = { app = "c", viewer_roles = [" "] }` + "\n", "console.viewer_roles[0]"},
+		"console no roles":  {minimal + `console = { app = "c", admin_roles = [], viewer_roles = [] }` + "\n", "console.admin_roles"},
+		"console any":       {minimal + `console = { app = "c", cors_origins = ["*"] }` + "\n", "console.cors_origins[0]"},
+		"console wildcard":  {minimal + `console = { app = "c", cors_origins = ["https://*.example.com"] }` + "\n", "console.cors_origins[0]"},
+		"console path":      {minimal + `console = { app = "c", cors_origins = ["https://c.example.com/"] }` + "\n", "console.cors_origins[0]"},
+		"console null":      {minimal + `console = { app = "c", cors_origins = ["null"] }` + "\n", "console.cors_origins[0]"},
+		"console case":      {minimal + `console = { app = "c", cors_origins = ["https://C.example.com"] }` + "\n", "console.cors_origins[0]"},
 		"retention":         {minimal + `retention = { every = "-1s" }` + "\n", "retention"},
 	} {
 		_, err := load(t, c.config, nil)

@@ -52,9 +52,11 @@ import (
 // it runs is logged and waits for the next start.
 type Config struct {
 	// Apps are the ward apps bell serves, each with its keys and providers.
-	Apps      []App            `toml:"apps" reload:"restart"`
-	Auth      Auth             `toml:"auth" env:"AUTH" reload:"restart"`
-	Ward      Ward             `toml:"ward" env:"WARD" reload:"restart"`
+	Apps []App `toml:"apps" reload:"restart"`
+	Auth Auth  `toml:"auth" env:"AUTH" reload:"restart"`
+	Ward Ward  `toml:"ward" env:"WARD" reload:"restart"`
+	// Console serves the API of bell's web console to its operators.
+	Console   Console          `toml:"console" env:"CONSOLE" reload:"restart"`
 	Templates Templates        `toml:"templates" reload:"restart"`
 	Limits    []outbound.Limit `toml:"limits" reload:"restart"`
 	Database  cask.PoolConfig  `toml:"database" env:"DATABASE" reload:"restart"`
@@ -86,6 +88,8 @@ type Config struct {
 type App struct {
 	// ID is the app's ID, the aud of its access tokens.
 	ID string `toml:"id"`
+	// Name is what the console calls the app. Empty is its ID.
+	Name string `toml:"name"`
 	// Keys are the bk_ keys its backends call bell with. List the old and
 	// the new one while a key rotates.
 	Keys []string `toml:"keys" secret:"true"`
@@ -287,6 +291,23 @@ type WardTexts struct {
 	Secrets []string `toml:"secrets" env:"SECRETS" secret:"true"`
 }
 
+// Console says who may use bell's web console, a static site of its own that
+// calls AdminService from the browser.
+type Console struct {
+	// App is the ward app that operators sign in to, whose access tokens
+	// AdminService takes. Empty, bell does not serve AdminService.
+	App string `toml:"app" env:"APP"`
+	// AdminRoles are the roles in that app that let someone read everything
+	// and make changes, and ViewerRoles those that let them read, with
+	// addresses masked.
+	AdminRoles  []string `toml:"admin_roles" env:"ADMIN_ROLES" default:"bell.admin"`
+	ViewerRoles []string `toml:"viewer_roles" env:"VIEWER_ROLES" default:"bell.viewer"`
+	// CORSOrigins are the origins that the console is served from, such as
+	// https://bell-console.example.com. Pages of others cannot call
+	// AdminService.
+	CORSOrigins []string `toml:"cors_origins" env:"CORS_ORIGINS"`
+}
+
 // Templates configures the templates and their texts.
 type Templates struct {
 	// Dir holds a TOML or JSON file of texts per locale, such as en.toml and
@@ -372,6 +393,8 @@ type Retention struct {
 	// ReadInbox items are deleted this long after they were read. Unread
 	// items stay.
 	ReadInbox time.Duration `toml:"read_inbox" env:"READ_INBOX" default:"2160h"`
+	// Audit events are deleted after this long.
+	Audit time.Duration `toml:"audit" env:"AUDIT" default:"8760h"`
 	// Every is how often old records are deleted.
 	Every time.Duration `toml:"every" env:"EVERY" default:"1h"`
 }
@@ -573,6 +596,7 @@ func (c *Config) Validate() error {
 		p.address("internal.addr", c.Internal.Addr)
 	}
 	c.validateAuth(&p)
+	c.validateConsole(&p)
 	d := c.Delivery
 	if d.Interval <= 0 || d.Concurrency < 1 || d.MaxAttempts < 1 || d.RetryDelay <= 0 || d.MaxRetryDelay < d.RetryDelay {
 		p.add("delivery", "interval, concurrency, max_attempts and retry_delay must be positive, and max_retry_delay at least retry_delay")
@@ -618,8 +642,8 @@ func (c *Config) Validate() error {
 		}
 	}
 	r := c.Retention
-	if r.Notifications <= 0 || r.ReadInbox <= 0 || r.Every <= 0 {
-		p.add("retention", "notifications, read_inbox and every must be positive")
+	if r.Notifications <= 0 || r.ReadInbox <= 0 || r.Audit <= 0 || r.Every <= 0 {
+		p.add("retention", "notifications, read_inbox, audit and every must be positive")
 	}
 	if c.Reports.Every <= 0 || c.Reports.Window <= 0 || c.Reports.Batch <= 0 {
 		p.add("reports", "every, window and batch must be positive")
@@ -734,6 +758,42 @@ func (c *Config) validateAuth(p *problems) {
 	for i, s := range c.Auth.GatewaySecrets {
 		if b, err := decodeSecret(s); err != nil || len(b) < pass.MinSecretSize {
 			p.add(at("auth.gateway_secrets", i), "must be base64 of at least %d bytes", pass.MinSecretSize)
+		}
+	}
+}
+
+func (c *Config) validateConsole(p *problems) {
+	k := c.Console
+	if k.App == "" {
+		if len(k.CORSOrigins) > 0 {
+			p.add("console.app", "must name the console's ward app for cors_origins to mean anything")
+		}
+		return
+	}
+	if strings.ContainsAny(k.App, "/ \t") {
+		p.add("console.app", "must be an app ID without slashes or spaces")
+	}
+	if slices.Contains(c.AppIDs(), k.App) {
+		// The backend of an app that bell serves can give its users roles.
+		p.add("console.app", "must be an app of its own, not one of apps")
+	}
+	for _, list := range []struct {
+		field string
+		roles []string
+	}{{"console.admin_roles", k.AdminRoles}, {"console.viewer_roles", k.ViewerRoles}} {
+		for i, r := range list.roles {
+			if strings.TrimSpace(r) == "" {
+				p.add(at(list.field, i), "must name a role")
+			}
+		}
+	}
+	if len(k.AdminRoles)+len(k.ViewerRoles) == 0 {
+		p.add("console.admin_roles", "must name a role, or no one could sign in")
+	}
+	for i, o := range k.CORSOrigins {
+		u, err := url.Parse(o)
+		if err != nil || u.Scheme != "https" && u.Scheme != "http" || u.Host == "" || strings.Contains(u.Host, "*") || u.Scheme+"://"+u.Host != o || strings.ToLower(o) != o {
+			p.add(at("console.cors_origins", i), "must be an origin such as https://bell-console.example.com, without a path or wildcard")
 		}
 	}
 }

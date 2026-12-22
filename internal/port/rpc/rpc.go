@@ -1,6 +1,6 @@
 // Package rpc serves bell.v1.NotificationService, for apps' backends with
 // bell's keys, bell.v1.TemplateService, with bell's admin keys, and bell.v1.InboxService, for users with ward's access
-// tokens, over gRPC and, through trans's gateway, HTTP/JSON.
+// tokens, and, when the console is configured, bell.admin.v1.AdminService, for its operators, over gRPC and, through trans's gateway, HTTP/JSON.
 package rpc
 
 import (
@@ -20,6 +20,7 @@ import (
 	"github.com/luminyra/seal/pass"
 	"github.com/luminyra/trans"
 	"github.com/luminyra/trans/rpc/mw"
+	"github.com/luminyra/wake"
 	ward "github.com/luminyra/ward/sdk"
 	"google.golang.org/grpc/metadata"
 )
@@ -49,6 +50,8 @@ var statuses = map[string]trans.Code{
 	"BELL_TEMPLATE_CHANGED": trans.Aborted,
 	"BELL_RATE_LIMITED":     trans.ResourceExhausted,
 	"BELL_FORBIDDEN":        trans.PermissionDenied,
+	"BELL_UNKNOWN_APP":      trans.NotFound,
+	"BELL_NOT_RESENDABLE":   trans.FailedPrecondition,
 }
 
 // ToPublic turns bell's domain errors into trans errors, whose reason is the
@@ -140,6 +143,10 @@ func (a *Auth) Authenticate(ctx context.Context, authorization string) (context.
 			return ctx, errManyUsers
 		}
 		b.user = strings.Join(users, "")
+		if b.admin {
+			// What an admin key changes is recorded as the app's doing.
+			ctx = wake.WithOrigin(ctx, wake.Origin{Actor: wake.ServiceActor(b.app), Client: wake.Client{IP: mw.PeerIP(ctx)}})
+		}
 		return context.WithValue(ctx, backendKey{}, b), nil
 	}
 	if !a.Gateway || len(md.Get(pass.HeaderSignature)) == 0 {
@@ -208,14 +215,20 @@ func (a *Auth) User(ctx context.Context) (notifications.User, error) {
 }
 
 // Middleware returns the server's middleware: authentication, the request
-// log, authorization and the error mapping.
-func Middleware(auth *Auth, logger *slog.Logger) []mw.Server {
-	return []mw.Server{
+// log, authorization and the error mapping. operators, when not nil, has its
+// own for AdminService, whose credentials work nowhere else and which takes
+// no others.
+func Middleware(auth *Auth, operators *Operators, logger *slog.Logger) []mw.Server {
+	apps := []mw.Server{
 		mw.Authenticate(auth.Authenticate),
 		mw.Log(logger, mw.LogConfig{}),
 		mw.Authorize(auth.Authorize),
 		mw.MapErrors(ToPublic),
 	}
+	if operators == nil {
+		return apps
+	}
+	return []mw.Server{split(operators.middleware(logger), apps)}
 }
 
 // Notifications implements NotificationService.

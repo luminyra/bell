@@ -24,11 +24,15 @@ type Templates struct {
 
 // template returns t for a response, with its problems.
 func (s *Templates) template(t catalog.Template, err error) (*bellv1.Template, error) {
+	return withProblems(s.Service, t, err)
+}
+
+func withProblems(service *catalog.Service, t catalog.Template, err error) (*bellv1.Template, error) {
 	if err != nil {
 		return nil, err
 	}
 	out := templateOf(t)
-	out.Problems = s.Service.Problems(t.Name, t.Content)
+	out.Problems = service.Problems(t.Name, t.Content)
 	return out, nil
 }
 
@@ -69,11 +73,15 @@ func (s *Templates) ListTemplates(ctx context.Context, r *bellv1.ListTemplatesRe
 	if err != nil {
 		return nil, err
 	}
-	after, err := after(r.GetPageToken())
+	return listTemplates(ctx, s.Service, app, r.GetPageSize(), r.GetPageToken())
+}
+
+func listTemplates(ctx context.Context, service *catalog.Service, app string, size int32, token string) (*bellv1.ListTemplatesResponse, error) {
+	after, err := after(token)
 	if err != nil {
 		return nil, err
 	}
-	page, err := s.Service.List(ctx, app, int(r.GetPageSize()), after)
+	page, err := service.List(ctx, app, int(size), after)
 	if err != nil {
 		return nil, err
 	}
@@ -89,7 +97,11 @@ func (s *Templates) PreviewTemplate(ctx context.Context, r *bellv1.PreviewTempla
 	if err != nil {
 		return nil, err
 	}
-	p, err := s.Service.Preview(ctx, catalog.PreviewTemplate{App: app, Name: r.GetName(), Version: int(r.GetVersion()), Locale: r.GetLocale(), Data: r.GetData()})
+	return previewTemplate(ctx, s.Service, catalog.PreviewTemplate{App: app, Name: r.GetName(), Version: int(r.GetVersion()), Locale: r.GetLocale(), Data: r.GetData()})
+}
+
+func previewTemplate(ctx context.Context, service *catalog.Service, q catalog.PreviewTemplate) (*bellv1.PreviewTemplateResponse, error) {
+	p, err := service.Preview(ctx, q)
 	if err != nil {
 		return nil, err
 	}
@@ -124,7 +136,11 @@ func (s *Templates) ListTemplateVersions(ctx context.Context, r *bellv1.ListTemp
 	if err != nil {
 		return nil, err
 	}
-	token, err := after(r.GetPageToken())
+	return listVersions(ctx, s.Service, app, r.GetName(), r.GetPageSize(), r.GetPageToken())
+}
+
+func listVersions(ctx context.Context, service *catalog.Service, app, name string, size int32, pageToken string) (*bellv1.ListTemplateVersionsResponse, error) {
+	token, err := after(pageToken)
 	if err != nil {
 		return nil, err
 	}
@@ -134,7 +150,7 @@ func (s *Templates) ListTemplateVersions(ctx context.Context, r *bellv1.ListTemp
 			return nil, errPageToken
 		}
 	}
-	page, err := s.Service.Versions(ctx, app, r.GetName(), int(r.GetPageSize()), before)
+	page, err := service.Versions(ctx, app, name, int(size), before)
 	if err != nil {
 		return nil, err
 	}
@@ -153,16 +169,20 @@ func (s *Templates) GetTemplateVersion(ctx context.Context, r *bellv1.GetTemplat
 	if err != nil {
 		return nil, err
 	}
-	t, err := s.Service.Get(ctx, app, r.GetName())
+	return getVersion(ctx, s.Service, app, r.GetName(), int(r.GetVersion()))
+}
+
+func getVersion(ctx context.Context, service *catalog.Service, app, name string, version int) (*bellv1.TemplateVersion, error) {
+	t, err := service.Get(ctx, app, name)
 	if err != nil {
 		return nil, err
 	}
-	v, err := s.Service.Version(ctx, app, r.GetName(), int(r.GetVersion()))
+	v, err := service.Version(ctx, app, name, version)
 	if err != nil {
 		return nil, err
 	}
 	out := versionOf(v, t.Live)
-	out.Problems = s.Service.Problems(v.Name, v.Content)
+	out.Problems = service.Problems(v.Name, v.Content)
 	return out, nil
 }
 

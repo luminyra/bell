@@ -109,7 +109,7 @@ func notificationOf(n notify.Notification) *bellv1.Notification {
 		}
 		out.Deliveries = append(out.Deliveries, &bellv1.Delivery{
 			Id: d.ID(), Channel: channels[d.Channel], State: deliveryStates[d.State], Address: address, Reason: d.Reason,
-			Error: d.Error, Attempts: int32(min(d.Attempts, 1<<30)), ProviderId: d.ProviderID, FallbackOf: d.FallbackOf, //nolint:gosec // Bounded.
+			Error: d.Error, Attempts: int32(min(d.Attempts, 1<<30)), ProviderId: d.ProviderID, FallbackOf: d.FallbackOf, ResendOf: d.ResendOf, //nolint:gosec // Bounded.
 			CreateTime: timestamp(d.CreateTime), UpdateTime: timestamp(d.UpdateTime), DeliverTime: timestamp(d.DeliverTime),
 		})
 	}

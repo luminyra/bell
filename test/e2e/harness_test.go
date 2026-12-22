@@ -47,6 +47,7 @@ const (
 	appID     = "shop"
 	secretKey = "sk_test"
 	key       = "bk_0123456789abcdef0123456789abcdef"
+	console   = "bell-console"
 	adminKey  = "bk_admin0123456789abcdef0123456789abcd"
 )
 
@@ -289,7 +290,17 @@ const chinese = `
 title = "订单 {order} 已发货"
 `
 
+// start runs bell with its console on.
 func start(t testing.TB) *env {
+	t.Helper()
+	return startWith(t, `[console]
+app = "`+console+`"
+cors_origins = ["https://console.test"]
+`)
+}
+
+// startWith runs bell with more settings at the end of its configuration.
+func startWith(t testing.TB, more string) *env {
 	t.Helper()
 	natsURL := startNATS(t)
 	signingKey, err := seal.GenerateKey("EdDSA")
@@ -344,6 +355,7 @@ limits = [{ channel = "sms", per = "recipient", limit = 3, window = "1h" }]
 
 [[apps]]
 id = "%[1]s"
+name = "Shop"
 keys = ["%[2]s"]
 admin_keys = ["%[14]s"]
 secret_key = "%[3]s"
@@ -457,7 +469,8 @@ level = "debug"
 
 [lifecycle]
 shutdown_timeout = "10s"
-`, appID, key, secretKey, hooks.URL, hookSecret.Encode(), issuer, jwks.URL, e.ward.Addr, e.textKey.Encode(), texts, dbtest.URL(t), natsURL, e.chat.URL, adminKey)
+
+%[15]s`, appID, key, secretKey, hooks.URL, hookSecret.Encode(), issuer, jwks.URL, e.ward.Addr, e.textKey.Encode(), texts, dbtest.URL(t), natsURL, e.chat.URL, adminKey, more)
 	path := filepath.Join(dir, "bell.toml")
 	if err := os.WriteFile(path, []byte(config), 0o600); err != nil {
 		t.Fatal(err)
@@ -486,6 +499,9 @@ shutdown_timeout = "10s"
 		t.Fatalf("bell did not start in time\n%s", e.log)
 	}
 	t.Cleanup(func() {
+		// The server waits seconds for a connection that a client opened and
+		// never used, as one does when an earlier one frees up meanwhile.
+		http.DefaultClient.CloseIdleConnections()
 		cancel()
 		select {
 		case err := <-done:
@@ -524,6 +540,19 @@ func (e *env) user(id string, u wardtest.User, devices ...string) {
 func (e *env) token(user string) string {
 	e.t.Helper()
 	tok, err := e.signer.Sign(context.Background(), seal.Token{Subject: user, Audience: []string{appID}, TTL: time.Hour, Extra: map[string]any{"sid": "s-1"}})
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	return tok
+}
+
+// operator is an access token of the console's app for user, who has roles
+// in it.
+func (e *env) operator(user string, roles ...string) string {
+	e.t.Helper()
+	tok, err := e.signer.Sign(context.Background(), seal.Token{Subject: user, Audience: []string{console}, TTL: time.Hour, Extra: map[string]any{
+		"sid": "s-1", "roles": roles, "preferred_username": "name-of-" + user,
+	}})
 	if err != nil {
 		e.t.Fatal(err)
 	}
