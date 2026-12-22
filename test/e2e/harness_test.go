@@ -254,6 +254,7 @@ type env struct {
 	client  *bellsdk.Client
 	nc      *natsgo.Conn
 	log     *logBuffer
+	chat    *chatPlatform
 }
 
 const english = `
@@ -271,6 +272,11 @@ body = "It is on its way."
 
 [order.shipped.sms]
 text = "Order {order} shipped."
+
+[team.alert]
+wecom = { text = "{what} is down" }
+dingtalk = { text = "{what} is down" }
+feishu = { text = "{what} is down" }
 
 [promo.sale.webhook]
 title = "Sale"
@@ -306,6 +312,7 @@ func start(t testing.TB) *env {
 		push: &pusher{recorder: newRecorder[pushed](), statuses: map[string]beam.Status{}},
 		hook: &receiver{}, textKey: hail.NewSecret(), log: &logBuffer{},
 	}
+	e.chat = startChat(t)
 	hookSecret := hail.NewSecret()
 	handler, err := bellsdk.Webhook{
 		Secrets: []string{hookSecret.Encode()},
@@ -346,6 +353,31 @@ url = "%[4]s"
 secrets = ["%[5]s"]
 events = ["inbox.created", "delivery.*"]
 
+[apps.wecom]
+enabled = true
+corp_id = "ww1"
+agent_id = 1000002
+secret = "wecom-secret"
+endpoint = "%[13]s"
+groups = { ops = { url = "%[13]s/wecom-robot?key=topsecret" } }
+
+[apps.dingtalk]
+enabled = true
+groups = { ops = { url = "%[13]s/dingtalk-robot?access_token=topsecret", secret = "SEC1" } }
+
+[apps.feishu]
+enabled = true
+app_id = "cli_1"
+app_secret = "feishu-secret"
+endpoint = "%[13]s"
+accounts_endpoint = "%[13]s"
+
+[apps.wechat]
+enabled = true
+app_id = "wx1"
+app_secret = "wechat-secret"
+endpoint = "%[13]s"
+
 [[apps]]
 id = "blog"
 keys = ["bk_blogblogblogblogblogblogblogblogblog"]
@@ -375,6 +407,12 @@ name = "order.shipped"
 category = "orders"
 channels = ["inbox", "push"]
 fallback = { push = "email", email = "sms" }
+
+[[templates.list]]
+name = "team.alert"
+category = "orders"
+channels = ["wecom", "dingtalk", "feishu", "wechat"]
+wechat = { template = "TPL", params = { thing1 = "what" } }
 
 [[templates.list]]
 name = "promo.sale"
@@ -416,7 +454,7 @@ level = "debug"
 
 [lifecycle]
 shutdown_timeout = "10s"
-`, appID, key, secretKey, hooks.URL, hookSecret.Encode(), issuer, jwks.URL, e.ward.Addr, e.textKey.Encode(), texts, dbtest.URL(t), natsURL)
+`, appID, key, secretKey, hooks.URL, hookSecret.Encode(), issuer, jwks.URL, e.ward.Addr, e.textKey.Encode(), texts, dbtest.URL(t), natsURL, e.chat.URL)
 	path := filepath.Join(dir, "bell.toml")
 	if err := os.WriteFile(path, []byte(config), 0o600); err != nil {
 		t.Fatal(err)

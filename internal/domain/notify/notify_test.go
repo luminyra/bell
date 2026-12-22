@@ -18,7 +18,7 @@ func TestChannels(t *testing.T) {
 	if notify.Channel("fax").Valid() {
 		t.Error("fax is valid")
 	}
-	if !notify.Push.Intrusive() || !notify.SMS.Intrusive() || notify.Email.Intrusive() || notify.Inbox.Intrusive() {
+	if !notify.Push.Intrusive() || !notify.SMS.Intrusive() || notify.Email.Intrusive() || notify.Inbox.Intrusive() || !notify.WeCom.Intrusive() || !notify.WeChat.Intrusive() {
 		t.Error("Intrusive")
 	}
 	if !notify.Push.NeedsUser() || !notify.Inbox.NeedsUser() || notify.Email.NeedsUser() || notify.Webhook.NeedsUser() {
@@ -49,14 +49,16 @@ func TestExpired(t *testing.T) {
 
 func TestMask(t *testing.T) {
 	for in, want := range map[string]string{
-		"alice@example.com": "a***@example.com",
-		"@example.com":      "***@example.com",
-		"李雷@example.cn":     "李***@example.cn",
-		"+8613800138000":    "+86*******8000",
-		"13800138000":       "13*****8000",
-		"1234":              "****",
-		"12345678":          "******78",
-		"":                  "",
+		"alice@example.com":       "a***@example.com",
+		"@example.com":            "***@example.com",
+		"李雷@example.cn":           "李***@example.cn",
+		"+8613800138000":          "+86*******8000",
+		"13800138000":             "13*****8000",
+		"1234":                    "****",
+		"12345678":                "******78",
+		"":                        "",
+		"group:ops":               "group:ops",
+		"ou_7d8a6e6df7621556ce0d": "ou*****************ce0d",
 	} {
 		if got := notify.Mask(in); got != want {
 			t.Errorf("Mask(%q) = %q, want %q", in, got, want)

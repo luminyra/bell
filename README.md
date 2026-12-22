@@ -2,12 +2,12 @@
 
 # bell
 
-bell is the notification service of the Luminyra platform. Your backends ask it to notify someone, a [ward](https://github.com/luminyra/ward) user or a bare address, with a template and its data. bell words the notification in the user's language, honours the user's preferences, and delivers it by email, text message, push notification, in-app inbox or webhook. It retries failures and falls back from one channel to another, and keeps a record of every delivery that backends can look up.
+bell is the notification service of the Luminyra platform. Your backends ask it to notify someone, a [ward](https://github.com/luminyra/ward) user or a bare address, with a template and its data. bell words the notification in the user's language, honours the user's preferences, and delivers it by email, text message, push notification, in-app inbox, webhook, or a message in WeCom, DingTalk, Feishu, Lark or WeChat. It retries failures and falls back from one channel to another, and keeps a record of every delivery that backends can look up.
 
 - **One call.** `Send` takes the recipient, a template, its data, optionally the channels, and an idempotency key. The same key returns the first notification and sends nothing again, so a retried event handler notifies once.
-- **Five channels.** Email through [dove/smtp](https://github.com/luminyra/dove). Text messages through Aliyun, Tencent Cloud or Twilio, with bell's own standard-library clients, signed as each documents. Push through [beam](https://github.com/luminyra/beam) to the devices that users register with ward, as [lark](https://github.com/luminyra/lark) does. An in-app inbox with unread counts and read marks. And webhooks through [hail](https://github.com/luminyra/hail), for an app that delivers in its own way.
+- **Nine channels.** Email through [dove/smtp](https://github.com/luminyra/dove). Text messages through Aliyun, Tencent Cloud or Twilio, with bell's own standard-library clients, signed as each documents. Push through [beam](https://github.com/luminyra/beam) to the devices that users register with ward, as [lark](https://github.com/luminyra/lark) does. An in-app inbox with unread counts and read marks. And webhooks through [hail](https://github.com/luminyra/hail), for an app that delivers in its own way. Messages to people and groups in WeCom (企业微信), DingTalk (钉钉) and Feishu (飞书) or Lark, and template messages of a WeChat Official Account (微信服务号).
 - **Templates per category and locale.** Texts are TOML files per language, rendered with [glot](https://github.com/luminyra/glot). The language is the sender's choice, else the user's, else the app's.
-- **Preferences.** Users opt out of a category, on one channel or all. Quiet hours in their own time zone hold back push and text messages until morning. Required categories, such as security, ignore both.
+- **Preferences.** Users opt out of a category, on one channel or all. Quiet hours in their own time zone hold back push, text and chat messages until morning. Required categories, such as security, ignore both.
 - **Fallbacks.** A template says which channel takes over when another cannot deliver: push with no device falls back to email, a refused mail to a text.
 - **Reliable.** Notifications and deliveries are stored with a transactional outbox, delivered after commit, and retried with backoff up to `delivery.max_attempts`. Rate limits per recipient or per app, shared across replicas, keep a bug from flooding anyone.
 - **Records.** Every delivery has a state, a reason, its attempts and the provider's ID. Backends read them with `GetNotification`, or hear of them as `delivery.finished` events.
@@ -19,7 +19,7 @@ bell is the notification service of the Luminyra platform. Your backends ask it 
 
 ## Contents
 
-- [Status](#status) · [Quick start](#quick-start) · [Sending](#sending) · [Channels](#channels) · [Templates](#templates) · [Preferences](#preferences) · [Delivery](#delivery)
+- [Status](#status) · [Quick start](#quick-start) · [Sending](#sending) · [Channels](#channels) · [Chat channels](#chat-channels) · [Templates](#templates) · [Preferences](#preferences) · [Delivery](#delivery)
 - [The inbox](#the-inbox) · [Texts for ward](#texts-for-ward) · [Billing notices from till](#billing-notices-from-till) · [Events](#events) · [API](#api) · [Go SDK](#go-sdk) · [Configuration](#configuration) · [Limitations](#limitations) · [Development](#development)
 
 ## Status
@@ -66,7 +66,7 @@ A backend calls `Send` with one of its app's `bk_` keys:
 
 | Field | Meaning |
 |---|---|
-| `recipient` | `userId`, a ward user of the app; or `email` or `phone` (E.164), an address of someone who need not be a user. A user's own addresses come from ward, verified ones only. |
+| `recipient` | `userId`, a ward user of the app; or `email` or `phone` (E.164), an address of someone who need not be a user. A user's own addresses come from ward, verified ones only. For the chat channels, the IDs and groups of [their table](#chat-channels). |
 | `template` | A template of the configuration. Its category decides preferences. |
 | `data` | The values of the template's placeholders: at most 50, 16 KiB in all. |
 | `channels` | Optional: a subset of the channels the template may reach. Empty means the template's. |
@@ -78,7 +78,7 @@ A backend calls `Send` with one of its app's `bk_` keys:
 
 | State | Meaning |
 |---|---|
-| `sent` | The provider took it: the mail server, SMS provider, a push service, or the queue of a webhook. |
+| `sent` | The provider took it: the mail server, SMS provider, a push service, a chat platform, or the queue of a webhook. |
 | `delivered` | In the inbox, the app's webhook answered 2xx, or the SMS provider reported it delivered. |
 | `failed` | Refused (`refused`), every attempt failed (`error`), or the SMS provider reported it undelivered (`undelivered`, with the provider's code). |
 | `skipped` | Not attempted: `opted_out`, `no_address`, `no_devices`, `not_configured`, `unknown_user` or `country_not_allowed`. |
@@ -87,7 +87,7 @@ A backend calls `Send` with one of its app's `bk_` keys:
 
 A `failed`, `skipped` or `expired` delivery starts the template's fallback channel, unless the notification already used it.
 
-A user ward does not have, or has disabled, gets nothing at the addresses ward knows: every channel is `skipped` with `unknown_user`, except email or SMS to an address the notification itself names in `recipient.email` or `recipient.phone`.
+A user ward does not have, or has disabled, gets nothing at the addresses ward knows: every channel is `skipped` with `unknown_user`, except email, SMS or chat to an address the notification itself names, such as `recipient.email`.
 
 ## Channels
 
@@ -98,10 +98,45 @@ A user ward does not have, or has disabled, gets nothing at the addresses ward k
 | `push` | `apps[].push`: APNs, FCM, WNS as in lark, and the app's ward `secret_key` | The push tokens of the user's open sessions, from ward. Tokens a push service no longer takes are unregistered at ward |
 | `inbox` | Nothing | The user's inbox in bell |
 | `webhook` | `apps[].webhook`: `enabled = true`, a URL and `whsec_` secrets. One not enabled gets nothing and is not checked | The app's endpoint gets a `notification` event with the worded texts |
+| `wecom`, `dingtalk`, `feishu`, `wechat` | `apps[].wecom`, `apps[].dingtalk`, `apps[].feishu`, `apps[].wechat`, each with `enabled = true` | What the recipient names; see [below](#chat-channels) |
 
 Aliyun and Tencent Cloud send a provider template with parameters: set the template's `sms.template` to the provider's template ID and `sms.params` to the data keys in order. Twilio sends the worded text.
 
 `apps[].email.security` is `starttls` unless set to `tls` or `none`.
+
+### Chat channels
+
+A chat message goes to a person, by the ID that the caller gives, or to a group through a robot that the app's configuration names. A notification names a person or a group on each channel, not both:
+
+| Channel | Person | Group | Provider |
+|---|---|---|---|
+| `wecom` | `recipient.wecomUserId`, the member's `userid` | `recipient.wecomGroup` | The company's own app: `corp_id`, `agent_id`, `secret`. Groups: message push (group robots) |
+| `dingtalk` | `recipient.dingtalkUserId`, the member's `userId` | `recipient.dingtalkGroup` | The company's own app with a robot: `client_id`, `client_secret`, `robot_code`. Groups: custom robots |
+| `feishu` | `recipient.feishuOpenId`, the member's `open_id` for this app | `recipient.feishuGroup` | The company's own app with a bot: `app_id`, `app_secret`. Groups: custom robots. Lark with its `endpoint` and `accounts_endpoint` |
+| `wechat` | `recipient.wechatOpenid`, else the openid that ward has | None | A verified Official Account with template messages: `app_id`, `app_secret` |
+
+ward knows no WeCom, DingTalk or Feishu IDs, so without a named one these channels are `skipped` with `no_address`, and a fallback takes over. ward does know the WeChat openid of a user who signed in inside WeChat with the same Official Account; with the app's `secret_key`, bell asks for it when the notification may go by `wechat` and names none.
+
+```toml
+[apps.feishu]
+enabled = true
+app_id = "cli_…"
+app_secret = "…"
+
+[apps.feishu.groups.ops]        # recipient.feishuGroup = "ops"
+url = "https://open.feishu.cn/open-apis/bot/v2/hook/…"
+secret = "…"                    # when the robot checks a signature; not for WeCom
+```
+
+- **Texts.** `wecom`, `dingtalk` and `feishu` send the template's `text` part as a plain-text message. A value of the data cannot mention anyone or hide a link: `<`, `>` and `](` in it are rewritten. The text itself may use the platform's tags. A text over the platform's limit (2048 bytes in WeCom, 20 KB to a Feishu robot, 150 KB to a person in Feishu) is refused, so that a fallback sends all of it.
+- **WeChat** words its templates itself: the template's `wechat` setting names one and the data key of each keyword. A `thing` over 20 characters is cut with an ellipsis; another keyword over its limit is refused, as is a missing value.
+- **Preferences.** Opt-outs and quiet hours of `recipient.userId` hold for these channels as for push. A notification that names no user has none.
+- **Access tokens** are kept until shortly before they expire; deliveries at the same time share one request for a token. One that the platform ended early is replaced once within the delivery. Credentials that a platform refuses fail the delivery and are not tried again for a minute, since WeCom blocks an address that keeps trying.
+- **Rate limits** that the platforms document are kept across replicas: 20 messages a minute per robot in WeCom and DingTalk, 5 a second and 100 a minute in Feishu, 30 a minute and 1000 an hour per person in WeCom, 5 a second per person in Feishu. A message over one is tried again later, which counts towards `delivery.max_attempts`. `limits` may set lower ones, which throttle.
+- **Errors.** Busy, rate-limited and network answers are tried again; any other code of the platform, such as an unknown user or a robot's failed security check, ends the delivery as `refused` with the code in its error.
+- **Duplicates.** After a lost answer a message is sent again with the same ID, which Feishu drops for an hour, WeChat for ten minutes, and DingTalk's group robots too.
+
+A robot's URL is its credential: bell keeps it out of its logs, errors and API, which show only the group's name.
 
 ### SMS delivery reports
 
@@ -157,7 +192,7 @@ Each user has preferences, which they set with their ward token and backends set
 
 - `locale`: the language of their notifications.
 - `optOuts`: categories they do not want, on one channel or, without a channel, all.
-- `quietHours` with `timeZone`: push and text messages wait until the hours end. Spans across midnight, such as 22:00 to 07:00, work.
+- `quietHours` with `timeZone`: push, text and chat messages wait until the hours end. Spans across midnight, such as 22:00 to 07:00, work.
 
 <p align="center"><a href="https://images.luminyra.dev/luminyra/github/bell/demo.webp"><img src="https://images.luminyra.dev/luminyra/github/bell/demo.webp" alt="An optional offer arrives at 23:30 during quiet hours from 22:00 to 07:00. Inbox delivery is queued immediately, push waits until 07:00 and email is skipped because the user opted out." width="760"></a></p>
 
@@ -281,7 +316,7 @@ Every setting is in [deploy/bell.toml](deploy/bell.toml) and can be set with a `
 
 | Section | What it sets |
 |---|---|
-| `apps` | Each app: `id`, backend `keys`, ward `secret_key`, `default_locale`, `email`, `sms`, `sms_countries`, `push`, `webhook` |
+| `apps` | Each app: `id`, backend `keys`, ward `secret_key`, `default_locale`, `email`, `sms`, `sms_countries`, `push`, `webhook`, and the chat channels `wecom`, `dingtalk`, `feishu` and `wechat`, off until `enabled` |
 | `auth` | ward's `issuer`, `jwks_url`, and quay's `gateway_secrets` |
 | `till` | Notices of till's events: `enabled`, till's `stream` and `subject_prefix`, the consumer `group`, `events`, `concurrency` |
 | `ward` | ward's gRPC `address` (`host:port`, or `disc:///ward` with `discovery`), its `timeout`, and `texts` for its `sms.url` |
@@ -301,6 +336,10 @@ Calls to ward carry the trace of the request, get `ward.timeout` as their deadli
 
 - Aliyun's and Tencent Cloud's delivery reports are polled, not pushed, so a text can stay `sent` for up to `reports.every` after it arrives; one still unreported after `reports.window` stays `sent`.
 - A notification to a user with no ward `secret_key` for the app gets only the inbox and webhook channels, unless it names an address.
+- WeCom, DingTalk and Feishu reach only the people and groups that a notification names: ward has no IDs of theirs. Chat messages are plain text, without cards or Markdown, and stay `sent`: bell does not ask whether they were read.
+- WeCom, and DingTalk for messages to people, take no ID that drops a repeated message, so one whose answer was lost may arrive twice.
+- A burst far over a group robot's rate limit fails in part: a message is tried again only `delivery.max_attempts` times.
+- WeChat sends template messages only to followers of the account, with templates approved for it. Subscription messages (订阅通知) and mini programs are not supported.
 - Quiet hours delay a delivery when it is planned; changing them later does not move it.
 
 ## Development

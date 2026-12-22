@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"net"
 	"net/netip"
 	"net/url"
@@ -23,10 +24,12 @@ import (
 	"github.com/luminyra/beam/apns"
 	"github.com/luminyra/beam/fcm"
 	"github.com/luminyra/beam/wns"
+	"github.com/luminyra/bell/internal/adapter/chat"
 	"github.com/luminyra/bell/internal/adapter/outbound"
 	"github.com/luminyra/bell/internal/adapter/sms"
 	"github.com/luminyra/bell/internal/adapter/templates"
 	"github.com/luminyra/bell/internal/application/notifications"
+	"github.com/luminyra/bell/internal/domain/notify"
 	tillport "github.com/luminyra/bell/internal/port/till"
 	"github.com/luminyra/cask"
 	"github.com/luminyra/codec/toml"
@@ -105,6 +108,51 @@ type App struct {
 	// Webhook is the app's endpoint, for the webhook channel and the events
 	// it takes. Empty, or not enabled, sends no webhook.
 	Webhook *AppWebhook `toml:"webhook"`
+	// WeCom, DingTalk and Feishu send messages to people and groups of a
+	// company, and WeChat the template messages of an Official Account.
+	// Empty, or not enabled, sends none.
+	WeCom    *chat.WeComConfig    `toml:"wecom"`
+	DingTalk *chat.DingTalkConfig `toml:"dingtalk"`
+	Feishu   *chat.FeishuConfig   `toml:"feishu"`
+	WeChat   *chat.WeChatConfig   `toml:"wechat"`
+}
+
+// chatPlatform is one of an app's chat channels that is enabled.
+type chatPlatform struct {
+	channel  notify.Channel
+	app      notifications.ChatApp
+	validate func() error
+	open     func(chat.Options) (chat.Sender, error)
+}
+
+// chats returns the enabled chat channels of a.
+func (a App) chats() []chatPlatform {
+	var out []chatPlatform
+	if c := a.WeCom; c != nil && c.Enabled {
+		out = append(out, chatPlatform{
+			notify.WeCom, notifications.ChatApp{People: c.People(), Groups: slices.Sorted(maps.Keys(c.Groups))}, c.Validate,
+			func(o chat.Options) (chat.Sender, error) { return chat.NewWeCom(*c, o) },
+		})
+	}
+	if c := a.DingTalk; c != nil && c.Enabled {
+		out = append(out, chatPlatform{
+			notify.DingTalk, notifications.ChatApp{People: c.People(), Groups: slices.Sorted(maps.Keys(c.Groups))}, c.Validate,
+			func(o chat.Options) (chat.Sender, error) { return chat.NewDingTalk(*c, o) },
+		})
+	}
+	if c := a.Feishu; c != nil && c.Enabled {
+		out = append(out, chatPlatform{
+			notify.Feishu, notifications.ChatApp{People: c.People(), Groups: slices.Sorted(maps.Keys(c.Groups))}, c.Validate,
+			func(o chat.Options) (chat.Sender, error) { return chat.NewFeishu(*c, o) },
+		})
+	}
+	if c := a.WeChat; c != nil && c.Enabled {
+		out = append(out, chatPlatform{
+			notify.WeChat, notifications.ChatApp{People: true, Account: c.AppID}, c.Validate,
+			func(o chat.Options) (chat.Sender, error) { return chat.NewWeChat(*c, o) },
+		})
+	}
+	return out
 }
 
 // webhook returns the app's endpoint if it is enabled, else nil.
@@ -497,7 +545,7 @@ func (c *Config) Validate() error {
 	for i, l := range c.Limits {
 		field := at("limits", i)
 		if !l.Channel.Valid() {
-			p.add(field+".channel", "must be email, sms, push, inbox or webhook")
+			p.add(field+".channel", "must be email, sms, push, inbox, webhook, wecom, dingtalk, feishu or wechat")
 		}
 		if l.Per != "recipient" && l.Per != "app" {
 			p.add(field+".per", "must be recipient or app")
@@ -624,6 +672,9 @@ func (c *Config) validateApp(p *problems, field string, a App, seen, keys map[st
 	if push.TTL < 0 {
 		p.add(field+".push.ttl", "must not be negative")
 	}
+	for _, x := range a.chats() {
+		p.check(field+"."+string(x.channel), x.validate())
+	}
 	if w := a.webhook(); w != nil {
 		if u, err := url.Parse(w.URL); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
 			p.add(field+".webhook.url", "must be an http or https URL")
@@ -689,12 +740,17 @@ func (c *Config) templateOptions() templates.Options {
 func (c *Config) apps(o Options) map[string]notifications.App {
 	out := map[string]notifications.App{}
 	for _, a := range c.Apps {
+		chats := map[notify.Channel]notifications.ChatApp{}
+		for _, x := range a.chats() {
+			chats[x.channel] = x.app
+		}
 		out[a.ID] = notifications.App{
 			DefaultLocale: a.DefaultLocale,
 			Email:         a.Email != nil || o.Mailers[a.ID] != nil,
 			SMS:           a.SMS != nil || o.SMS[a.ID] != nil,
 			Push:          a.Push.configured() || o.Push[a.ID] != nil,
 			Webhook:       a.webhook() != nil, SMSCountries: a.SMSCountries,
+			Chats: chats,
 		}
 	}
 	return out

@@ -12,6 +12,7 @@ import (
 	"io/fs"
 	"maps"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -36,6 +37,21 @@ type Template struct {
 	// SMS names the provider's approved template, for Alibaba Cloud and
 	// Tencent Cloud, and the data keys of its parameters, in its order.
 	SMS SMSTemplate `toml:"sms"`
+	// WeChat names the Official Account's template of the wechat channel.
+	WeChat WeChatTemplate `toml:"wechat"`
+}
+
+// WeChatTemplate is a message template of a WeChat Official Account, which
+// words the message itself: bell sends only the values of its keywords.
+type WeChatTemplate struct {
+	// Template is the template's ID in the account.
+	Template string `toml:"template"`
+	// Params are the data keys whose values fill the template, by keyword,
+	// such as thing1.
+	Params map[string]string `toml:"params"`
+	// URL is the data key of the page that the message opens. Empty, or
+	// without a value, opens none.
+	URL string `toml:"url"`
 }
 
 // SMSTemplate is a text template approved by an SMS provider.
@@ -56,12 +72,17 @@ type Category struct {
 
 // The parts of each channel's text, the first of each required.
 var parts = map[notify.Channel][]string{
-	notify.Email:   {"subject", "text"},
-	notify.SMS:     {"text"},
-	notify.Push:    {"title", "body"},
-	notify.Inbox:   {"title", "body"},
-	notify.Webhook: {"title", "body"},
+	notify.Email:    {"subject", "text"},
+	notify.SMS:      {"text"},
+	notify.Push:     {"title", "body"},
+	notify.Inbox:    {"title", "body"},
+	notify.Webhook:  {"title", "body"},
+	notify.WeCom:    {"text"},
+	notify.DingTalk: {"text"},
+	notify.Feishu:   {"text"},
 }
+
+var keyword = regexp.MustCompile(`^[a-z][a-z_]*[0-9]*$`)
 
 // The built-in templates, which word ward's texts and till's billing
 // notices, and their texts in English and Simplified Chinese.
@@ -220,6 +241,17 @@ func (s *Set) check(t Template) []error {
 		if !c.Valid() {
 			continue
 		}
+		if c == notify.WeChat {
+			if t.WeChat.Template == "" {
+				bad("the wechat channel needs wechat.template")
+			}
+			for _, name := range slices.Sorted(maps.Keys(t.WeChat.Params)) {
+				if !keyword.MatchString(name) || t.WeChat.Params[name] == "" {
+					bad("wechat.params: %q must be a keyword such as thing1, with a data key", name)
+				}
+			}
+			continue // the account words its own templates.
+		}
 		required := parts[c][0]
 		if c == notify.Email {
 			if !s.has(def, t.Name+".email.subject") {
@@ -281,7 +313,8 @@ func (s *Set) Locale(tags ...string) string { return s.bundle.For(tags...).Langu
 
 // Content is a template worded for one channel.
 type Content struct {
-	// Subject and Text are an email's; Text is a text message's too.
+	// Subject and Text are an email's; Text is that of a text or chat
+	// message too.
 	Subject string
 	Text    string
 	// HTML is an email's HTML version, when its template has one.
@@ -302,6 +335,9 @@ func (s *Set) Render(locale string, t Template, c notify.Channel, data map[strin
 	params := make(map[string]any, len(data))
 	for k, v := range data {
 		params[k] = v
+	}
+	if c == notify.WeChat {
+		return Content{}, nil
 	}
 	if c == notify.Webhook {
 		// A webhook carries its own words or else the inbox's or push's.
@@ -342,6 +378,13 @@ func (s *Set) Render(locale string, t Template, c notify.Channel, data map[strin
 		}
 	case notify.SMS:
 		out.Text, err = get("text", true)
+	case notify.WeCom, notify.DingTalk, notify.Feishu:
+		// These read tags for mentions and links in a plain text, which a
+		// value must not add.
+		for k, v := range data {
+			params[k] = chatValue.Replace(v)
+		}
+		out.Text, err = get("text", true)
 	default:
 		out.Title, err = get("title", true)
 		if err == nil {
@@ -350,6 +393,10 @@ func (s *Set) Render(locale string, t Template, c notify.Channel, data map[strin
 	}
 	return out, err
 }
+
+// chatValue rewrites what would mention someone, as <@id> and <at> do, or
+// make a link with other words than its address, as <a> and []() do.
+var chatValue = strings.NewReplacer("<", "＜", ">", "＞", "](", "] (")
 
 // lookup returns the text of key in l, or "" for an optional key that
 // neither l's locale nor the default has.

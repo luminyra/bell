@@ -32,6 +32,9 @@ text = "Order {order} shipped."
 title = "Sale"
 body = "Half off."
 
+[order.shipped.feishu]
+text = "Order {order} shipped with {carrier}."
+
 [ward.sms.code.sms]
 text = "{app} code {code}"
 `
@@ -98,6 +101,10 @@ func TestLoadAndRender(t *testing.T) {
 		{"en", notify.Push, shipped, templates.Content{Title: "Order A-1 shipped", Body: "It is on its way."}},
 		{"zh-CN", notify.Push, shipped, templates.Content{Title: "订单 A-1 已发货", Body: "It is on its way."}},
 		{"en", notify.Inbox, shipped, templates.Content{Title: "Order A-1 shipped"}},
+		// No value adds a mention or a link to a chat message.
+		{"en", notify.Feishu, shipped, templates.Content{Text: "Order A-1 shipped with ＜script＞D&L＜/script＞."}},
+		// WeChat words its templates itself.
+		{"en", notify.WeChat, shipped, templates.Content{}},
 		// A webhook takes the inbox's words, or its own.
 		{"en", notify.Webhook, shipped, templates.Content{Title: "Order A-1 shipped"}},
 		{"en", notify.Webhook, templates.Template{Name: "promo.sale"}, templates.Content{Title: "Sale", Body: "Half off."}},
@@ -135,6 +142,12 @@ func TestLoadRejects(t *testing.T) {
 			{Name: "x", Category: "c", Channels: []notify.Channel{"fax"}}}}, `unknown channel "fax"`},
 		"fallback": {templates.Options{Categories: []templates.Category{{Name: "c"}}, Templates: []templates.Template{
 			{Name: "x", Category: "c", Channels: []notify.Channel{notify.Webhook}, Fallback: map[notify.Channel]notify.Channel{notify.Webhook: notify.Webhook}}}}, "another channel"},
+		"wechat": {templates.Options{Categories: []templates.Category{{Name: "c"}}, Templates: []templates.Template{
+			{Name: "x", Category: "c", Channels: []notify.Channel{notify.WeChat}}}}, "wechat.template"},
+		"wechat params": {templates.Options{Categories: []templates.Category{{Name: "c"}}, Templates: []templates.Template{
+			{Name: "x", Category: "c", Channels: []notify.Channel{notify.WeChat}, WeChat: templates.WeChatTemplate{Template: "T", Params: map[string]string{"thing 1": "x"}}}}}, "wechat.params"},
+		"chat texts": {templates.Options{Categories: []templates.Category{{Name: "c"}}, Templates: []templates.Template{
+			{Name: "x", Category: "c", Channels: []notify.Channel{notify.DingTalk}}}}, "lacks x.dingtalk.text"},
 		"loop": {templates.Options{Categories: []templates.Category{{Name: "c"}}, Templates: []templates.Template{
 			{Name: "x", Category: "c", Channels: []notify.Channel{notify.Webhook}, Fallback: map[notify.Channel]notify.Channel{notify.Webhook: notify.Inbox, notify.Inbox: notify.Webhook}}}}, "loop"},
 		"texts": {templates.Options{Categories: []templates.Category{{Name: "c"}}, Templates: []templates.Template{

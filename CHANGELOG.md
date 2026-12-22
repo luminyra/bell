@@ -6,6 +6,20 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Chat channels: `wecom`, `dingtalk` and `feishu` send text messages to a person, by the ID that the recipient names, or to a group through a robot in the app's configuration, signed where the platform signs; `wechat` sends the template messages of a WeChat Official Account to an openid, named or known to ward. They are configured in `apps[].wecom`, `apps[].dingtalk`, `apps[].feishu` and `apps[].wechat`, off until `enabled = true`, and take part in fallbacks, preferences, quiet hours and `limits` as push does. The platforms' own rate limits are kept across replicas.
+- Templates have a `wechat` setting that names the Official Account's template, its keywords and the page it opens.
+- api, sdk: `Recipient` has `wecom_user_id`, `dingtalk_user_id`, `feishu_open_id`, `wechat_openid`, `wecom_group`, `dingtalk_group` and `feishu_group`, `Channel` has `CHANNEL_WECOM`, `CHANNEL_DINGTALK`, `CHANNEL_FEISHU` and `CHANNEL_WECHAT`, and `NotificationData` carries the recipient's.
+
+### Database
+
+An existing database needs, before the new version starts:
+
+```sql
+ALTER TABLE notifications ADD COLUMN chats JSONB NOT NULL DEFAULT '{}';
+```
+
 ## [0.9.2] - 2026-12-22
 
 Released as `v0.9.2`.

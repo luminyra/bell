@@ -23,8 +23,10 @@ package notifications
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
+	"github.com/luminyra/bell/internal/adapter/chat"
 	"github.com/luminyra/bell/internal/adapter/sms"
 	"github.com/luminyra/bell/internal/adapter/templates"
 	"github.com/luminyra/bell/internal/domain/notify"
@@ -103,11 +105,17 @@ type Contact struct {
 	// it.
 	Email string
 	Phone string
+	// WeChat is the user's openid for the app's Official Account, when it
+	// was asked for.
+	WeChat string
 }
 
 // Directory looks users up in ward.
 type Directory interface {
 	Contact(ctx context.Context, app, user string) (Contact, error)
+	// WeChatOpenID returns the openid of user for the Official Account whose
+	// AppID is account, or "" when ward has none.
+	WeChatOpenID(ctx context.Context, app, user, account string) (string, error)
 }
 
 // Senders send on each channel but the inbox. Their errors match ErrRefused
@@ -117,6 +125,8 @@ type Senders interface {
 	Email(ctx context.Context, app, to string, c templates.Content, id string) error
 	SMS(ctx context.Context, app string, m sms.Message) (string, error)
 	Push(ctx context.Context, app, user string, c templates.Content, n notify.Notification) error
+	// Chat sends on one of the chat channels.
+	Chat(ctx context.Context, app string, c notify.Channel, m chat.Message) (string, error)
 	// Webhook queues e for the app's endpoint, in the transaction of ctx.
 	Webhook(ctx context.Context, app string, e hail.Event) error
 }
@@ -142,6 +152,26 @@ type App struct {
 	// SMSCountries, when not empty, are the calling codes, such as +86,
 	// that texts may go to.
 	SMSCountries []string
+	// Chats are the chat channels that are configured.
+	Chats map[notify.Channel]ChatApp
+}
+
+// ChatApp is what the service knows of an app's chat channel.
+type ChatApp struct {
+	// People says that messages can be sent to people.
+	People bool
+	// Groups are the names of the group robots.
+	Groups []string
+	// Account is the AppID of the WeChat Official Account.
+	Account string
+}
+
+// reaches reports whether a can send to c, someone or no one yet.
+func (a ChatApp) reaches(c notify.Chat) bool {
+	if c.Group != "" {
+		return slices.Contains(a.Groups, c.Group)
+	}
+	return a.People
 }
 
 func (a App) has(c notify.Channel) bool {
@@ -154,6 +184,10 @@ func (a App) has(c notify.Channel) bool {
 		return a.Push
 	case notify.Webhook:
 		return a.Webhook
+	}
+	if c.Chat() {
+		_, ok := a.Chats[c]
+		return ok
 	}
 	return true
 }

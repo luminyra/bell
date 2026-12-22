@@ -1,7 +1,7 @@
 // Package channels sends notifications on each channel but the inbox: mail
 // over SMTP with dove/smtp, texts through an SMS provider, push
-// notifications with beam to the devices ward knows of, and webhooks queued
-// in hail.
+// notifications with beam to the devices ward knows of, messages through the
+// chat platforms, and webhooks queued in hail.
 package channels
 
 import (
@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/luminyra/beam"
+	"github.com/luminyra/bell/internal/adapter/chat"
 	"github.com/luminyra/bell/internal/adapter/sms"
 	"github.com/luminyra/bell/internal/adapter/templates"
 	"github.com/luminyra/bell/internal/adapter/ward"
@@ -55,6 +56,8 @@ type App struct {
 	// PushTTL is how long push services keep a notification for an offline
 	// device. Zero is a day.
 	PushTTL time.Duration
+	// Chats send on the chat channels.
+	Chats map[notify.Channel]chat.Sender
 }
 
 // Senders implements notifications.Senders.
@@ -98,6 +101,19 @@ func (s *Senders) SMS(ctx context.Context, app string, m sms.Message) (string, e
 	}
 	id, err := sender.Send(ctx, m)
 	if errors.Is(err, sms.ErrRefused) {
+		return "", fmt.Errorf("%w: %w", notifications.ErrRefused, err)
+	}
+	return id, err
+}
+
+// Chat sends m on c, one of the chat channels.
+func (s *Senders) Chat(ctx context.Context, app string, c notify.Channel, m chat.Message) (string, error) {
+	sender := s.Apps[app].Chats[c]
+	if sender == nil {
+		return "", errNotConfigured
+	}
+	id, err := sender.Send(ctx, m)
+	if errors.Is(err, chat.ErrRefused) {
 		return "", fmt.Errorf("%w: %w", notifications.ErrRefused, err)
 	}
 	return id, err

@@ -13,6 +13,16 @@ import (
 
 var phone = regexp.MustCompile(`^\+[1-9][0-9]{6,14}$`)
 
+// chatID is an ID of a person on a chat channel. It leaves out what WeCom
+// reads as more than one person: @all and a|b.
+var chatID = regexp.MustCompile(`^[A-Za-z0-9_-][A-Za-z0-9_.@-]{0,127}$`)
+
+// chatFields are the fields of the API that name a person on each channel.
+var chatFields = map[notify.Channel]string{
+	notify.WeCom: "recipient.wecom_user_id", notify.DingTalk: "recipient.dingtalk_user_id",
+	notify.Feishu: "recipient.feishu_open_id", notify.WeChat: "recipient.wechat_openid",
+}
+
 // Draft is what a backend asks to send.
 type Draft struct {
 	Recipient      notify.Recipient
@@ -48,8 +58,8 @@ func (c SendNotification) Validate() error {
 	}
 	r := d.Recipient
 	switch {
-	case r.UserID == "" && r.Email == "" && r.Phone == "":
-		return notify.Invalid("recipient", "Name a user, an email address or a phone number.")
+	case r.UserID == "" && r.Email == "" && r.Phone == "" && len(r.Chats) == 0:
+		return notify.Invalid("recipient", "Name a user, an email address, a phone number, or a person or group on a chat channel.")
 	case len(r.UserID) > MaxUserID:
 		return notify.Invalid("recipient.user_id", "The user ID is too long.")
 	case r.Phone != "" && !phone.MatchString(r.Phone):
@@ -66,6 +76,16 @@ func (c SendNotification) Validate() error {
 	if r.Email != "" {
 		if a, err := mail.ParseAddress(r.Email); err != nil || a.Address != r.Email {
 			return notify.Invalid("recipient.email", "The email address is invalid.")
+		}
+	}
+	for _, ch := range notify.Chats {
+		x, ok := r.Chats[ch]
+		switch {
+		case !ok:
+		case x.ID != "" && x.Group != "":
+			return notify.Invalid("recipient."+string(ch)+"_group", "Name a person or a group on a channel, not both.")
+		case x.Group == "" && !chatID.MatchString(x.ID):
+			return notify.Invalid(chatFields[ch], "The ID may have up to 128 letters, digits and the characters _ - . @, and does not start with . or @.")
 		}
 	}
 	size := 0
@@ -95,6 +115,11 @@ func (h sendNotification) Handle(ctx context.Context, c SendNotification) (Sent,
 	for _, ch := range d.Channels {
 		if !slices.Contains(reachable, ch) {
 			return Sent{}, notify.Invalid("channels", "Each channel must be one of the template's.")
+		}
+	}
+	for _, ch := range notify.Chats {
+		if g := d.Recipient.Chats[ch].Group; g != "" && !slices.Contains(s.Apps[c.App].Chats[ch].Groups, g) {
+			return Sent{}, notify.Invalid("recipient."+string(ch)+"_group", "The app has no group robot of that name.")
 		}
 	}
 	n := notify.Notification{

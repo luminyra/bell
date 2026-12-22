@@ -167,11 +167,26 @@ func (s *Service) lookUp(ctx context.Context, n notify.Notification) (recipient,
 	if err != nil {
 		return recipient{}, err
 	}
+	if account := s.Apps[n.App].Chats[notify.WeChat].Account; account != "" && contact.Found && !contact.Disabled &&
+		n.Recipient.Chats[notify.WeChat].Address() == "" && s.uses(n, notify.WeChat) {
+		if contact.WeChat, err = s.Directory.WeChatOpenID(ctx, n.App, user, account); err != nil {
+			return recipient{}, err
+		}
+	}
 	prefs, err := s.Store.Preferences(ctx, n.App, user)
 	if err != nil {
 		return recipient{}, err
 	}
 	return recipient{contact: contact, prefs: prefs}, nil
+}
+
+// uses reports whether n may go on c, as one of its channels or a fallback.
+func (s *Service) uses(n notify.Notification, c notify.Channel) bool {
+	t, _ := s.Templates.Template(n.Template)
+	if len(n.Channels) > 0 {
+		t.Channels = n.Channels
+	}
+	return slices.Contains(s.Templates.Reachable(t), c)
 }
 
 // chain plans a delivery on c and, while one is skipped, its fallbacks,
@@ -213,13 +228,19 @@ func (s *Service) plan(n notify.Notification, who recipient, c notify.Channel, n
 	case notify.SMS:
 		named = n.Recipient.Phone
 		d.Address = cmp.Or(named, who.contact.Phone)
+	case notify.WeChat:
+		named = n.Recipient.Chats[c].Address()
+		d.Address = cmp.Or(named, who.contact.WeChat)
+	case notify.WeCom, notify.DingTalk, notify.Feishu:
+		named = n.Recipient.Chats[c].Address()
+		d.Address = named
 	}
 	switch {
-	case !app.has(c):
+	case !app.has(c), c.Chat() && d.Address != "" && !app.Chats[c].reaches(notify.ChatAt(d.Address)):
 		return skip(notify.ReasonNotConfigured)
 	case user != "" && named == "" && (!who.contact.Found || who.contact.Disabled):
 		return skip(notify.ReasonUnknownUser)
-	case (c == notify.Email || c == notify.SMS) && d.Address == "", c.NeedsUser() && user == "":
+	case (c == notify.Email || c == notify.SMS || c.Chat()) && d.Address == "", c.NeedsUser() && user == "":
 		return skip(notify.ReasonNoAddress)
 	case user != "" && !required && who.prefs.OptedOut(n.Category, c):
 		return skip(notify.ReasonOptedOut)

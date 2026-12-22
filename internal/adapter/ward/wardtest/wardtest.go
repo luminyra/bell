@@ -23,6 +23,8 @@ type User struct {
 	Email, Phone                 string
 	EmailVerified, PhoneVerified bool
 	Disabled                     bool
+	// OpenIDs are the user's openids by the AppID of a WeChat app.
+	OpenIDs map[string]string
 }
 
 // Target is a push target that the fake serves.
@@ -120,6 +122,25 @@ func (s *Server) GetUser(ctx context.Context, r *userv1.GetUserRequest) (*userv1
 		UserId: r.GetUserId(), Email: u.Email, EmailVerified: u.EmailVerified,
 		Phone: u.Phone, PhoneVerified: u.PhoneVerified, Disabled: u.Disabled,
 	}, nil
+}
+
+// ListUserIdentities serves the WeChat identity of a user with openids.
+func (s *Server) ListUserIdentities(ctx context.Context, r *userv1.ListUserIdentitiesRequest) (*userv1.ListUserIdentitiesResponse, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	app, err := s.app(ctx)
+	if err != nil {
+		return nil, err
+	}
+	u, ok := s.users[app+"/"+r.GetUserId()]
+	if !ok {
+		return nil, status.Error(codes.NotFound, "no such user")
+	}
+	out := &userv1.ListUserIdentitiesResponse{Identities: []*userv1.UserIdentity{{Provider: "google", Issuer: "https://accounts.google.com"}}}
+	if len(u.OpenIDs) > 0 {
+		out.Identities = append(out.Identities, &userv1.UserIdentity{Provider: "wechat", Issuer: "https://open.weixin.qq.com", OpenIds: u.OpenIDs})
+	}
+	return out, nil
 }
 
 // ListPushTargets serves the targets of a user.

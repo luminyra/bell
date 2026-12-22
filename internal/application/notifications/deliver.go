@@ -3,7 +3,11 @@ package notifications
 import (
 	"context"
 	"errors"
+	"fmt"
+	"maps"
+	"slices"
 
+	"github.com/luminyra/bell/internal/adapter/chat"
 	"github.com/luminyra/bell/internal/adapter/sms"
 	"github.com/luminyra/bell/internal/adapter/templates"
 	"github.com/luminyra/bell/internal/domain/notify"
@@ -98,6 +102,23 @@ func (h deliverNotification) send(ctx context.Context, n notify.Notification, t 
 			m.Params = append(m.Params, sms.Param{Name: name, Value: n.Data[name]})
 		}
 		id, err := s.Senders.SMS(ctx, n.App, m)
+		d.ProviderID = id
+		return err
+	}
+	if d.Channel.Chat() {
+		to := notify.ChatAt(d.Address)
+		m := chat.Message{ID: d.ID(), To: to.ID, Group: to.Group, Text: c.Text}
+		if d.Channel == notify.WeChat {
+			m.Template, m.URL = t.WeChat.Template, n.Data[t.WeChat.URL]
+			for _, name := range slices.Sorted(maps.Keys(t.WeChat.Params)) {
+				value, ok := n.Data[t.WeChat.Params[name]]
+				if !ok {
+					return fmt.Errorf("%w: the data lacks %s, the value of %s", ErrRefused, t.WeChat.Params[name], name)
+				}
+				m.Params = append(m.Params, chat.Param{Name: name, Value: value})
+			}
+		}
+		id, err := s.Senders.Chat(ctx, n.App, d.Channel, m)
 		d.ProviderID = id
 		return err
 	}

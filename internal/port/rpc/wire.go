@@ -14,6 +14,8 @@ import (
 var channels = map[notify.Channel]bellv1.Channel{
 	notify.Email: bellv1.Channel_CHANNEL_EMAIL, notify.SMS: bellv1.Channel_CHANNEL_SMS, notify.Push: bellv1.Channel_CHANNEL_PUSH,
 	notify.Inbox: bellv1.Channel_CHANNEL_INBOX, notify.Webhook: bellv1.Channel_CHANNEL_WEBHOOK,
+	notify.WeCom: bellv1.Channel_CHANNEL_WECOM, notify.DingTalk: bellv1.Channel_CHANNEL_DINGTALK,
+	notify.Feishu: bellv1.Channel_CHANNEL_FEISHU, notify.WeChat: bellv1.Channel_CHANNEL_WECHAT,
 }
 
 func channelOf(c bellv1.Channel) notify.Channel {
@@ -45,9 +47,37 @@ func timestamp(t time.Time) *timestamppb.Timestamp {
 	return timestamppb.New(t)
 }
 
+func recipientOf(r *bellv1.Recipient) notify.Recipient {
+	out := notify.Recipient{UserID: r.GetUserId(), Email: r.GetEmail(), Phone: r.GetPhone()}
+	for c, x := range map[notify.Channel]notify.Chat{
+		notify.WeCom:    {ID: r.GetWecomUserId(), Group: r.GetWecomGroup()},
+		notify.DingTalk: {ID: r.GetDingtalkUserId(), Group: r.GetDingtalkGroup()},
+		notify.Feishu:   {ID: r.GetFeishuOpenId(), Group: r.GetFeishuGroup()},
+		notify.WeChat:   {ID: r.GetWechatOpenid()},
+	} {
+		if x == (notify.Chat{}) {
+			continue
+		}
+		if out.Chats == nil {
+			out.Chats = map[notify.Channel]notify.Chat{}
+		}
+		out.Chats[c] = x
+	}
+	return out
+}
+
+func recipient(r notify.Recipient) *bellv1.Recipient {
+	wecom, dingtalk, feishu := r.Chats[notify.WeCom], r.Chats[notify.DingTalk], r.Chats[notify.Feishu]
+	return &bellv1.Recipient{
+		UserId: r.UserID, Email: r.Email, Phone: r.Phone,
+		WecomUserId: wecom.ID, DingtalkUserId: dingtalk.ID, FeishuOpenId: feishu.ID, WechatOpenid: r.Chats[notify.WeChat].ID,
+		WecomGroup: wecom.Group, DingtalkGroup: dingtalk.Group, FeishuGroup: feishu.Group,
+	}
+}
+
 func draft(r *bellv1.SendRequest) notifications.Draft {
 	d := notifications.Draft{
-		Recipient: notify.Recipient{UserID: r.GetRecipient().GetUserId(), Email: r.GetRecipient().GetEmail(), Phone: r.GetRecipient().GetPhone()},
+		Recipient: recipientOf(r.GetRecipient()),
 		Template:  r.GetTemplate(), Data: r.GetData(), IdempotencyKey: r.GetIdempotencyKey(), Locale: r.GetLocale(),
 	}
 	for _, c := range r.GetChannels() {
@@ -65,7 +95,7 @@ func draft(r *bellv1.SendRequest) notifications.Draft {
 
 func notificationOf(n notify.Notification) *bellv1.Notification {
 	out := &bellv1.Notification{
-		Id: n.ID, Recipient: &bellv1.Recipient{UserId: n.Recipient.UserID, Email: n.Recipient.Email, Phone: n.Recipient.Phone},
+		Id: n.ID, Recipient: recipient(n.Recipient),
 		Template: n.Template, Category: n.Category, Data: n.Data, Locale: n.Locale, IdempotencyKey: n.IdempotencyKey,
 		State: states[n.State], CreateTime: timestamp(n.CreateTime), ExpireTime: timestamp(n.ExpireTime),
 	}

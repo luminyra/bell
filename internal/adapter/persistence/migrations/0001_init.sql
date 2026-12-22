@@ -1,8 +1,9 @@
 -- bell's schema. Until 1.0 this file changes in place: drop and recreate the
 -- database on upgrade.
 
--- What backends asked to send. user_id, email and phone are the recipient as
--- the request named it; channels are those it asked for, empty for the
+-- What backends asked to send. user_id, email, phone and chats are the
+-- recipient as the request named it, chats a JSON object of {id} or {group}
+-- by chat channel; channels are those it asked for, empty for the
 -- template's. channels is comma-separated.
 CREATE TABLE notifications (
 	id              TEXT        PRIMARY KEY,
@@ -10,6 +11,7 @@ CREATE TABLE notifications (
 	user_id         TEXT        NOT NULL DEFAULT '',
 	email           TEXT        NOT NULL DEFAULT '',
 	phone           TEXT        NOT NULL DEFAULT '',
+	chats           JSONB       NOT NULL DEFAULT '{}',
 	template        TEXT        NOT NULL,
 	category        TEXT        NOT NULL,
 	data            JSONB       NOT NULL DEFAULT '{}',

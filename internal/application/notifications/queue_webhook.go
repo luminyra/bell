@@ -32,10 +32,14 @@ type queueWebhook struct{ s *Service }
 
 func (h queueWebhook) Handle(ctx context.Context, c QueueWebhook) (struct{}, error) {
 	s, n, d := h.s, c.Notification, c.Delivery
+	chats := n.Recipient.Chats
 	payload, err := json.Marshal(event.Message[event.NotificationData]{
 		Type: event.Notification, Timestamp: s.now(),
 		Data: event.NotificationData{
 			AppID: n.App, NotificationID: n.ID, UserID: n.Recipient.UserID, Email: n.Recipient.Email, Phone: n.Recipient.Phone,
+			WeComUserID: chats[notify.WeCom].ID, DingTalkUserID: chats[notify.DingTalk].ID, FeishuOpenID: chats[notify.Feishu].ID,
+			WeChatOpenID: chats[notify.WeChat].ID, WeComGroup: chats[notify.WeCom].Group,
+			DingTalkGroup: chats[notify.DingTalk].Group, FeishuGroup: chats[notify.Feishu].Group,
 			Template: n.Template, Category: n.Category, Locale: n.Locale, Title: c.Content.Title, Body: c.Content.Body, Data: n.Data,
 			CreateTime: n.CreateTime,
 		},

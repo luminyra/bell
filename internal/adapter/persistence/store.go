@@ -34,6 +34,7 @@ type notificationPO struct {
 	UserID         string         `db:"user_id"`
 	Email          string         `db:"email"`
 	Phone          string         `db:"phone"`
+	Chats          []byte         `db:"chats"`
 	Template       string         `db:"template"`
 	Category       string         `db:"category"`
 	Data           []byte         `db:"data"`
@@ -45,7 +46,7 @@ type notificationPO struct {
 	ExpiresAt      sql.NullTime   `db:"expires_at"`
 }
 
-const notificationColumns = "id, app_id, user_id, email, phone, template, category, data, channels, locale, idempotency_key, state, created_at, expires_at"
+const notificationColumns = "id, app_id, user_id, email, phone, chats, template, category, data, channels, locale, idempotency_key, state, created_at, expires_at"
 
 func (po notificationPO) domain() (notify.Notification, error) {
 	n := notify.Notification{
@@ -61,6 +62,9 @@ func (po notificationPO) domain() (notify.Notification, error) {
 			n.Channels = append(n.Channels, notify.Channel(c))
 		}
 	}
+	if err := json.Unmarshal(po.Chats, &n.Recipient.Chats); err != nil {
+		return n, err
+	}
 	if err := json.Unmarshal(po.Data, &n.Data); err != nil {
 		return n, err
 	}
@@ -72,16 +76,21 @@ func (s *Store) CreateNotification(ctx context.Context, n notify.Notification) (
 	if err != nil {
 		return n, false, err
 	}
+	chats, err := json.Marshal(nonNil(n.Recipient.Chats))
+	if err != nil {
+		return n, false, err
+	}
 	channels := make([]string, len(n.Channels))
 	for i, c := range n.Channels {
 		channels[i] = string(c)
 	}
 	result, err := s.db.Exec(ctx, `
 		INSERT INTO notifications (`+notificationColumns+`)
-		VALUES (@id, @app, @user, @email, @phone, @template, @category, @data::jsonb, @channels, @locale, @key, @state, @created, @expires)
+		VALUES (@id, @app, @user, @email, @phone, @chats::jsonb, @template, @category, @data::jsonb, @channels, @locale, @key, @state, @created, @expires)
 		ON CONFLICT (app_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING`,
 		cask.Args{
 			"id": n.ID, "app": n.App, "user": n.Recipient.UserID, "email": n.Recipient.Email, "phone": n.Recipient.Phone,
+			"chats":    string(chats),
 			"template": n.Template, "category": n.Category, "data": string(data), "channels": strings.Join(channels, ","),
 			"locale": n.Locale, "key": sql.NullString{String: n.IdempotencyKey, Valid: n.IdempotencyKey != ""},
 			"state": string(n.State), "created": n.CreateTime, "expires": sql.NullTime{Time: n.ExpireTime, Valid: !n.ExpireTime.IsZero()},
@@ -427,9 +436,9 @@ func (s *Store) Housekeep(ctx context.Context, notificationsBefore, readBefore t
 	return n + m, nil
 }
 
-func nonNil(m map[string]string) map[string]string {
+func nonNil[M ~map[K]V, K comparable, V any](m M) M {
 	if m == nil {
-		return map[string]string{}
+		return M{}
 	}
 	return m
 }

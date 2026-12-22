@@ -25,6 +25,30 @@ secret_key = ""
 push = {}
 # Mail through the Mailpit of compose.yaml, shown on localhost:8025.
 email = { addr = "mailpit:1025", security = "none", from = "Example <noreply@example.com>" }  # security: starttls (the default), tls or none
+# Chat messages, each sent only when enabled: to people of a company through
+# its own app in WeCom, DingTalk and Feishu, to groups through the robots
+# listed by name, and to the followers of a WeChat Official Account.
+#   [apps.wecom]
+#   enabled = true
+#   corp_id = "ww..."
+#   agent_id = 1000002
+#   secret = "..."
+#   groups = { ops = { url = "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=..." } }
+#   [apps.dingtalk]   # endpoint = "https://api.dingtalk.io" for DingTalk International
+#   enabled = true
+#   client_id = "ding..."
+#   client_secret = "..."
+#   robot_code = "ding..."
+#   groups = { ops = { url = "https://api.dingtalk.com/robot/send?access_token=...", secret = "SEC..." } }
+#   [apps.feishu]     # for Lark: endpoint = "https://open.larksuite.com", accounts_endpoint = "https://accounts.larksuite.com"
+#   enabled = true
+#   app_id = "cli_..."
+#   app_secret = "..."
+#   groups = { ops = { url = "https://open.feishu.cn/open-apis/bot/v2/hook/...", secret = "..." } }
+#   [apps.wechat]
+#   enabled = true
+#   app_id = "wx..."
+#   app_secret = "..."
 # The app's endpoint for the webhook channel and the events it takes, sent
 # to and checked only when enabled:
 #   webhook = { enabled = true, url = "https://shop.example.com/hooks/bell", secrets = ["whsec_..."], events = ["delivery.finished", "inbox.created"] }
@@ -64,6 +88,9 @@ categories = [{ name = "orders" }]
 #   category = "orders"
 #   channels = ["inbox", "push"]
 #   fallback = { push = "email" }
+#   # The template of the Official Account, for the wechat channel: the data
+#   # key of each keyword's value, and of the page to open.
+#   wechat = { template = "TEMPLATE_ID", params = { character_string1 = "order" }, url = "link" }
 
 # Rate limits, one table each:
 #   [[limits]]

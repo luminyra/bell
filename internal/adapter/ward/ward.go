@@ -1,6 +1,7 @@
 // Package ward looks users up in ward, the platform's identity service, over
 // its gRPC API with each app's secret key: their verified email addresses
-// and phone numbers, and the push tokens of their open sessions.
+// and phone numbers, their openids for a WeChat Official Account, and the
+// push tokens of their open sessions.
 package ward
 
 import (
@@ -93,6 +94,37 @@ func (c *Client) Contact(ctx context.Context, app, user string) (notifications.C
 		contact.Phone = u.GetPhone()
 	}
 	return contact, nil
+}
+
+// weChatIssuer is the issuer of the identities that ward has of WeChat.
+const weChatIssuer = "https://open.weixin.qq.com"
+
+// WeChatOpenID returns the openid of a user for the Official Account whose
+// AppID is account: ward has it of users who signed in with that account,
+// inside WeChat.
+func (c *Client) WeChatOpenID(ctx context.Context, app, user, account string) (string, error) {
+	if c.api == nil || !c.keyed[app] {
+		return "", nil
+	}
+	a, err := c.api.App(app)
+	if err != nil {
+		return "", err
+	}
+	ctx, cancel := c.bound(ctx)
+	defer cancel()
+	r, err := a.Users.ListUserIdentities(ctx, &userv1.ListUserIdentitiesRequest{UserId: user})
+	if status.Code(err) == codes.NotFound {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	for _, id := range r.GetIdentities() {
+		if openID := id.GetOpenIds()[account]; id.GetIssuer() == weChatIssuer && openID != "" {
+			return openID, nil
+		}
+	}
+	return "", nil
 }
 
 // PushTargets lists the push tokens of a user's open sessions.

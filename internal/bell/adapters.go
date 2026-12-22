@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"os"
+	"time"
 
 	_ "github.com/jackc/pgx/v5/stdlib" // registers pgx
 	"github.com/luminyra/beam"
@@ -14,12 +15,14 @@ import (
 	"github.com/luminyra/beam/wns"
 	"github.com/luminyra/bell/api/event"
 	"github.com/luminyra/bell/internal/adapter/channels"
+	"github.com/luminyra/bell/internal/adapter/chat"
 	"github.com/luminyra/bell/internal/adapter/outbound"
 	"github.com/luminyra/bell/internal/adapter/persistence"
 	"github.com/luminyra/bell/internal/adapter/sms"
 	"github.com/luminyra/bell/internal/adapter/templates"
 	"github.com/luminyra/bell/internal/adapter/ward"
 	"github.com/luminyra/bell/internal/application/notifications"
+	"github.com/luminyra/bell/internal/domain/notify"
 	"github.com/luminyra/cask"
 	"github.com/luminyra/disc"
 	discovery "github.com/luminyra/disc/consul"
@@ -158,7 +161,12 @@ func registerAdapters(c *ioc.Container) {
 	})
 	c.Provide(func(c *ioc.Container) (*channels.Senders, error) {
 		cfg, o, logger := c.Need[Config](), c.Need[Options](), c.Need[*slog.Logger]()
-		apps, err := providers(cfg, o, logger)
+		store := c.Need[*resil.SQLCounterStore]()
+		apps, err := providers(cfg, o, logger, func(name string, limit int, window time.Duration) (chat.Pacer, error) {
+			return resil.NewSharedLimiter(store, "bell.chat."+name, resil.SharedLimiterConfig{Limit: limit, Window: window, OnStoreError: func(err error) {
+				logger.Warn("rate limit counters unavailable; limiting each replica on its own", slog.Any("error", err))
+			}})
+		})
 		if err != nil {
 			return nil, err
 		}
@@ -209,12 +217,19 @@ func registerAdapters(c *ioc.Container) {
 	})
 }
 
-// providers makes each app's mailer, SMS provider and push services, or
-// takes those of o.
-func providers(cfg Config, o Options, logger *slog.Logger) (map[string]channels.App, error) {
+// providers makes each app's mailer, SMS provider, push services and chat
+// platforms, or takes those of o. pacer keeps to the platforms' rate limits.
+func providers(cfg Config, o Options, logger *slog.Logger, pacer func(string, int, time.Duration) (chat.Pacer, error)) (map[string]channels.App, error) {
 	out := map[string]channels.App{}
 	for _, a := range cfg.Apps {
-		app := channels.App{PushTTL: a.Push.TTL}
+		app := channels.App{PushTTL: a.Push.TTL, Chats: map[notify.Channel]chat.Sender{}}
+		for _, x := range a.chats() {
+			sender, err := x.open(chat.Options{Pacer: pacer})
+			if err != nil {
+				return nil, fmt.Errorf("app %s: %s: %w", a.ID, x.channel, err)
+			}
+			app.Chats[x.channel] = sender
+		}
 		switch {
 		case o.Mailers[a.ID] != nil:
 			app.Mailer = o.Mailers[a.ID]

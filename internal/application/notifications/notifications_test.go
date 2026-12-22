@@ -11,6 +11,7 @@ import (
 	"testing/fstest"
 	"time"
 
+	"github.com/luminyra/bell/internal/adapter/chat"
 	"github.com/luminyra/bell/internal/adapter/persistence"
 	"github.com/luminyra/bell/internal/adapter/persistence/dbtest"
 	"github.com/luminyra/bell/internal/adapter/sms"
@@ -71,6 +72,10 @@ type directory struct {
 	contact *notifications.Contact
 }
 
+func (directory) WeChatOpenID(context.Context, string, string, string) (string, error) {
+	return "", nil
+}
+
 func (d directory) Contact(ctx context.Context, _, _ string) (notifications.Contact, error) {
 	if d.t != nil && ctx.Value(inTx{}) != nil {
 		d.t.Error("ward called inside a transaction")
@@ -86,6 +91,9 @@ type senders struct{ err error }
 
 func (s senders) Email(context.Context, string, string, templates.Content, string) error {
 	return s.err
+}
+func (senders) Chat(context.Context, string, notify.Channel, chat.Message) (string, error) {
+	return "", nil
 }
 func (s senders) SMS(_ context.Context, _ string, m sms.Message) (string, error) {
 	if s.err != nil {

@@ -20,17 +20,30 @@ const (
 	Push    Channel = "push"
 	Inbox   Channel = "inbox"
 	Webhook Channel = "webhook"
+	// WeCom, DingTalk and Feishu (or Lark) are messages in the chat of the
+	// recipient's company, to a person or a group.
+	WeCom    Channel = "wecom"
+	DingTalk Channel = "dingtalk"
+	Feishu   Channel = "feishu"
+	// WeChat is a template message of a WeChat Official Account.
+	WeChat Channel = "wechat"
 )
 
 // Channels lists every channel.
-var Channels = []Channel{Email, SMS, Push, Inbox, Webhook}
+var Channels = []Channel{Email, SMS, Push, Inbox, Webhook, WeCom, DingTalk, Feishu, WeChat}
+
+// Chats lists the channels that Recipient.Chats names someone on.
+var Chats = []Channel{WeCom, DingTalk, Feishu, WeChat}
 
 // Valid reports whether c is one of Channels.
 func (c Channel) Valid() bool { return slices.Contains(Channels, c) }
 
 // Intrusive reports whether c interrupts its recipient, so that it waits for
-// the end of quiet hours: push notifications and texts.
-func (c Channel) Intrusive() bool { return c == Push || c == SMS }
+// the end of quiet hours: push notifications, texts and chat messages.
+func (c Channel) Intrusive() bool { return c == Push || c == SMS || c.Chat() }
+
+// Chat reports whether c is one of Chats.
+func (c Channel) Chat() bool { return slices.Contains(Chats, c) }
 
 // NeedsUser reports whether c reaches only a ward user, never a bare
 // address.
@@ -88,11 +101,42 @@ const (
 )
 
 // Recipient is whom a notification is for: a ward user, or a bare email
-// address or phone number.
+// address, phone number or chat.
 type Recipient struct {
 	UserID string
 	Email  string
 	Phone  string
+	// Chats names whom to reach on each of the chat channels.
+	Chats map[Channel]Chat
+}
+
+// Chat is someone on a chat channel: a person or a group.
+type Chat struct {
+	// ID is the person's: a WeCom or DingTalk user ID, a Feishu open_id or a
+	// WeChat openid.
+	ID string `json:"id,omitempty"`
+	// Group is the name of a group robot in the app's configuration.
+	Group string `json:"group,omitempty"`
+}
+
+// groupPrefix begins the address of a group. No ID of a person holds a
+// colon.
+const groupPrefix = "group:"
+
+// Address returns c as the address of a delivery, empty for no one.
+func (c Chat) Address() string {
+	if c.Group != "" {
+		return groupPrefix + c.Group
+	}
+	return c.ID
+}
+
+// ChatAt returns the chat at the address of a delivery.
+func ChatAt(address string) Chat {
+	if group, ok := strings.CutPrefix(address, groupPrefix); ok {
+		return Chat{Group: group}
+	}
+	return Chat{ID: address}
 }
 
 // Notification is something an app's backend asked bell to tell someone.
@@ -129,7 +173,7 @@ type Delivery struct {
 	NotificationID string
 	Channel        Channel
 	State          DeliveryState
-	// Address is the email address or phone number it goes to.
+	// Address is the email address, phone number or chat it goes to.
 	Address    string
 	Reason     string
 	Error      string
@@ -158,8 +202,11 @@ type InboxItem struct {
 }
 
 // Mask hides most of an address, for responses and logs: a***@example.com,
-// +86*******8000.
+// +86*******8000. The name of a group's robot is no one's address and stays.
 func Mask(address string) string {
+	if strings.HasPrefix(address, groupPrefix) {
+		return address
+	}
 	if local, domain, ok := strings.Cut(address, "@"); ok {
 		if local == "" {
 			return "***@" + domain

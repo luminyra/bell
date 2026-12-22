@@ -3,6 +3,7 @@ package bell
 import (
 	"bytes"
 	"encoding/base64"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -105,6 +106,38 @@ func TestDisabledWebhook(t *testing.T) {
 	}
 }
 
+func TestChats(t *testing.T) {
+	all := `wecom = { %[1]s, corp_id = "ww1", agent_id = 1000002, secret = "s", groups = { ops = { url = "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=k" } } }, ` +
+		`dingtalk = { %[1]s, groups = { ops = { url = "https://api.dingtalk.com/robot/send?access_token=t", secret = "SEC1" } } }, ` +
+		`feishu = { %[1]s, app_id = "cli_1", app_secret = "s" }, wechat = { %[1]s, app_id = "wx1", app_secret = "s" }`
+	cfg, err := load(t, app(strings.ReplaceAll(all, "%[1]s", "enabled = true")), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	chats := cfg.apps(Options{})["shop"].Chats
+	if len(chats) != 4 || !chats["wecom"].People || len(chats["wecom"].Groups) != 1 || chats["dingtalk"].People || chats["dingtalk"].Groups[0] != "ops" ||
+		!chats["feishu"].People || chats["wechat"].Account != "wx1" {
+		t.Errorf("chats: %+v", chats)
+	}
+	senders, err := providers(cfg, Options{}, slog.New(slog.DiscardHandler), nil)
+	if err != nil || len(senders["shop"].Chats) != 4 {
+		t.Errorf("senders: %+v %v", senders, err)
+	}
+	// Off by default, when nothing of them is checked.
+	for _, off := range []string{strings.ReplaceAll(all, "%[1]s", "enabled = false"), `wecom = {}, dingtalk = { client_id = "x" }, feishu = {}, wechat = {}`} {
+		cfg, err := load(t, app(off), nil)
+		if err != nil || len(cfg.apps(Options{})["shop"].Chats) != 0 {
+			t.Errorf("disabled: %v", err)
+		}
+	}
+	// No secret is shown.
+	for _, on := range []string{`wecom = { enabled = true, groups = { ops = { url = "http://example.com/topsecret" } } }`} {
+		if _, err := load(t, app(on), nil); err == nil || strings.Contains(err.Error(), "topsecret") {
+			t.Errorf("a robot's URL shown: %v", err)
+		}
+	}
+}
+
 func TestValidate(t *testing.T) {
 	secret := hail.NewSecret().Encode()
 	gateway := base64.StdEncoding.EncodeToString([]byte(strings.Repeat("g", 32)))
@@ -160,6 +193,10 @@ events = { enabled = true }
 		"fcm":               {app(`push = { fcm = {} }`), "apps[0].push.fcm"},
 		"wns":               {app(`push = { wns = {} }`), "apps[0].push.wns"},
 		"ttl":               {app(`push = { ttl = "-1s" }`), "apps[0].push.ttl"},
+		"wecom":             {app(`wecom = { enabled = true }`), "apps[0].wecom"},
+		"dingtalk":          {app(`dingtalk = { enabled = true, client_id = "x" }`), "apps[0].dingtalk"},
+		"feishu":            {app(`feishu = { enabled = true, app_id = "x" }`), "apps[0].feishu"},
+		"wechat":            {app(`wechat = { enabled = true, app_id = "x" }`), "apps[0].wechat"},
 		"webhook url":       {app(`webhook = { enabled = true, url = "ftp://x", secrets = ["` + secret + `"] }`), "apps[0].webhook.url"},
 		"webhook secrets":   {app(`webhook = { enabled = true, url = "https://x" }`), "apps[0].webhook.secrets"},
 		"webhook secret":    {app(`webhook = { enabled = true, url = "https://x", secrets = ["nope"] }`), "apps[0].webhook.secrets[0]"},
