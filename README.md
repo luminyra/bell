@@ -34,7 +34,8 @@ go install github.com/luminyra/bell/cmd/bell@latest
 | Module | What it is |
 |---|---|
 | `github.com/luminyra/bell` | The service |
-| [`github.com/luminyra/bell/api`](api) | The protobuf API, its Go bindings, and the event types in `api/event` |
+| [`github.com/luminyra/bell/api`](api) | The protobuf API and its Go bindings |
+| [`github.com/luminyra/bell/event`](event) | The events bell sends, for services that decode them without the SDK or gRPC |
 | [`github.com/luminyra/bell/sdk`](sdk) | The Go client and event receivers, package `bell` |
 
 ## Quick start
@@ -320,7 +321,7 @@ Amounts are written in the currency's major unit, as Stripe counts its decimals:
 | `delivery.finished` | A delivery reached its final state |
 | `notification` | A notification for the app's webhook channel (webhook only) |
 
-With `events.enabled`, bell publishes them to NATS JetStream on `bell.events.<app>.<type>` in the `BELL_EVENTS` stream, which it creates, staged with the change in the same transaction. Each message carries the headers `Bell-Event-Type`, `Bell-App-Id` and `Bell-User-Id` besides dove's `Dove-Id`, the event's ID, and `Dove-Key`, the app and the user. An app's webhook takes the types in `apps[].webhook.events`, such as `[delivery.finished, "inbox.*"]`. The types are in [`github.com/luminyra/bell/api/event`](api/event).
+With `events.enabled`, bell publishes them to NATS JetStream on `bell.events.<app>.<type>` in the `BELL_EVENTS` stream, which it creates, staged with the change in the same transaction. Each message carries the headers `Bell-Event-Type`, `Bell-App-Id` and `Bell-User-Id` besides dove's `Dove-Id`, the event's ID, and `Dove-Key`, the app and the user. An app's webhook takes the types in `apps[].webhook.events`, such as `[delivery.finished, "inbox.*"]`. The types are in [`github.com/luminyra/bell/event`](event).
 
 ## The console
 

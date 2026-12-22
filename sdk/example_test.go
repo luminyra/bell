@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/luminyra/bell/api/event"
+	"github.com/luminyra/bell/event"
 	bell "github.com/luminyra/bell/sdk"
 )
 

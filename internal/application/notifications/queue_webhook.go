@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/luminyra/bell/api/event"
+	"github.com/luminyra/bell/event"
 	"github.com/luminyra/bell/internal/adapter/templates"
 	"github.com/luminyra/bell/internal/domain/notify"
 	"github.com/luminyra/hail"

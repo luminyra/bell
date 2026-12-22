@@ -9,7 +9,7 @@ import (
 	"time"
 
 	_ "github.com/jackc/pgx/v5/stdlib" // registers pgx
-	"github.com/luminyra/bell/api/event"
+	"github.com/luminyra/bell/event"
 	"github.com/luminyra/bell/internal/adapter/channels"
 	"github.com/luminyra/bell/internal/adapter/chat"
 	"github.com/luminyra/bell/internal/adapter/outbound"

@@ -25,8 +25,8 @@ import (
 	"time"
 
 	"github.com/luminyra/beam"
-	"github.com/luminyra/bell/api/event"
 	bellv1 "github.com/luminyra/bell/api/gen/go/bell/v1"
+	"github.com/luminyra/bell/event"
 	"github.com/luminyra/bell/internal/adapter/channels"
 	"github.com/luminyra/bell/internal/adapter/sms"
 	"github.com/luminyra/bell/internal/adapter/ward/wardtest"

@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/luminyra/bell/api/event"
 	adminv1 "github.com/luminyra/bell/api/gen/go/bell/admin/v1"
 	bellv1 "github.com/luminyra/bell/api/gen/go/bell/v1"
+	"github.com/luminyra/bell/event"
 	"github.com/luminyra/bell/internal/adapter/channels"
 	"github.com/luminyra/bell/internal/adapter/outbound"
 	"github.com/luminyra/bell/internal/adapter/persistence/migrations"

@@ -22,6 +22,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The event types are a module of their own, [`github.com/luminyra/bell/event`](event), which needs neither gRPC nor protobuf. `api/event` keeps the same names, deprecated. `event.Type`, `event.Message` and `event.ErrMalformed` are those of dove's envelope module, so errors now read `malformed event body` without `bell/event:`.
 - sdk: `Webhook` answers 204 to a signed event that does not decode and logs `webhook dropped`; it answered 500, and bell sent the event again for a day. Its logs name `source=bell`, a function's failure as `webhook failed`, and at the debug level why a request did not verify.
 
 ### Fixed

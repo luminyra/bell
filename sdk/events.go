@@ -2,12 +2,11 @@ package bell
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
 	"fmt"
 
-	"github.com/luminyra/bell/api/event"
+	"github.com/luminyra/bell/event"
 	"github.com/luminyra/dove"
+	"github.com/luminyra/dove/envelope"
 )
 
 // Events are the functions told of what bell sends, by webhook or over NATS:
@@ -32,7 +31,7 @@ type Events struct {
 }
 
 // Handle gives the event of body, whose ID is id, to the function of its
-// type. A body that is not an event is an error.
+// type. A body that is not an event is an error matching event.ErrMalformed.
 func (e Events) Handle(ctx context.Context, id string, body []byte) error {
 	t, err := event.TypeOf(body)
 	if err != nil {
@@ -40,43 +39,21 @@ func (e Events) Handle(ctx context.Context, id string, body []byte) error {
 	}
 	switch t {
 	case event.InboxCreated:
-		return deliver(ctx, id, body, e.InboxCreated)
+		return envelope.Deliver(ctx, id, body, e.InboxCreated)
 	case event.InboxRead:
-		return deliver(ctx, id, body, e.InboxRead)
+		return envelope.Deliver(ctx, id, body, e.InboxRead)
 	case event.DeliveryFinished:
-		return deliver(ctx, id, body, e.DeliveryFinished)
+		return envelope.Deliver(ctx, id, body, e.DeliveryFinished)
 	case event.Notification:
-		return deliver(ctx, id, body, e.Notification)
+		return envelope.Deliver(ctx, id, body, e.Notification)
 	}
 	return nil
-}
-
-func deliver[D any](ctx context.Context, id string, body []byte, fn func(context.Context, event.Message[D]) error) error {
-	if fn == nil {
-		return nil
-	}
-	m, err := event.Decode[D](id, body)
-	if err != nil {
-		return fmt.Errorf("bell: %w", err)
-	}
-	return fn(ctx, m)
 }
 
 // Dove returns a dove handler of the events bell publishes to NATS, whose
 // message ID is the event's ID. A body that is not an event can never be
 // handled, so its error is marked dove.Permanent.
-func (e Events) Dove() dove.Handler {
-	return func(ctx context.Context, m dove.Message) error {
-		if !json.Valid(m.Payload) {
-			return dove.Permanent(errors.New("bell: event body is not JSON"))
-		}
-		err := e.Handle(ctx, m.ID, m.Payload)
-		if errors.Is(err, event.ErrMalformed) {
-			return dove.Permanent(err)
-		}
-		return err
-	}
-}
+func (e Events) Dove() dove.Handler { return dove.EventHandler(e.Handle, event.ErrMalformed) }
 
 // NewConsumer returns a consumer that gives the events of src to e, such as
 // a subscription of dove/nats to Subjects("", app). Start it, or run it with

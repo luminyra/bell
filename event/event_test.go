@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/luminyra/bell/api/event"
+	"github.com/luminyra/bell/event"
 )
 
 func TestSubjects(t *testing.T) {

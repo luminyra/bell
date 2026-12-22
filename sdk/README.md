@@ -23,7 +23,7 @@ import bell "github.com/luminyra/bell/sdk"
 | Read and change a user's preferences | `Client.Preferences`, `Client.SetPreferences` |
 | Receive events | `Events` with `Webhook` (HTTP, Standard Webhooks signatures) or `Events.Dove`, `NewConsumer`, `Subjects` (NATS) |
 
-The event types are in [`github.com/luminyra/bell/api/event`](../api/event).
+The event types are in [`github.com/luminyra/bell/event`](../event).
 
 ```go
 client, err := bell.Dial(bell.ClientConfig{Address: "bell.internal:9090", Key: os.Getenv("BELL_KEY")})
