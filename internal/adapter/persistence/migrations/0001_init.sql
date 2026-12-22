@@ -58,6 +58,7 @@ CREATE TABLE deliveries (
 CREATE INDEX deliveries_notification ON deliveries (notification_id, created_at, id);
 -- Texts that wait for the provider's delivery report.
 CREATE INDEX deliveries_reports ON deliveries (provider_id) WHERE channel = 'sms' AND state = 'sent';
+CREATE INDEX deliveries_waiting ON deliveries (updated_at, id) WHERE channel = 'sms' AND state = 'sent';
 -- A delivery is sent again once.
 CREATE UNIQUE INDEX deliveries_resend ON deliveries (resend_of) WHERE resend_of <> '';
 -- The console counts deliveries by time and finds them by address.
