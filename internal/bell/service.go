@@ -40,7 +40,6 @@ import (
 	"github.com/luminyra/trans"
 	"github.com/luminyra/trans/rest"
 	"github.com/luminyra/trans/rpc/mw"
-	"github.com/luminyra/wake"
 	wardsdk "github.com/luminyra/ward/sdk"
 	"github.com/nats-io/nats.go/jetstream"
 )
@@ -111,35 +110,12 @@ func registerService(c *ioc.Container) {
 		if err != nil {
 			return nil, err
 		}
-		counters := c.Need[*resil.SQLCounterStore]()
 		lifecycle.Add(
 			srv.Hook("migrations", func(ctx context.Context) error { return db.Migrate(ctx, migrations.FS) }, nil),
 			srv.Serve("relay", newRelay(c)),
 			srv.Serve("webhooks", dispatcher),
-			srv.Worker("housekeeping", func(ctx context.Context) error {
-				return housekeep(ctx, cfg.Retention, logger, func(ctx context.Context) error {
-					if _, err := service.Housekeep(ctx, cfg.Retention.Notifications, cfg.Retention.ReadInbox); err != nil {
-						return err
-					}
-					if _, err := c.Need[*wake.Recorder]().Retain(ctx, func(string) time.Duration { return cfg.Retention.Audit }); err != nil {
-						return err
-					}
-					_, err := counters.DeleteExpired(ctx)
-					return err
-				})
-			}),
+			srv.Worker("jobs", newJobs(c).run),
 		)
-		if pollers := smsPollers(cfg, c.Need[*channels.Senders]()); len(pollers) > 0 {
-			lifecycle.Add(srv.Worker("sms-reports", func(ctx context.Context) error {
-				return every(ctx, cfg.Reports.Every, func(ctx context.Context) {
-					for app, p := range pollers {
-						if _, err := service.PollSMS(ctx, app, p, cfg.Reports.Window, cfg.Reports.Batch); err != nil {
-							logger.WarnContext(ctx, "sms reports not polled", slog.String("app", app), slog.Any("error", err))
-						}
-					}
-				})
-			}))
-		}
 		if cfg.Events.Enabled || cfg.Till.Enabled {
 			nc := c.Need[natsConn]()
 			lifecycle.Check("nats", func(context.Context) error {
@@ -217,20 +193,6 @@ func smsPollers(cfg Config, senders *channels.Senders) map[string]sms.Poller {
 		out[a.ID] = p
 	}
 	return out
-}
-
-// every runs fn every so often until ctx ends.
-func every(ctx context.Context, d time.Duration, fn func(context.Context)) error {
-	ticker := time.NewTicker(d)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-ticker.C:
-			fn(ctx)
-		}
-	}
 }
 
 // newServer serves bell's API over gRPC and HTTP/JSON.
@@ -399,20 +361,4 @@ func newDispatcher(c *ioc.Container) (*hail.Dispatcher, error) {
 			}
 		}),
 	})
-}
-
-// housekeep runs clean every so often until ctx ends.
-func housekeep(ctx context.Context, r Retention, logger *slog.Logger, clean func(context.Context) error) error {
-	ticker := time.NewTicker(r.Every)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-ticker.C:
-			if err := clean(ctx); err != nil {
-				logger.Warn("old records not deleted", slog.Any("error", err))
-			}
-		}
-	}
 }

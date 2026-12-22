@@ -25,6 +25,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The event types are a module of their own, [`github.com/luminyra/bell/event`](event), which needs neither gRPC nor protobuf. `api/event` keeps the same names, deprecated. `event.Type`, `event.Message` and `event.ErrMalformed` are those of dove's envelope module, so errors now read `malformed event body` without `bell/event:`.
 - sdk: `Webhook` answers 204 to a signed event that does not decode and logs `webhook dropped`; it answered 500, and bell sent the event again for a day. Its logs name `source=bell`, a function's failure as `webhook failed`, and at the debug level why a request did not verify.
 - The logs of ward's texts name `source=ward` and the webhook's `id`, which was `webhook_id`. A malformed text is logged as `webhook dropped` at the error level, and one that could not be stored as `webhook failed`. The answers to ward are the same.
+- Housekeeping and the polls of SMS reports run on `tick`: they have spans and metrics, `bell.housekeeping` and `bell.sms-reports`, and a panic in one no longer ends bell. A failure is logged as `scheduled job failed` at the error level, where it was `old records not deleted` or `sms reports not polled`, a warning.
 - The logs of the consumer of till's events are dove's: `subscribed`, and its errors while the stream is missing.
 
 ### Fixed
