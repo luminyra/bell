@@ -1,6 +1,6 @@
 # bell/api
 
-The API of [bell](https://github.com/luminyra/bell): the protobuf definitions in [proto/bell/v1](proto/bell/v1) and their Go, gRPC and trans bindings in `gen/go/bell/v1`. `event` holds deprecated names for the module [bell/event](../event), the events bell sends.
+The API of [bell](https://github.com/luminyra/bell): the protobuf definitions in [proto/bell/v1](proto/bell/v1) and their Go, gRPC and trans bindings in `gen/go/bell/v1`. The events bell sends are in the module [bell/event](../event).
 
 ```sh
 go get github.com/luminyra/bell/api
