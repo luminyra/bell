@@ -7,6 +7,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/luminyra/dial"
 )
 
 // locations caches the zones that location loaded, by name.
@@ -118,38 +120,26 @@ func (p Preferences) OptedOut(category string, c Channel) bool {
 }
 
 // QuietUntil returns when the user's quiet hours end, if now is within
-// them, and the zero time if it is not.
+// them, and the zero time if it is not. The clock on the user's wall decides,
+// also on the nights on which it changes: hours that end at a skipped time
+// end at the change, and an hour that is repeated is quiet both times.
 func (p Preferences) QuietUntil(now time.Time) time.Time {
 	start, ok1 := clock(p.Quiet.Start)
 	end, ok2 := clock(p.Quiet.End)
-	if !ok1 || !ok2 || start == end {
+	if !ok1 || !ok2 {
 		return time.Time{}
 	}
-	loc := location(p.TimeZone)
-	local := now.In(loc)
-	midnight := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, loc)
-	minute := local.Hour()*60 + local.Minute()
-	at := func(day, m int) time.Time {
-		return time.Date(midnight.Year(), midnight.Month(), midnight.Day()+day, m/60, m%60, 0, 0, loc)
-	}
-	if start < end {
-		if minute >= start && minute < end {
-			return at(0, end)
-		}
+	w, err := dial.NewWindow(dial.Span{Start: start, End: end}, location(p.TimeZone))
+	if err != nil { // The start is the end, which is no quiet hours.
 		return time.Time{}
 	}
-	// The span crosses midnight.
-	switch {
-	case minute >= start:
-		return at(1, end)
-	case minute < end:
-		return at(0, end)
-	}
-	return time.Time{}
+	return w.OpenUntil(now)
 }
 
-// clock parses HH:MM into minutes after midnight.
-func clock(s string) (int, bool) {
+// clock parses HH:MM. It stays apart from [dial.ParseClock], which takes
+// 24:00 too and refuses the signs, as in +7:30, that saved preferences may
+// have.
+func clock(s string) (dial.Clock, bool) {
 	h, m, ok := strings.Cut(s, ":")
 	if !ok || len(h) != 2 || len(m) != 2 {
 		return 0, false
@@ -159,5 +149,5 @@ func clock(s string) (int, bool) {
 	if err1 != nil || err2 != nil || hh < 0 || hh > 23 || mm < 0 || mm > 59 {
 		return 0, false
 	}
-	return hh*60 + mm, true
+	return dial.Clock(hh*60 + mm), true
 }

@@ -31,6 +31,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Quiet hours hold on the nights on which the clocks change, computed by `dial`. In New York, 22:00 to 02:30 ended at 01:30 on the night that skips 02:00, and an end in the hour that is repeated in autumn was found in the first pass during the second, so that the notification went out at once. In zones that change at midnight, such as Havana's, quiet hours of the whole day after the change in spring were taken to have ended the day before. On all other days nothing changes, and neither do the hours that users have saved or the times that are accepted.
 - `Send` with an idempotency key that was used before returns the first notification also when its template, or a channel or group robot that the call names, is gone since. It was refused.
 - A text that a template and its data would make larger than 1 MiB is refused, not worded in memory.
 - sdk: a call whose context already carries an authorization, such as a user's ward token, sends the app's key in its place and acts for the user its arguments name. It sent both, which bell refuses. The caller's context is unchanged.

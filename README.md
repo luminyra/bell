@@ -235,7 +235,7 @@ Each user has preferences, which they set with their ward token and backends set
 
 - `locale`: the language of their notifications.
 - `optOuts`: categories they do not want, on one channel or, without a channel, all.
-- `quietHours` with `timeZone`: push, text and chat messages wait until the hours end. Spans across midnight, such as 22:00 to 07:00, work.
+- `quietHours` with `timeZone`: push, text and chat messages wait until the hours end. Spans across midnight, such as 22:00 to 07:00, work. The user's wall clock decides, also when it changes for daylight saving time: hours that end at a skipped time end at the change, and an hour that is repeated is quiet both times.
 
 <p align="center"><a href="https://images.luminyra.dev/luminyra/github/bell/demo.webp"><img src="https://images.luminyra.dev/luminyra/github/bell/demo.webp" alt="An optional offer arrives at 23:30 during quiet hours from 22:00 to 07:00. Inbox delivery is queued immediately, push waits until 07:00 and email is skipped because the user opted out." width="760"></a></p>
 
