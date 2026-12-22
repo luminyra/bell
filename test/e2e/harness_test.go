@@ -28,11 +28,11 @@ import (
 	"github.com/luminyra/bell/api/event"
 	bellv1 "github.com/luminyra/bell/api/gen/go/bell/v1"
 	"github.com/luminyra/bell/internal/adapter/channels"
-	"github.com/luminyra/bell/internal/adapter/persistence/dbtest"
 	"github.com/luminyra/bell/internal/adapter/sms"
 	"github.com/luminyra/bell/internal/adapter/ward/wardtest"
 	"github.com/luminyra/bell/internal/bell"
 	bellsdk "github.com/luminyra/bell/sdk"
+	"github.com/luminyra/cask/casktest"
 	"github.com/luminyra/dove"
 	"github.com/luminyra/dove/smtp"
 	"github.com/luminyra/hail"
@@ -470,7 +470,7 @@ level = "debug"
 [lifecycle]
 shutdown_timeout = "10s"
 
-%[15]s`, appID, key, secretKey, hooks.URL, hookSecret.Encode(), issuer, jwks.URL, e.ward.Addr, e.textKey.Encode(), texts, dbtest.URL(t), natsURL, e.chat.URL, adminKey, more)
+%[15]s`, appID, key, secretKey, hooks.URL, hookSecret.Encode(), issuer, jwks.URL, e.ward.Addr, e.textKey.Encode(), texts, casktest.URL(t, "BELL_TEST_DATABASE_URL"), natsURL, e.chat.URL, adminKey, more)
 	path := filepath.Join(dir, "bell.toml")
 	if err := os.WriteFile(path, []byte(config), 0o600); err != nil {
 		t.Fatal(err)

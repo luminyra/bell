@@ -15,13 +15,13 @@ import (
 	"github.com/luminyra/bell/internal/adapter/chat"
 	"github.com/luminyra/bell/internal/adapter/outbound"
 	"github.com/luminyra/bell/internal/adapter/persistence"
-	"github.com/luminyra/bell/internal/adapter/persistence/dbtest"
 	"github.com/luminyra/bell/internal/adapter/persistence/migrations"
 	"github.com/luminyra/bell/internal/adapter/sms"
 	"github.com/luminyra/bell/internal/adapter/templates"
 	"github.com/luminyra/bell/internal/application/notifications"
 	"github.com/luminyra/bell/internal/domain/notify"
 	"github.com/luminyra/cask"
+	"github.com/luminyra/cask/casktest"
 	"github.com/luminyra/dove"
 	"github.com/luminyra/dove/outbox"
 	"github.com/luminyra/hail"
@@ -81,7 +81,7 @@ type fixture struct {
 
 func setup(t *testing.T, events bool) fixture {
 	t.Helper()
-	db := dbtest.DB(t)
+	db := casktest.Open(t, "BELL_TEST_DATABASE_URL", migrations.FS)
 	work, err := outbox.New(db.Pool(), outbox.Config{Table: "bell_outbox", Dialect: outbox.Postgres})
 	if err != nil {
 		t.Fatal(err)

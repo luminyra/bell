@@ -12,7 +12,6 @@ import (
 
 	"github.com/luminyra/bell/internal/adapter/chat"
 	"github.com/luminyra/bell/internal/adapter/persistence"
-	"github.com/luminyra/bell/internal/adapter/persistence/dbtest"
 	"github.com/luminyra/bell/internal/adapter/persistence/migrations"
 	"github.com/luminyra/bell/internal/adapter/sms"
 	"github.com/luminyra/bell/internal/adapter/templates"
@@ -20,6 +19,7 @@ import (
 	"github.com/luminyra/bell/internal/application/console"
 	"github.com/luminyra/bell/internal/application/notifications"
 	"github.com/luminyra/bell/internal/domain/notify"
+	"github.com/luminyra/cask/casktest"
 	"github.com/luminyra/hail"
 	"github.com/luminyra/wake"
 )
@@ -57,7 +57,7 @@ type limiter struct{ held bool }
 func (l *limiter) Allow(context.Context, string, notify.Channel, string) bool { return !l.held }
 
 func TestSendTest(t *testing.T) {
-	db := dbtest.DB(t)
+	db := casktest.Open(t, "BELL_TEST_DATABASE_URL", migrations.FS)
 	store := persistence.New(db)
 	trail, err := wake.NewSQL(db, wake.SQLConfig{Table: "bell_audit"})
 	if err != nil {

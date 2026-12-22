@@ -12,10 +12,11 @@ import (
 	"testing/fstest"
 
 	"github.com/luminyra/bell/internal/adapter/persistence"
-	"github.com/luminyra/bell/internal/adapter/persistence/dbtest"
+	"github.com/luminyra/bell/internal/adapter/persistence/migrations"
 	"github.com/luminyra/bell/internal/adapter/templates"
 	"github.com/luminyra/bell/internal/application/catalog"
 	"github.com/luminyra/bell/internal/domain/notify"
+	"github.com/luminyra/cask/casktest"
 )
 
 // replicas returns n services on one database, each with its own memory.
@@ -28,7 +29,7 @@ func replicas(t *testing.T, n int) []*catalog.Service {
 	if err != nil {
 		t.Fatal(err)
 	}
-	store := persistence.New(dbtest.DB(t))
+	store := persistence.New(casktest.Open(t, "BELL_TEST_DATABASE_URL", migrations.FS))
 	out := make([]*catalog.Service, n)
 	for i := range out {
 		out[i] = &catalog.Service{Store: store, Files: files}

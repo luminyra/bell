@@ -13,11 +13,12 @@ import (
 
 	"github.com/luminyra/bell/internal/adapter/chat"
 	"github.com/luminyra/bell/internal/adapter/persistence"
-	"github.com/luminyra/bell/internal/adapter/persistence/dbtest"
+	"github.com/luminyra/bell/internal/adapter/persistence/migrations"
 	"github.com/luminyra/bell/internal/adapter/sms"
 	"github.com/luminyra/bell/internal/adapter/templates"
 	"github.com/luminyra/bell/internal/application/notifications"
 	"github.com/luminyra/bell/internal/domain/notify"
+	"github.com/luminyra/cask/casktest"
 	"github.com/luminyra/dove"
 	"github.com/luminyra/hail"
 	"github.com/luminyra/writ"
@@ -118,7 +119,7 @@ func setup(t *testing.T) (*notifications.Service, *staged) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	st, store := &staged{}, persistence.New(dbtest.DB(t))
+	st, store := &staged{}, persistence.New(casktest.Open(t, "BELL_TEST_DATABASE_URL", migrations.FS))
 	commit := st.commit(store)
 	return &notifications.Service{
 		Store: store, Directory: directory{t: t}, Senders: senders{}, Templates: set,
