@@ -127,6 +127,18 @@ func TestClient(t *testing.T) {
 	if r := expect("Send", "").(*bellv1.SendRequest); r.GetIdempotencyKey() != "k" || !r.GetExpireTime().AsTime().Equal(expire.Truncate(time.Nanosecond)) || len(r.GetChannels()) != 2 {
 		t.Errorf("Send: %v", r)
 	}
+	if _, _, err := client.Send(ctx, bell.Message{Template: "t", WeComUserID: "z", DingTalkUserID: "m", FeishuOpenID: "ou", WeChatOpenID: "o"}); err != nil {
+		t.Fatal(err)
+	}
+	if r := expect("Send", "").(*bellv1.SendRequest).GetRecipient(); r.GetWecomUserId() != "z" || r.GetDingtalkUserId() != "m" || r.GetFeishuOpenId() != "ou" || r.GetWechatOpenid() != "o" {
+		t.Errorf("people: %v", r)
+	}
+	if _, _, err := client.Send(ctx, bell.Message{Template: "t", WeComGroup: "a", DingTalkGroup: "b", FeishuGroup: "c", Channels: []bell.Channel{bell.ChannelWeCom, bell.ChannelDingTalk, bell.ChannelFeishu}}); err != nil {
+		t.Fatal(err)
+	}
+	if r := expect("Send", "").(*bellv1.SendRequest).GetRecipient(); r.GetWecomGroup() != "a" || r.GetDingtalkGroup() != "b" || r.GetFeishuGroup() != "c" {
+		t.Errorf("groups: %v", r)
+	}
 	if n, err := client.Notification(ctx, "n-2"); err != nil || n.GetId() != "n-2" {
 		t.Error(n, err)
 	}

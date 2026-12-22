@@ -112,20 +112,38 @@ type Channel = bellv1.Channel
 
 // The channels.
 const (
-	ChannelEmail   = bellv1.Channel_CHANNEL_EMAIL
-	ChannelSMS     = bellv1.Channel_CHANNEL_SMS
-	ChannelPush    = bellv1.Channel_CHANNEL_PUSH
-	ChannelInbox   = bellv1.Channel_CHANNEL_INBOX
-	ChannelWebhook = bellv1.Channel_CHANNEL_WEBHOOK
+	ChannelEmail    = bellv1.Channel_CHANNEL_EMAIL
+	ChannelSMS      = bellv1.Channel_CHANNEL_SMS
+	ChannelPush     = bellv1.Channel_CHANNEL_PUSH
+	ChannelInbox    = bellv1.Channel_CHANNEL_INBOX
+	ChannelWebhook  = bellv1.Channel_CHANNEL_WEBHOOK
+	ChannelWeCom    = bellv1.Channel_CHANNEL_WECOM
+	ChannelDingTalk = bellv1.Channel_CHANNEL_DINGTALK
+	ChannelFeishu   = bellv1.Channel_CHANNEL_FEISHU
+	ChannelWeChat   = bellv1.Channel_CHANNEL_WECHAT
 )
 
 // Message is a notification to send.
 type Message struct {
-	// To is whom it is for: a ward user, or a bare email address or phone
-	// number, which reach only the email or SMS channel.
+	// UserID, a ward user, is whom it is for, or a bare address, which
+	// reaches only its own channel.
 	UserID string
 	Email  string
 	Phone  string
+	// WeComUserID, DingTalkUserID and FeishuOpenID name a person of the
+	// company in WeCom, DingTalk and Feishu or Lark. ward does not know
+	// them. WeChatOpenID is a follower's openid for the app's Official
+	// Account, for one that ward does not have.
+	WeComUserID    string
+	DingTalkUserID string
+	FeishuOpenID   string
+	WeChatOpenID   string
+	// WeComGroup, DingTalkGroup and FeishuGroup name a group robot of the
+	// app in bell's configuration, for a message to its group in place of
+	// one to a person.
+	WeComGroup    string
+	DingTalkGroup string
+	FeishuGroup   string
 	// Template names a template in bell's configuration, and Data holds the
 	// values of its placeholders.
 	Template string
@@ -147,8 +165,12 @@ type Message struct {
 // background: look it up with Notification, or hear of it with Events.
 func (c *Client) Send(ctx context.Context, m Message) (*bellv1.Notification, bool, error) {
 	req := &bellv1.SendRequest{
-		Recipient: &bellv1.Recipient{UserId: m.UserID, Email: m.Email, Phone: m.Phone},
-		Template:  m.Template, Data: m.Data, Channels: m.Channels, IdempotencyKey: m.IdempotencyKey, Locale: m.Locale,
+		Recipient: &bellv1.Recipient{
+			UserId: m.UserID, Email: m.Email, Phone: m.Phone,
+			WecomUserId: m.WeComUserID, DingtalkUserId: m.DingTalkUserID, FeishuOpenId: m.FeishuOpenID, WechatOpenid: m.WeChatOpenID,
+			WecomGroup: m.WeComGroup, DingtalkGroup: m.DingTalkGroup, FeishuGroup: m.FeishuGroup,
+		},
+		Template: m.Template, Data: m.Data, Channels: m.Channels, IdempotencyKey: m.IdempotencyKey, Locale: m.Locale,
 	}
 	if !m.ExpireTime.IsZero() {
 		req.ExpireTime = timestamppb.New(m.ExpireTime)
