@@ -11,7 +11,6 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/luminyra/bell/internal/adapter/chat"
 	"github.com/luminyra/bell/internal/application/notifications"
 	"github.com/luminyra/bell/internal/application/templates"
 	"github.com/luminyra/bell/internal/domain/notify"
@@ -25,7 +24,7 @@ type chats struct {
 	errs map[string]error
 }
 
-func (c chats) Chat(_ context.Context, _ string, ch notify.Channel, m chat.Message) (string, error) {
+func (c chats) Chat(_ context.Context, _ string, ch notify.Channel, m notifications.ChatMessage) (string, error) {
 	to := notify.Chat{ID: m.To, Group: m.Group}.Address()
 	if err := c.errs[to]; err != nil {
 		return "", err

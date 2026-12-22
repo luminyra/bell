@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/luminyra/bell/internal/application/notifications"
 )
 
 // The vector of Twilio's request validators.
@@ -30,13 +32,13 @@ func TestTwilioCallback(t *testing.T) {
 	}
 	for _, c := range []struct {
 		status, code string
-		want         Report
+		want         notifications.SMSReport
 		ok           bool
 	}{
-		{"delivered", "", Report{ProviderID: "SM1", Delivered: true}, true},
-		{"undelivered", "30003", Report{ProviderID: "SM1", Code: "30003"}, true},
-		{"failed", "", Report{ProviderID: "SM1", Code: "failed"}, true},
-		{"sent", "", Report{}, false},
+		{"delivered", "", notifications.SMSReport{ProviderID: "SM1", Delivered: true}, true},
+		{"undelivered", "30003", notifications.SMSReport{ProviderID: "SM1", Code: "30003"}, true},
+		{"failed", "", notifications.SMSReport{ProviderID: "SM1", Code: "failed"}, true},
+		{"sent", "", notifications.SMSReport{}, false},
 	} {
 		form := url.Values{"MessageSid": {"SM1"}, "MessageStatus": {c.status}, "AccountSid": {"AC1"}}
 		if c.code != "" {
@@ -67,8 +69,8 @@ func TestAliyunPoll(t *testing.T) {
 	defer srv.Close()
 	a := &Aliyun{Config: AliyunConfig{AccessKeyID: "id", AccessKeySecret: "s", SignName: "Shop", Endpoint: srv.URL}, Client: srv.Client()}
 	late := time.Date(2026, 12, 15, 17, 30, 0, 0, time.UTC) // 01:30 on the 16th in Beijing
-	got, err := a.Poll(t.Context(), []Sent{{"b1", "+8613800138000", late}, {"b2", "+8613800138001", late}, {"b3", "+8613800138002", late}})
-	if err != nil || len(got) != 2 || got[0] != (Report{ProviderID: "b1", Delivered: true}) || got[1] != (Report{ProviderID: "b2", Code: "MOBILE_NOT_ON_SERVICE"}) {
+	got, err := a.Poll(t.Context(), []notifications.SentSMS{{ProviderID: "b1", To: "+8613800138000", Time: late}, {ProviderID: "b2", To: "+8613800138001", Time: late}, {ProviderID: "b3", To: "+8613800138002", Time: late}})
+	if err != nil || len(got) != 2 || got[0] != (notifications.SMSReport{ProviderID: "b1", Delivered: true}) || got[1] != (notifications.SMSReport{ProviderID: "b2", Code: "MOBILE_NOT_ON_SERVICE"}) {
 		t.Fatalf("%+v %v", got, err)
 	}
 	q := asked[0]
@@ -89,7 +91,7 @@ func TestTencentPoll(t *testing.T) {
 	if got, err := tc.Poll(t.Context(), nil); got != nil || err != nil {
 		t.Errorf("nothing sent: %v %v", got, err)
 	}
-	got, err := tc.Poll(t.Context(), []Sent{{ProviderID: "s1"}})
+	got, err := tc.Poll(t.Context(), []notifications.SentSMS{{ProviderID: "s1"}})
 	if err != nil || len(got) != 2 || !got[0].Delivered || got[1].Delivered || got[1].Code != "DELIVRD_FAIL" {
 		t.Fatalf("%+v %v", got, err)
 	}
@@ -110,7 +112,7 @@ func TestTwilioPoll(t *testing.T) {
 	}))
 	defer srv.Close()
 	tw := &Twilio{Config: TwilioConfig{AccountSID: "AC1", Password: "p", From: "+1", Endpoint: srv.URL}, Client: srv.Client()}
-	got, err := tw.Poll(t.Context(), []Sent{{ProviderID: "SM1"}, {ProviderID: "SM2"}, {ProviderID: "SM3"}, {ProviderID: "SM4"}})
+	got, err := tw.Poll(t.Context(), []notifications.SentSMS{{ProviderID: "SM1"}, {ProviderID: "SM2"}, {ProviderID: "SM3"}, {ProviderID: "SM4"}})
 	if err != nil || len(got) != 2 || !got[0].Delivered || got[1].Code != "30005" {
 		t.Fatalf("%+v %v", got, err)
 	}
@@ -148,8 +150,8 @@ func TestPollGoesOnAfterAnError(t *testing.T) {
 	}))
 	defer aliyun.Close()
 	a := &Aliyun{Config: AliyunConfig{AccessKeyID: "id", AccessKeySecret: "s", SignName: "Shop", Endpoint: aliyun.URL}, Client: aliyun.Client()}
-	got, err := a.Poll(t.Context(), []Sent{{"bad", "+8613800138000", time.Now()}, {"good", "+8613800138001", time.Now()}})
-	if err == nil || !strings.Contains(err.Error(), "bad") || len(got) != 1 || got[0] != (Report{ProviderID: "good", Delivered: true}) {
+	got, err := a.Poll(t.Context(), []notifications.SentSMS{{ProviderID: "bad", To: "+8613800138000", Time: time.Now()}, {ProviderID: "good", To: "+8613800138001", Time: time.Now()}})
+	if err == nil || !strings.Contains(err.Error(), "bad") || len(got) != 1 || got[0] != (notifications.SMSReport{ProviderID: "good", Delivered: true}) {
 		t.Errorf("aliyun: %+v %v", got, err)
 	}
 
@@ -162,13 +164,13 @@ func TestPollGoesOnAfterAnError(t *testing.T) {
 	}))
 	defer twilio.Close()
 	tw := &Twilio{Config: TwilioConfig{AccountSID: "AC1", Password: "p", From: "+1", Endpoint: twilio.URL}, Client: twilio.Client()}
-	var sent []Sent
+	var sent []notifications.SentSMS
 	for range 2 * maxPollErrors {
-		sent = append(sent, Sent{ProviderID: "SM1"})
+		sent = append(sent, notifications.SentSMS{ProviderID: "SM1"})
 	}
-	sent = append(sent, Sent{ProviderID: "SM2"})
+	sent = append(sent, notifications.SentSMS{ProviderID: "SM2"})
 	got, err = tw.Poll(t.Context(), sent)
-	if err == nil || !strings.Contains(err.Error(), "more texts not asked about") || len(got) != 1 || got[0] != (Report{ProviderID: "SM2", Delivered: true}) {
+	if err == nil || !strings.Contains(err.Error(), "more texts not asked about") || len(got) != 1 || got[0] != (notifications.SMSReport{ProviderID: "SM2", Delivered: true}) {
 		t.Errorf("twilio: %+v %v", got, err)
 	}
 }
@@ -196,7 +198,7 @@ func TestTencentPullsUntilEmpty(t *testing.T) {
 	}))
 	defer srv.Close()
 	tc := &Tencent{Config: TencentConfig{SecretID: "id", SecretKey: "k", SDKAppID: "1400", Endpoint: srv.URL}, Client: srv.Client()}
-	got, err := tc.Poll(t.Context(), []Sent{{ProviderID: "s"}})
+	got, err := tc.Poll(t.Context(), []notifications.SentSMS{{ProviderID: "s"}})
 	if err == nil || pulls != 3 || len(got) != 2*tencentPullLimit {
 		t.Errorf("pulls %d, %d reports, %v", pulls, len(got), err)
 	}

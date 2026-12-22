@@ -11,10 +11,8 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/luminyra/bell/internal/adapter/chat"
 	"github.com/luminyra/bell/internal/adapter/persistence"
 	"github.com/luminyra/bell/internal/adapter/persistence/migrations"
-	"github.com/luminyra/bell/internal/adapter/sms"
 	"github.com/luminyra/bell/internal/application/notifications"
 	"github.com/luminyra/bell/internal/application/templates"
 	"github.com/luminyra/bell/internal/domain/notify"
@@ -93,10 +91,10 @@ type senders struct{ err error }
 func (s senders) Email(context.Context, string, string, templates.Content, string) error {
 	return s.err
 }
-func (senders) Chat(context.Context, string, notify.Channel, chat.Message) (string, error) {
+func (senders) Chat(context.Context, string, notify.Channel, notifications.ChatMessage) (string, error) {
 	return "", nil
 }
-func (s senders) SMS(_ context.Context, _ string, m sms.Message) (string, error) {
+func (s senders) SMS(_ context.Context, _ string, m notifications.SMSMessage) (string, error) {
 	if s.err != nil {
 		return "", s.err
 	}
@@ -282,11 +280,11 @@ func TestExpiredAndFailures(t *testing.T) {
 
 // poller answers with fixed reports and records what it was asked about.
 type poller struct {
-	reports []sms.Report
-	asked   []sms.Sent
+	reports []notifications.SMSReport
+	asked   []notifications.SentSMS
 }
 
-func (p *poller) Poll(_ context.Context, sent []sms.Sent) ([]sms.Report, error) {
+func (p *poller) Poll(_ context.Context, sent []notifications.SentSMS) ([]notifications.SMSReport, error) {
 	p.asked = append(p.asked, sent...)
 	return p.reports, nil
 }
@@ -306,7 +304,7 @@ func TestSMSReports(t *testing.T) {
 	if got := states(t, s, ok); !slices.Equal(got, []string{"sms sent "}) {
 		t.Fatalf("states: %v", got)
 	}
-	p := &poller{reports: []sms.Report{
+	p := &poller{reports: []notifications.SMSReport{
 		{ProviderID: "pid-+8613800138000", Delivered: true},
 		{ProviderID: "pid-+8613800138001", Code: "MOBILE_NOT_ON_SERVICE"},
 		{ProviderID: "someone-elses"},
@@ -341,10 +339,10 @@ func TestSMSReports(t *testing.T) {
 		t.Errorf("outside the window: %v %+v", err, p.asked)
 	}
 	// A callback's report of the same text twice is recorded once.
-	if err := s.SMSReport(ctx, "a", sms.Report{ProviderID: "pid-+8613800138002", Delivered: true}); err != nil {
+	if err := s.SMSReport(ctx, "a", notifications.SMSReport{ProviderID: "pid-+8613800138002", Delivered: true}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.SMSReport(ctx, "a", sms.Report{ProviderID: "pid-+8613800138002"}); err != nil {
+	if err := s.SMSReport(ctx, "a", notifications.SMSReport{ProviderID: "pid-+8613800138002"}); err != nil {
 		t.Fatal(err)
 	}
 	if got := states(t, s, quiet); !slices.Equal(got, []string{"sms delivered "}) {
@@ -434,7 +432,9 @@ func TestConcurrentReports(t *testing.T) {
 	var wg sync.WaitGroup
 	errs := make([]error, 8)
 	for i := range errs {
-		wg.Go(func() { errs[i] = s.SMSReport(ctx, "a", sms.Report{ProviderID: "pid-+8613800138000", Code: "GONE"}) })
+		wg.Go(func() {
+			errs[i] = s.SMSReport(ctx, "a", notifications.SMSReport{ProviderID: "pid-+8613800138000", Code: "GONE"})
+		})
 	}
 	wg.Wait()
 	if err := errors.Join(errs...); err != nil {
@@ -486,9 +486,11 @@ func TestDisabledUser(t *testing.T) {
 }
 
 // pollerFunc polls with a function.
-type pollerFunc func([]sms.Sent) ([]sms.Report, error)
+type pollerFunc func([]notifications.SentSMS) ([]notifications.SMSReport, error)
 
-func (f pollerFunc) Poll(_ context.Context, sent []sms.Sent) ([]sms.Report, error) { return f(sent) }
+func (f pollerFunc) Poll(_ context.Context, sent []notifications.SentSMS) ([]notifications.SMSReport, error) {
+	return f(sent)
+}
 
 // TestSMSPollRotates checks that each poll goes on from the last text the
 // previous one asked about, so texts without a report do not keep the
@@ -508,7 +510,7 @@ func TestSMSPollRotates(t *testing.T) {
 		phones, ids = append(phones, phone), append(ids, n.ID)
 	}
 	var asked [][]string
-	quiet := pollerFunc(func(sent []sms.Sent) ([]sms.Report, error) {
+	quiet := pollerFunc(func(sent []notifications.SentSMS) ([]notifications.SMSReport, error) {
 		var to []string
 		for _, x := range sent {
 			to = append(to, x.To)
@@ -529,8 +531,8 @@ func TestSMSPollRotates(t *testing.T) {
 	// The first report cannot be recorded, as ward is down for the
 	// fallback of an undelivered text; the second still is.
 	s.Directory = directory{t: t, err: errors.New("down")}
-	reports := pollerFunc(func([]sms.Sent) ([]sms.Report, error) {
-		return []sms.Report{{ProviderID: "pid-" + phones[0], Code: "UNDELIV"}, {ProviderID: "pid-" + phones[1], Delivered: true}}, nil
+	reports := pollerFunc(func([]notifications.SentSMS) ([]notifications.SMSReport, error) {
+		return []notifications.SMSReport{{ProviderID: "pid-" + phones[0], Code: "UNDELIV"}, {ProviderID: "pid-" + phones[1], Delivered: true}}, nil
 	})
 	n, err := s.PollSMS(ctx, "a", reports, time.Hour, 10)
 	if err == nil || n != 1 {

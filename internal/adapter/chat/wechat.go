@@ -13,6 +13,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/luminyra/bell/internal/application/notifications"
 )
 
 // WeChatConfig configures a WeChat Official Account that sends template
@@ -72,7 +74,7 @@ func (a weChatAnswer) err() error {
 
 // Send sends m, whose Template is a template ID of the account, to the
 // openid To. The ID is the msgid.
-func (w *WeChat) Send(ctx context.Context, m Message) (string, error) {
+func (w *WeChat) Send(ctx context.Context, m notifications.ChatMessage) (string, error) {
 	if m.Template == "" || m.To == "" {
 		return "", refused("wechat", "NoTemplate", "a template message needs a template ID and an openid")
 	}

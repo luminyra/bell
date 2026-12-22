@@ -27,8 +27,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/luminyra/bell/internal/adapter/chat"
-	"github.com/luminyra/bell/internal/adapter/sms"
 	"github.com/luminyra/bell/internal/application/templates"
 	"github.com/luminyra/bell/internal/domain/notify"
 	"github.com/luminyra/hail"
@@ -141,12 +139,77 @@ type Directory interface {
 // user without a device to push to; any other error is tried again.
 type Senders interface {
 	Email(ctx context.Context, app, to string, c templates.Content, id string) error
-	SMS(ctx context.Context, app string, m sms.Message) (string, error)
+	SMS(ctx context.Context, app string, m SMSMessage) (string, error)
 	Push(ctx context.Context, app, user string, c templates.Content, n notify.Notification) error
 	// Chat sends on one of the chat channels.
-	Chat(ctx context.Context, app string, c notify.Channel, m chat.Message) (string, error)
+	Chat(ctx context.Context, app string, c notify.Channel, m ChatMessage) (string, error)
 	// Webhook queues e for the app's endpoint, in the transaction of ctx.
 	Webhook(ctx context.Context, app string, e hail.Event) error
+}
+
+// SMSMessage is one text to one phone number.
+type SMSMessage struct {
+	// To is a phone number in E.164 form, such as +8613800138000.
+	To string
+	// Text is the whole message, for a provider that takes free text.
+	Text string
+	// Template names the provider's approved template, for one that sends
+	// those in place of free text.
+	Template string
+	// Params are the values of the template, in its order: a provider takes
+	// them by name or by position.
+	Params []Param
+}
+
+// ChatMessage is one message to one person or one group.
+type ChatMessage struct {
+	// ID identifies the message, so that a platform that takes one can drop
+	// a second message with the same ID, as when an answer was lost.
+	ID string
+	// To is the person, by the platform's ID. Empty for a group.
+	To string
+	// Group names one of the configured group robots. Empty for a person.
+	Group string
+	// Text is the message, in plain text. WeChat sends none.
+	Text string
+	// Template, URL and Params are a WeChat template message's: the template's
+	// ID, the page it opens, and the values of its keywords.
+	Template string
+	URL      string
+	Params   []Param
+}
+
+// Param is a named value of a provider's template.
+type Param struct {
+	Name  string
+	Value string
+}
+
+// SMSReport is what a provider says became of a text: it reached the phone,
+// or it never will.
+type SMSReport struct {
+	// ProviderID is the ID that Senders.SMS returned.
+	ProviderID string
+	Delivered  bool
+	// Code is the provider's reason for a failure.
+	Code string
+}
+
+// SentSMS is a text that waits for its report.
+type SentSMS struct {
+	ProviderID string
+	// To is the number it went to, in E.164 form.
+	To string
+	// Time is when the provider took it.
+	Time time.Time
+}
+
+// SMSPoller asks a provider what became of texts. It returns reports only
+// for texts that reached their end; the others are asked about again later.
+// A text it cannot ask about does not keep it from asking about the others:
+// it returns the reports it got with the errors, joined.
+type SMSPoller interface {
+	Poll(ctx context.Context, sent []SentSMS) ([]SMSReport, error)
 }
 
 // Limiter says whether a notification may be sent on a channel now: it takes

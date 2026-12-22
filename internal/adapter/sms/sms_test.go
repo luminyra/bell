@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/luminyra/bell/internal/application/notifications"
 )
 
 // The examples of Alibaba Cloud's documentation of signature version 1.0:
@@ -122,11 +124,11 @@ func TestAliyunSend(t *testing.T) {
 	})
 	a := &Aliyun{Config: AliyunConfig{AccessKeyID: "id", AccessKeySecret: "secret", SignName: "Shop", Endpoint: srv.URL},
 		Client: srv.Client(), Now: func() time.Time { return at }, Nonce: func() string { return "n" }}
-	id, err := a.Send(context.Background(), Message{To: "+8613800138000", Template: "SMS_1", Params: []Param{{"code", "042917"}}})
+	id, err := a.Send(context.Background(), notifications.SMSMessage{To: "+8613800138000", Template: "SMS_1", Params: []notifications.Param{{Name: "code", Value: "042917"}}})
 	if err != nil || id != "900^0" {
 		t.Fatalf("%q %v", id, err)
 	}
-	if _, err := a.Send(context.Background(), Message{To: "+1"}); !errors.Is(err, ErrRefused) {
+	if _, err := a.Send(context.Background(), notifications.SMSMessage{To: "+1"}); !errors.Is(err, ErrRefused) {
 		t.Errorf("no template: %v", err)
 	}
 	if aliyunNumber("+85291234567") != "85291234567" {
@@ -140,14 +142,14 @@ func TestAliyunSend(t *testing.T) {
 	} {
 		srv := fake(t, 200, body, nil)
 		a := &Aliyun{Config: AliyunConfig{AccessKeyID: "id", AccessKeySecret: "s", SignName: "S", Endpoint: srv.URL}, Client: srv.Client()}
-		_, err := a.Send(context.Background(), Message{To: "+8613800138000", Template: "SMS_1"})
+		_, err := a.Send(context.Background(), notifications.SMSMessage{To: "+8613800138000", Template: "SMS_1"})
 		if err == nil || errors.Is(err, ErrRefused) != isRefused {
 			t.Errorf("%s: %v", body, err)
 		}
 	}
 	srv = fake(t, 403, `forbidden`, nil)
 	a = &Aliyun{Config: AliyunConfig{AccessKeyID: "id", AccessKeySecret: "s", SignName: "S", Endpoint: srv.URL}, Client: srv.Client()}
-	if _, err := a.Send(context.Background(), Message{To: "+1", Template: "T"}); !errors.Is(err, ErrRefused) {
+	if _, err := a.Send(context.Background(), notifications.SMSMessage{To: "+1", Template: "T"}); !errors.Is(err, ErrRefused) {
 		t.Errorf("403: %v", err)
 	}
 }
@@ -174,11 +176,11 @@ func TestTencentSend(t *testing.T) {
 		}
 	})
 	tc := &Tencent{Config: TencentConfig{SecretID: "AKID", SecretKey: "key", SDKAppID: "1400", Endpoint: srv.URL}, Client: srv.Client(), Now: func() time.Time { return at }}
-	id, err := tc.Send(context.Background(), Message{To: "+8613800138000", Template: "449739", Params: []Param{{"code", "042917"}, {"minutes", "10"}}})
+	id, err := tc.Send(context.Background(), notifications.SMSMessage{To: "+8613800138000", Template: "449739", Params: []notifications.Param{{Name: "code", Value: "042917"}, {Name: "minutes", Value: "10"}}})
 	if err != nil || id != "2028:1" {
 		t.Fatalf("%q %v", id, err)
 	}
-	if _, err := tc.Send(context.Background(), Message{To: "+1"}); !errors.Is(err, ErrRefused) {
+	if _, err := tc.Send(context.Background(), notifications.SMSMessage{To: "+1"}); !errors.Is(err, ErrRefused) {
 		t.Errorf("no template: %v", err)
 	}
 	for body, isRefused := range map[string]bool{
@@ -191,7 +193,7 @@ func TestTencentSend(t *testing.T) {
 	} {
 		srv := fake(t, 200, body, nil)
 		tc := &Tencent{Config: TencentConfig{SecretID: "a", SecretKey: "b", SDKAppID: "1", Endpoint: srv.URL}, Client: srv.Client()}
-		_, err := tc.Send(context.Background(), Message{To: "+8613800138000", Template: "1"})
+		_, err := tc.Send(context.Background(), notifications.SMSMessage{To: "+8613800138000", Template: "1"})
 		if err == nil || errors.Is(err, ErrRefused) != isRefused {
 			t.Errorf("%s: %v", body, err)
 		}
@@ -208,11 +210,11 @@ func TestTwilioSend(t *testing.T) {
 		}
 	})
 	tw := &Twilio{Config: TwilioConfig{AccountSID: "AC1", Password: "token", From: "+15550000000", Endpoint: srv.URL}, Client: srv.Client()}
-	id, err := tw.Send(context.Background(), Message{To: "+15551234567", Text: "Your code is 1"})
+	id, err := tw.Send(context.Background(), notifications.SMSMessage{To: "+15551234567", Text: "Your code is 1"})
 	if err != nil || id != "SM1" {
 		t.Fatalf("%q %v", id, err)
 	}
-	if _, err := tw.Send(context.Background(), Message{To: "+1"}); !errors.Is(err, ErrRefused) {
+	if _, err := tw.Send(context.Background(), notifications.SMSMessage{To: "+1"}); !errors.Is(err, ErrRefused) {
 		t.Errorf("no text: %v", err)
 	}
 	srv = fake(t, 201, `{"sid":"SM2"}`, func(r *http.Request, b []byte) {
@@ -222,19 +224,19 @@ func TestTwilioSend(t *testing.T) {
 		}
 	})
 	tw = &Twilio{Config: TwilioConfig{AccountSID: "AC1", Username: "SK1", Password: "s", MessagingServiceSID: "MG1", Endpoint: srv.URL}, Client: srv.Client()}
-	if _, err := tw.Send(context.Background(), Message{To: "+1", Text: "x"}); err != nil {
+	if _, err := tw.Send(context.Background(), notifications.SMSMessage{To: "+1", Text: "x"}); err != nil {
 		t.Fatal(err)
 	}
 	for status, isRefused := range map[int]bool{400: true, 429: false, 503: false, 200: false} {
 		srv := fake(t, status, `{"code":21211,"message":"Invalid 'To' Phone Number"}`, nil)
 		tw := &Twilio{Config: TwilioConfig{AccountSID: "AC1", Password: "t", From: "+1", Endpoint: srv.URL}, Client: srv.Client()}
-		_, err := tw.Send(context.Background(), Message{To: "+1", Text: "x"})
+		_, err := tw.Send(context.Background(), notifications.SMSMessage{To: "+1", Text: "x"})
 		if err == nil || errors.Is(err, ErrRefused) != isRefused {
 			t.Errorf("%d: %v", status, err)
 		}
 	}
 	tw = &Twilio{Config: TwilioConfig{AccountSID: "AC1", Password: "t", From: "+1", Endpoint: "http://127.0.0.1:1"}, Client: http.DefaultClient}
-	if _, err := tw.Send(context.Background(), Message{To: "+1", Text: "x"}); err == nil || errors.Is(err, ErrRefused) {
+	if _, err := tw.Send(context.Background(), notifications.SMSMessage{To: "+1", Text: "x"}); err == nil || errors.Is(err, ErrRefused) {
 		t.Errorf("unreachable: %v", err)
 	}
 }

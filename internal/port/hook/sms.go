@@ -7,11 +7,12 @@ import (
 	"net/http"
 
 	"github.com/luminyra/bell/internal/adapter/sms"
+	"github.com/luminyra/bell/internal/application/notifications"
 )
 
 // Reporter records a delivery report, as *notifications.Service does.
 type Reporter interface {
-	SMSReport(ctx context.Context, app string, r sms.Report) error
+	SMSReport(ctx context.Context, app string, r notifications.SMSReport) error
 }
 
 // TwilioReports is the handler of Twilio's status callbacks, at

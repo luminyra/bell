@@ -7,8 +7,6 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/luminyra/bell/internal/adapter/chat"
-	"github.com/luminyra/bell/internal/adapter/sms"
 	"github.com/luminyra/bell/internal/application/templates"
 	"github.com/luminyra/bell/internal/domain/notify"
 )
@@ -100,9 +98,9 @@ func (h deliverNotification) send(ctx context.Context, n notify.Notification, t 
 	case notify.Email:
 		return s.Senders.Email(ctx, n.App, d.Address, c, d.ID())
 	case notify.SMS:
-		m := sms.Message{To: d.Address, Text: c.Text, Template: t.SMS.Template}
+		m := SMSMessage{To: d.Address, Text: c.Text, Template: t.SMS.Template}
 		for _, name := range t.SMS.Params {
-			m.Params = append(m.Params, sms.Param{Name: name, Value: n.Data[name]})
+			m.Params = append(m.Params, Param{Name: name, Value: n.Data[name]})
 		}
 		id, err := s.Senders.SMS(ctx, n.App, m)
 		d.ProviderID = id
@@ -110,7 +108,7 @@ func (h deliverNotification) send(ctx context.Context, n notify.Notification, t 
 	}
 	if d.Channel.Chat() {
 		to := notify.ChatAt(d.Address)
-		m := chat.Message{ID: d.ID(), To: to.ID, Group: to.Group, Text: c.Text}
+		m := ChatMessage{ID: d.ID(), To: to.ID, Group: to.Group, Text: c.Text}
 		if d.Channel == notify.WeChat {
 			m.Template, m.URL = t.WeChat.Template, n.Data[t.WeChat.URL]
 			for _, name := range slices.Sorted(maps.Keys(t.WeChat.Params)) {
@@ -118,7 +116,7 @@ func (h deliverNotification) send(ctx context.Context, n notify.Notification, t 
 				if !ok {
 					return fmt.Errorf("%w: the data lacks %s, the value of %s", ErrRefused, t.WeChat.Params[name], name)
 				}
-				m.Params = append(m.Params, chat.Param{Name: name, Value: value})
+				m.Params = append(m.Params, Param{Name: name, Value: value})
 			}
 		}
 		id, err := s.Senders.Chat(ctx, n.App, d.Channel, m)

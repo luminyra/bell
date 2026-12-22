@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"github.com/luminyra/bell/internal/application/notifications"
 )
 
 // TwilioConfig configures Twilio's Programmable Messaging.
@@ -71,7 +73,7 @@ type Twilio struct {
 }
 
 // Send sends m.Text. The ID returned is the message's SID.
-func (t *Twilio) Send(ctx context.Context, m Message) (string, error) {
+func (t *Twilio) Send(ctx context.Context, m notifications.SMSMessage) (string, error) {
 	if m.Text == "" {
 		return "", refused("twilio", "NoText", "the message has no text")
 	}

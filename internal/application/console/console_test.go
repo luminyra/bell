@@ -10,10 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/luminyra/bell/internal/adapter/chat"
 	"github.com/luminyra/bell/internal/adapter/persistence"
 	"github.com/luminyra/bell/internal/adapter/persistence/migrations"
-	"github.com/luminyra/bell/internal/adapter/sms"
 	"github.com/luminyra/bell/internal/application/catalog"
 	"github.com/luminyra/bell/internal/application/console"
 	"github.com/luminyra/bell/internal/application/notifications"
@@ -35,12 +33,12 @@ func (s *sender) Email(ctx context.Context, _, _ string, _ templates.Content, _ 
 	return s.send(ctx)
 }
 
-func (*sender) SMS(context.Context, string, sms.Message) (string, error) { return "", nil }
+func (*sender) SMS(context.Context, string, notifications.SMSMessage) (string, error) { return "", nil }
 func (*sender) Push(context.Context, string, string, templates.Content, notify.Notification) error {
 	return nil
 }
 
-func (*sender) Chat(context.Context, string, notify.Channel, chat.Message) (string, error) {
+func (*sender) Chat(context.Context, string, notify.Channel, notifications.ChatMessage) (string, error) {
 	return "", nil
 }
 func (*sender) Webhook(context.Context, string, hail.Event) error { return nil }

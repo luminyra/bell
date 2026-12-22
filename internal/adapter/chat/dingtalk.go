@@ -15,6 +15,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/luminyra/bell/internal/application/notifications"
 )
 
 // DingTalkConfig configures a company's own DingTalk app, whose robot sends
@@ -77,7 +79,7 @@ func NewDingTalk(c DingTalkConfig, o Options) (*DingTalk, error) {
 // Send sends m to the person as the app's robot, or to the group through
 // its own. The ID is the processQueryKey of a message to a person; a group
 // robot gives none.
-func (d *DingTalk) Send(ctx context.Context, m Message) (string, error) {
+func (d *DingTalk) Send(ctx context.Context, m notifications.ChatMessage) (string, error) {
 	if m.Group != "" {
 		return "", d.sendGroup(ctx, m)
 	}
@@ -156,7 +158,7 @@ func dingTalkError(resp answer) error {
 	return refused("dingtalk", e.Code, e.Message)
 }
 
-func (d *DingTalk) sendGroup(ctx context.Context, m Message) error {
+func (d *DingTalk) sendGroup(ctx context.Context, m notifications.ChatMessage) error {
 	robot, ok := d.config.Groups[m.Group]
 	if !ok {
 		return noGroup("dingtalk", m.Group)

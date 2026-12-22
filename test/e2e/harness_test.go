@@ -30,6 +30,7 @@ import (
 	"github.com/luminyra/bell/internal/adapter/channels"
 	"github.com/luminyra/bell/internal/adapter/sms"
 	"github.com/luminyra/bell/internal/adapter/ward/wardtest"
+	"github.com/luminyra/bell/internal/application/notifications"
 	"github.com/luminyra/bell/internal/bell"
 	bellsdk "github.com/luminyra/bell/sdk"
 	"github.com/luminyra/cask/casktest"
@@ -168,9 +169,11 @@ func (m mailer) Publish(_ context.Context, msgs ...dove.Message) error {
 }
 
 // texter is the app's fake SMS provider.
-type texter struct{ *recorder[sms.Message] }
+type texter struct {
+	*recorder[notifications.SMSMessage]
+}
 
-func (s texter) Send(_ context.Context, m sms.Message) (string, error) {
+func (s texter) Send(_ context.Context, m notifications.SMSMessage) (string, error) {
 	if err := s.record(m.To, m); err != nil {
 		return "", err
 	}
@@ -320,7 +323,7 @@ func startWith(t testing.TB, more string) *env {
 
 	e := &env{
 		t: t, ward: wardtest.Start(t, map[string]string{secretKey: appID}), signer: signer,
-		mail: mailer{newRecorder[smtp.Mail]()}, text: texter{newRecorder[sms.Message]()},
+		mail: mailer{newRecorder[smtp.Mail]()}, text: texter{newRecorder[notifications.SMSMessage]()},
 		push: &pusher{recorder: newRecorder[pushed](), statuses: map[string]beam.Status{}},
 		hook: &receiver{}, textKey: hail.NewSecret(), log: &logBuffer{},
 	}

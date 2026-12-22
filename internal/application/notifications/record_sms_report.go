@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/luminyra/bell/internal/adapter/sms"
 	"github.com/luminyra/bell/internal/domain/notify"
 	"github.com/luminyra/writ"
 )
@@ -16,7 +15,7 @@ import (
 // report of a text that is not waiting for one is ignored.
 type RecordSMSReport struct {
 	App    string
-	Report sms.Report
+	Report SMSReport
 
 	// who is the recipient that the fallback of an undelivered text
 	// needs, looked up before the transaction.
@@ -50,7 +49,7 @@ func (h recordSMSReport) Handle(ctx context.Context, c RecordSMSReport) (struct{
 // SMSReport records a provider's delivery report of a text of app. A report
 // that another report of the same text beat is ignored, as one of a text
 // no longer waiting.
-func (s *Service) SMSReport(ctx context.Context, app string, r sms.Report) error {
+func (s *Service) SMSReport(ctx context.Context, app string, r SMSReport) error {
 	c := RecordSMSReport{App: app, Report: r}
 	if r.ProviderID != "" && !r.Delivered {
 		d, err := s.Store.SMSByProvider(ctx, app, r.ProviderID)
@@ -79,7 +78,7 @@ const maxPollErrors = 5
 // a report do not keep the others from being asked about. A report that is
 // not recorded does not stop the others. It returns how many it recorded,
 // and the errors of the poll and of the reports it did not record.
-func (s *Service) PollSMS(ctx context.Context, app string, p sms.Poller, window time.Duration, limit int) (int, error) {
+func (s *Service) PollSMS(ctx context.Context, app string, p SMSPoller, window time.Duration, limit int) (int, error) {
 	s.smsMu.Lock()
 	after := s.smsCursors[app]
 	s.smsMu.Unlock()
@@ -105,9 +104,9 @@ func (s *Service) PollSMS(ctx context.Context, app string, p sms.Poller, window 
 	if len(waiting) == 0 {
 		return 0, nil
 	}
-	sent := make([]sms.Sent, len(waiting))
+	sent := make([]SentSMS, len(waiting))
 	for i, d := range waiting {
-		sent[i] = sms.Sent{ProviderID: d.ProviderID, To: d.Address, Time: d.UpdateTime}
+		sent[i] = SentSMS{ProviderID: d.ProviderID, To: d.Address, Time: d.UpdateTime}
 	}
 	reports, pollErr := p.Poll(ctx, sent)
 	errs := []error{pollErr}

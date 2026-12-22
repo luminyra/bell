@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/luminyra/bell/internal/application/notifications"
 )
 
 // TencentConfig configures Tencent Cloud SMS.
@@ -49,7 +51,7 @@ type Tencent struct {
 
 // Send sends m, whose Template is a template ID. The ID returned is the
 // SerialNo.
-func (t *Tencent) Send(ctx context.Context, m Message) (string, error) {
+func (t *Tencent) Send(ctx context.Context, m notifications.SMSMessage) (string, error) {
 	if m.Template == "" {
 		return "", refused("tencent", "NoTemplate", "a Tencent Cloud text needs a template ID")
 	}

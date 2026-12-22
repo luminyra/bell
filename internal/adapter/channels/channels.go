@@ -94,7 +94,7 @@ func (s *Senders) Email(ctx context.Context, app, to string, c templates.Content
 }
 
 // SMS sends m through the app's provider.
-func (s *Senders) SMS(ctx context.Context, app string, m sms.Message) (string, error) {
+func (s *Senders) SMS(ctx context.Context, app string, m notifications.SMSMessage) (string, error) {
 	sender := s.Apps[app].SMS
 	if sender == nil {
 		return "", errNotConfigured
@@ -107,7 +107,7 @@ func (s *Senders) SMS(ctx context.Context, app string, m sms.Message) (string, e
 }
 
 // Chat sends m on c, one of the chat channels.
-func (s *Senders) Chat(ctx context.Context, app string, c notify.Channel, m chat.Message) (string, error) {
+func (s *Senders) Chat(ctx context.Context, app string, c notify.Channel, m notifications.ChatMessage) (string, error) {
 	sender := s.Apps[app].Chats[c]
 	if sender == nil {
 		return "", errNotConfigured

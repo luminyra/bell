@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/luminyra/bell/internal/application/notifications"
 )
 
 // WeComConfig configures a WeCom company's own app, which sends to people,
@@ -103,7 +105,7 @@ func (a weComAnswer) err() error {
 
 // Send sends m to the person, or to the group through its robot. The ID is
 // the msgid of a message to a person; a robot gives none.
-func (w *WeCom) Send(ctx context.Context, m Message) (string, error) {
+func (w *WeCom) Send(ctx context.Context, m notifications.ChatMessage) (string, error) {
 	if len(m.Text) > weComText {
 		return "", tooLong("wecom", len(m.Text), weComText)
 	}

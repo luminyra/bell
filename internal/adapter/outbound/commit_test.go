@@ -12,11 +12,9 @@ import (
 	"time"
 
 	"github.com/luminyra/bell/event"
-	"github.com/luminyra/bell/internal/adapter/chat"
 	"github.com/luminyra/bell/internal/adapter/outbound"
 	"github.com/luminyra/bell/internal/adapter/persistence"
 	"github.com/luminyra/bell/internal/adapter/persistence/migrations"
-	"github.com/luminyra/bell/internal/adapter/sms"
 	"github.com/luminyra/bell/internal/application/notifications"
 	"github.com/luminyra/bell/internal/application/templates"
 	"github.com/luminyra/bell/internal/domain/notify"
@@ -40,10 +38,10 @@ func (directory) Contact(context.Context, string, string) (notifications.Contact
 type senders struct{}
 
 func (senders) Email(context.Context, string, string, templates.Content, string) error { return nil }
-func (senders) Chat(context.Context, string, notify.Channel, chat.Message) (string, error) {
+func (senders) Chat(context.Context, string, notify.Channel, notifications.ChatMessage) (string, error) {
 	return "", nil
 }
-func (senders) SMS(context.Context, string, sms.Message) (string, error) { return "", nil }
+func (senders) SMS(context.Context, string, notifications.SMSMessage) (string, error) { return "", nil }
 func (senders) Push(context.Context, string, string, templates.Content, notify.Notification) error {
 	return nil
 }

@@ -15,41 +15,16 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/luminyra/bell/internal/application/notifications"
 )
-
-// Report is what a provider says became of a text: it reached the phone,
-// or it never will.
-type Report struct {
-	// ProviderID is the ID Send returned.
-	ProviderID string
-	Delivered  bool
-	// Code is the provider's reason for a failure.
-	Code string
-}
-
-// Sent is a text that waits for its report.
-type Sent struct {
-	ProviderID string
-	// To is the number it went to, in E.164 form.
-	To string
-	// Time is when the provider took it.
-	Time time.Time
-}
-
-// Poller asks the provider what became of texts. It returns reports only
-// for texts that reached their end; the others are asked about again later.
-// A text it cannot ask about does not keep it from asking about the
-// others: it returns the reports it got with the errors, joined.
-type Poller interface {
-	Poll(ctx context.Context, sent []Sent) ([]Report, error)
-}
 
 // Poll asks QuerySendDetails about each text, with its number, the day it
 // was sent in China Standard Time and its BizId. SendStatus 3 is delivered
 // and 2 failed; 1, waiting, reports nothing yet.
-func (a *Aliyun) Poll(ctx context.Context, sent []Sent) ([]Report, error) {
+func (a *Aliyun) Poll(ctx context.Context, sent []notifications.SentSMS) ([]notifications.SMSReport, error) {
 	china := time.FixedZone("CST", 8*3600)
-	var out []Report
+	var out []notifications.SMSReport
 	var errs pollErrors
 	for _, s := range sent {
 		if ctx.Err() != nil {
@@ -84,9 +59,9 @@ func (a *Aliyun) Poll(ctx context.Context, sent []Sent) ([]Report, error) {
 		for _, d := range resp.Details.Detail {
 			switch d.SendStatus {
 			case 3:
-				out = append(out, Report{ProviderID: s.ProviderID, Delivered: true})
+				out = append(out, notifications.SMSReport{ProviderID: s.ProviderID, Delivered: true})
 			case 2:
-				out = append(out, Report{ProviderID: s.ProviderID, Code: d.ErrCode})
+				out = append(out, notifications.SMSReport{ProviderID: s.ProviderID, Code: d.ErrCode})
 			}
 		}
 	}
@@ -103,11 +78,11 @@ const tencentPulls = 10
 // back full, up to 1000. Each report is handed out once, so only one
 // service should pull an application's reports, and the reports of the
 // pulls before an error are returned with it.
-func (t *Tencent) Poll(ctx context.Context, sent []Sent) ([]Report, error) {
+func (t *Tencent) Poll(ctx context.Context, sent []notifications.SentSMS) ([]notifications.SMSReport, error) {
 	if len(sent) == 0 {
 		return nil, nil
 	}
-	var out []Report
+	var out []notifications.SMSReport
 	for range tencentPulls {
 		reports, err := t.pull(ctx)
 		out = append(out, reports...)
@@ -122,7 +97,7 @@ func (t *Tencent) Poll(ctx context.Context, sent []Sent) ([]Report, error) {
 const tencentPullLimit = 100
 
 // pull pulls up to 100 reports once.
-func (t *Tencent) pull(ctx context.Context) ([]Report, error) {
+func (t *Tencent) pull(ctx context.Context) ([]notifications.SMSReport, error) {
 	payload, err := json.Marshal(map[string]any{"Limit": tencentPullLimit, "SmsSdkAppId": t.Config.SDKAppID})
 	if err != nil {
 		return nil, err
@@ -147,17 +122,17 @@ func (t *Tencent) pull(ctx context.Context) ([]Report, error) {
 	if err := json.Unmarshal(raw, &resp); err != nil || resp.Response.Error != nil {
 		return nil, statusError("tencent", status, raw)
 	}
-	out := make([]Report, 0, len(resp.Response.Set))
+	out := make([]notifications.SMSReport, 0, len(resp.Response.Set))
 	for _, r := range resp.Response.Set {
-		out = append(out, Report{ProviderID: r.SerialNo, Delivered: r.ReportStatus == "SUCCESS", Code: r.Description})
+		out = append(out, notifications.SMSReport{ProviderID: r.SerialNo, Delivered: r.ReportStatus == "SUCCESS", Code: r.Description})
 	}
 	return out, nil
 }
 
 // Poll fetches each message from Twilio's Messages resource: delivered,
 // or undelivered and failed for good. Other statuses report nothing yet.
-func (t *Twilio) Poll(ctx context.Context, sent []Sent) ([]Report, error) {
-	var out []Report
+func (t *Twilio) Poll(ctx context.Context, sent []notifications.SentSMS) ([]notifications.SMSReport, error) {
+	var out []notifications.SMSReport
 	var errs pollErrors
 	for _, s := range sent {
 		if ctx.Err() != nil {
@@ -220,18 +195,18 @@ func (e *pollErrors) join(last error) error {
 	return errors.Join(append(errs, last)...)
 }
 
-func twilioReport(sid, status string, code *int) (Report, bool) {
+func twilioReport(sid, status string, code *int) (notifications.SMSReport, bool) {
 	switch status {
 	case "delivered", "read":
-		return Report{ProviderID: sid, Delivered: true}, true
+		return notifications.SMSReport{ProviderID: sid, Delivered: true}, true
 	case "undelivered", "failed":
-		r := Report{ProviderID: sid, Code: status}
+		r := notifications.SMSReport{ProviderID: sid, Code: status}
 		if code != nil {
 			r.Code = strconv.Itoa(*code)
 		}
 		return r, true
 	}
-	return Report{}, false
+	return notifications.SMSReport{}, false
 }
 
 // ErrBadSignature is a callback that the provider did not sign.
@@ -240,14 +215,14 @@ var ErrBadSignature = errors.New("sms: bad signature")
 // TwilioCallback reads a status callback that Twilio posted to callbackURL,
 // the exact URL it was given, after checking its X-Twilio-Signature with
 // the account's auth token. ok is false for a status that is not an end.
-func TwilioCallback(r *http.Request, callbackURL, authToken string) (report Report, ok bool, err error) {
+func TwilioCallback(r *http.Request, callbackURL, authToken string) (report notifications.SMSReport, ok bool, err error) {
 	if err := r.ParseForm(); err != nil {
-		return Report{}, false, err
+		return notifications.SMSReport{}, false, err
 	}
 	want := TwilioSignature(authToken, callbackURL, r.PostForm)
 	got := r.Header.Get("X-Twilio-Signature")
 	if authToken == "" || !hmac.Equal([]byte(got), []byte(want)) {
-		return Report{}, false, ErrBadSignature
+		return notifications.SMSReport{}, false, ErrBadSignature
 	}
 	var code *int
 	if c, err := strconv.Atoi(r.PostForm.Get("ErrorCode")); err == nil {

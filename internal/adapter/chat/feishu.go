@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/luminyra/bell/internal/application/notifications"
 )
 
 // FeishuConfig configures a company's own Feishu or Lark app, whose bot
@@ -113,7 +115,7 @@ func decodeFeishu(resp answer, v any) error {
 // Send sends m to the person as the app's bot, or to the group through its
 // robot. The ID is the message_id of a message to a person; a robot gives
 // none.
-func (f *Feishu) Send(ctx context.Context, m Message) (string, error) {
+func (f *Feishu) Send(ctx context.Context, m notifications.ChatMessage) (string, error) {
 	if m.Group != "" {
 		return "", f.sendGroup(ctx, m)
 	}
@@ -157,7 +159,7 @@ func (f *Feishu) Send(ctx context.Context, m Message) (string, error) {
 	})
 }
 
-func (f *Feishu) sendGroup(ctx context.Context, m Message) error {
+func (f *Feishu) sendGroup(ctx context.Context, m notifications.ChatMessage) error {
 	robot, ok := f.config.Groups[m.Group]
 	if !ok {
 		return noGroup("feishu", m.Group)

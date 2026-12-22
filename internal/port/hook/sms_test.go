@@ -9,12 +9,13 @@ import (
 	"testing"
 
 	"github.com/luminyra/bell/internal/adapter/sms"
+	"github.com/luminyra/bell/internal/application/notifications"
 	"github.com/luminyra/bell/internal/port/hook"
 )
 
-type reporter struct{ got []sms.Report }
+type reporter struct{ got []notifications.SMSReport }
 
-func (r *reporter) SMSReport(_ context.Context, app string, rep sms.Report) error {
+func (r *reporter) SMSReport(_ context.Context, app string, rep notifications.SMSReport) error {
 	r.got = append(r.got, rep)
 	return nil
 }

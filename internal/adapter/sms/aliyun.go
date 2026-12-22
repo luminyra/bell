@@ -16,6 +16,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/luminyra/bell/internal/application/notifications"
 )
 
 // AliyunConfig configures Alibaba Cloud SMS (dysmsapi).
@@ -51,7 +53,7 @@ type Aliyun struct {
 
 // Send sends m, whose Template is a template code such as SMS_123456789. The
 // ID returned is the BizId.
-func (a *Aliyun) Send(ctx context.Context, m Message) (string, error) {
+func (a *Aliyun) Send(ctx context.Context, m notifications.SMSMessage) (string, error) {
 	if m.Template == "" {
 		return "", refused("aliyun", "NoTemplate", "an Alibaba Cloud text needs a template code")
 	}

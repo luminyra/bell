@@ -21,38 +21,17 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/luminyra/bell/internal/application/notifications"
 )
 
-// Message is one message to one person or one group.
-type Message struct {
-	// ID identifies the message. The platforms that take one drop a second
-	// message with the same ID, as when an answer was lost: Feishu, to a
-	// person, for an hour, WeChat for ten minutes, DingTalk's group robots.
-	ID string
-	// To is the person: a WeCom or DingTalk user ID, a Feishu open_id or a
-	// WeChat openid. Empty for a group.
-	To string
-	// Group names one of the configured group robots. Empty for a person.
-	Group string
-	// Text is the message, in plain text. WeChat sends none.
-	Text string
-	// Template, URL and Params are a WeChat template message's: the template's
-	// ID, the page it opens, and the values of its keywords.
-	Template string
-	URL      string
-	Params   []Param
-}
-
-// Param is the value of a keyword of a WeChat template.
-type Param struct {
-	Name  string
-	Value string
-}
-
 // Sender sends a message and returns the ID the platform gave it, empty when
-// it gives none.
+// it gives none. A person is a WeCom or DingTalk user ID, a Feishu open_id or
+// a WeChat openid. A second message with the same ID is dropped by Feishu, to
+// a person, for an hour, by WeChat for ten minutes and by DingTalk's group
+// robots.
 type Sender interface {
-	Send(ctx context.Context, m Message) (string, error)
+	Send(ctx context.Context, m notifications.ChatMessage) (string, error)
 }
 
 // ErrRefused marks a message the platform will never take, such as one to

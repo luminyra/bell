@@ -11,31 +11,13 @@ import (
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/luminyra/bell/internal/application/notifications"
 )
-
-// Message is one text to one phone number.
-type Message struct {
-	// To is a phone number in E.164 form, such as +8613800138000.
-	To string
-	// Text is the whole message, which Twilio sends as it is.
-	Text string
-	// Template names the provider's approved template, which Alibaba Cloud
-	// and Tencent Cloud send in place of free text.
-	Template string
-	// Params are the values of the template, in its order: Alibaba Cloud
-	// takes them by name, Tencent Cloud by position.
-	Params []Param
-}
-
-// Param is a named value of a template.
-type Param struct {
-	Name  string
-	Value string
-}
 
 // Sender sends a text and returns the ID the provider gave it.
 type Sender interface {
-	Send(ctx context.Context, m Message) (string, error)
+	Send(ctx context.Context, m notifications.SMSMessage) (string, error)
 }
 
 // ErrRefused marks a message the provider will never take, such as one to

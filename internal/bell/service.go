@@ -16,7 +16,6 @@ import (
 	"github.com/luminyra/bell/event"
 	"github.com/luminyra/bell/internal/adapter/channels"
 	"github.com/luminyra/bell/internal/adapter/persistence/migrations"
-	"github.com/luminyra/bell/internal/adapter/sms"
 	"github.com/luminyra/bell/internal/application/catalog"
 	"github.com/luminyra/bell/internal/application/console"
 	"github.com/luminyra/bell/internal/application/notifications"
@@ -183,10 +182,10 @@ func twilioReports(cfg Config, service *notifications.Service, logger *slog.Logg
 
 // smsPollers are the SMS providers to ask about delivery reports: those of
 // Alibaba Cloud and Tencent Cloud, and Twilio's without a status callback.
-func smsPollers(cfg Config, senders *channels.Senders) map[string]sms.Poller {
-	out := map[string]sms.Poller{}
+func smsPollers(cfg Config, senders *channels.Senders) map[string]notifications.SMSPoller {
+	out := map[string]notifications.SMSPoller{}
 	for _, a := range cfg.Apps {
-		p, ok := senders.Apps[a.ID].SMS.(sms.Poller)
+		p, ok := senders.Apps[a.ID].SMS.(notifications.SMSPoller)
 		if !ok || a.SMS != nil && a.SMS.Twilio != nil && a.SMS.Twilio.StatusCallback != "" {
 			continue
 		}

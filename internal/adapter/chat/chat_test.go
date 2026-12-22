@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/luminyra/bell/internal/adapter/chat"
+	"github.com/luminyra/bell/internal/application/notifications"
 	"github.com/luminyra/hail/bot"
 )
 
@@ -162,7 +163,7 @@ func TestWeCom(t *testing.T) {
 		robotPath:  ok(`{"errcode":0,"errmsg":"ok"}`),
 	})
 	s := wecom(t, p, chat.Options{})
-	id, err := s.Send(t.Context(), chat.Message{ID: "d1", To: "zhangsan", Text: "你好"})
+	id, err := s.Send(t.Context(), notifications.ChatMessage{ID: "d1", To: "zhangsan", Text: "你好"})
 	if err != nil || id != "M1" {
 		t.Fatalf("%q %v", id, err)
 	}
@@ -174,7 +175,7 @@ func TestWeCom(t *testing.T) {
 	if c.query != "access_token=T1" {
 		t.Errorf("query: %s", c.query)
 	}
-	if id, err := s.Send(t.Context(), chat.Message{Group: "ops", Text: "down"}); err != nil || id != "" {
+	if id, err := s.Send(t.Context(), notifications.ChatMessage{Group: "ops", Text: "down"}); err != nil || id != "" {
 		t.Fatalf("group: %q %v", id, err)
 	}
 	c = p.calls(robotPath)[0]
@@ -183,7 +184,7 @@ func TestWeCom(t *testing.T) {
 		t.Errorf("robot: %s", c.query)
 	}
 	// A text over 2048 bytes is refused, not cut by WeCom.
-	if _, err := s.Send(t.Context(), chat.Message{To: "z", Text: strings.Repeat("好", 683)}); !errors.Is(err, chat.ErrRefused) {
+	if _, err := s.Send(t.Context(), notifications.ChatMessage{To: "z", Text: strings.Repeat("好", 683)}); !errors.Is(err, chat.ErrRefused) {
 		t.Errorf("too long: %v", err)
 	}
 	if len(p.calls(wecomSend)) != 1 {
@@ -198,7 +199,7 @@ func TestDingTalk(t *testing.T) {
 		robotPath: ok(`{"errcode":"0","errmsg":"ok"}`),
 	})
 	s := dingtalk(t, p, chat.Options{Now: clock})
-	id, err := s.Send(t.Context(), chat.Message{ID: "d1", To: "manager1", Text: `say "hi"`})
+	id, err := s.Send(t.Context(), notifications.ChatMessage{ID: "d1", To: "manager1", Text: `say "hi"`})
 	if err != nil || id != "Q1" {
 		t.Fatalf("%q %v", id, err)
 	}
@@ -208,7 +209,7 @@ func TestDingTalk(t *testing.T) {
 	if ids, _ := c.body["userIds"].([]any); len(ids) != 1 || ids[0] != "manager1" || c.header.Get("X-Acs-Dingtalk-Access-Token") != "T1" {
 		t.Errorf("%v %v", ids, c.header)
 	}
-	if _, err := s.Send(t.Context(), chat.Message{ID: "d2", Group: "ops", Text: "down"}); err != nil {
+	if _, err := s.Send(t.Context(), notifications.ChatMessage{ID: "d2", Group: "ops", Text: "down"}); err != nil {
 		t.Fatal(err)
 	}
 	c = p.calls(robotPath)[0]
@@ -236,7 +237,7 @@ func TestFeishu(t *testing.T) {
 		robotPath:   ok(`{"StatusCode":0,"StatusMessage":"success","code":0,"data":{},"msg":"success"}`),
 	})
 	s := feishu(t, p, chat.Options{Now: clock})
-	id, err := s.Send(t.Context(), chat.Message{ID: "d1", To: "ou_1", Text: "line\n2"})
+	id, err := s.Send(t.Context(), notifications.ChatMessage{ID: "d1", To: "ou_1", Text: "line\n2"})
 	if err != nil || id != "om_1" {
 		t.Fatalf("%q %v", id, err)
 	}
@@ -248,7 +249,7 @@ func TestFeishu(t *testing.T) {
 	if c.query != "receive_id_type=open_id" || c.header.Get("Authorization") != "Bearer T1" {
 		t.Errorf("%s %v", c.query, c.header)
 	}
-	if _, err := s.Send(t.Context(), chat.Message{ID: "d2", Group: "ops", Text: "down"}); err != nil {
+	if _, err := s.Send(t.Context(), notifications.ChatMessage{ID: "d2", Group: "ops", Text: "down"}); err != nil {
 		t.Fatal(err)
 	}
 	reference, err := bot.SignFeishu([]byte(`{}`), robotSecret, clock())
@@ -266,7 +267,7 @@ func TestFeishu(t *testing.T) {
 	if got := chat.FeishuSign(robotSecret, clock().Unix()); got != wantSign {
 		t.Errorf("sign: %s", got)
 	}
-	for _, m := range []chat.Message{{Group: "ops", Text: strings.Repeat("x", 21<<10)}, {To: "ou_1", Text: strings.Repeat("x", 151<<10)}} {
+	for _, m := range []notifications.ChatMessage{{Group: "ops", Text: strings.Repeat("x", 21<<10)}, {To: "ou_1", Text: strings.Repeat("x", 151<<10)}} {
 		if _, err := s.Send(t.Context(), m); !errors.Is(err, chat.ErrRefused) {
 			t.Errorf("too long: %v", err)
 		}
@@ -279,9 +280,9 @@ func TestWeChat(t *testing.T) {
 		wechatSend:  ok(`{"errcode":0,"errmsg":"ok","msgid":3885283891234567}`),
 	})
 	s := wechat(t, p, chat.Options{})
-	m := chat.Message{
+	m := notifications.ChatMessage{
 		ID: "d1", To: "o6_abc", Template: "TPL", URL: "https://shop.example/orders/1",
-		Params: []chat.Param{{"thing1", "一二三四五六七八九十一二三四五六七八九十多"}, {"character_string2", " A-1\n2 "}, {"time3", "2026-12-23 10:00"}},
+		Params: []notifications.Param{{Name: "thing1", Value: "一二三四五六七八九十一二三四五六七八九十多"}, {Name: "character_string2", Value: " A-1\n2 "}, {Name: "time3", Value: "2026-12-23 10:00"}},
 	}
 	id, err := s.Send(t.Context(), m)
 	if err != nil || id != "3885283891234567" {
@@ -293,8 +294,8 @@ func TestWeChat(t *testing.T) {
 		"touser": "o6_abc", "template_id": "TPL", "url": "https://shop.example/orders/1", "client_msg_id": "d1",
 		"data.thing1.value": "一二三四五六七八九十一二三四五六七八九…", "data.character_string2.value": "A-1 2", "data.time3.value": "2026-12-23 10:00",
 	})
-	for name, m := range map[string]chat.Message{
-		"keyword too long": {To: "o", Template: "T", Params: []chat.Param{{"character_string1", strings.Repeat("a", 33)}}},
+	for name, m := range map[string]notifications.ChatMessage{
+		"keyword too long": {To: "o", Template: "T", Params: []notifications.Param{{Name: "character_string1", Value: strings.Repeat("a", 33)}}},
 		"no template":      {To: "o"},
 		"not a page":       {To: "o", Template: "T", URL: "javascript:alert(1)"},
 	} {
@@ -309,7 +310,7 @@ func TestWeChat(t *testing.T) {
 
 // TestErrors checks which answers end a message and which are tried again.
 func TestErrors(t *testing.T) {
-	person, group := chat.Message{ID: "d", To: "u", Text: "x", Template: "T"}, chat.Message{ID: "d", Group: "ops", Text: "x"}
+	person, group := notifications.ChatMessage{ID: "d", To: "u", Text: "x", Template: "T"}, notifications.ChatMessage{ID: "d", Group: "ops", Text: "x"}
 	tokens := map[string][]reply{
 		wecomToken: ok(`{"errcode":0,"access_token":"T","expires_in":7200}`), dingToken: ok(`{"accessToken":"T","expireIn":7200}`),
 		feishuToken: ok(`{"code":0,"access_token":"T","expires_in":7200}`), wechatToken: ok(`{"access_token":"T","expires_in":7200}`),
@@ -318,7 +319,7 @@ func TestErrors(t *testing.T) {
 	paths := map[string]string{"wecom": wecomSend, "dingtalk": dingSend, "feishu": feishuSend, "wechat": wechatSend}
 	for _, c := range []struct {
 		platform string
-		m        chat.Message
+		m        notifications.ChatMessage
 		reply    reply
 		final    bool
 	}{
@@ -372,7 +373,7 @@ func TestErrors(t *testing.T) {
 // replaced once within a send, and that a second refusal waits for a later
 // attempt.
 func TestTokenRenewed(t *testing.T) {
-	m := chat.Message{ID: "d", To: "u", Text: "x", Template: "T"}
+	m := notifications.ChatMessage{ID: "d", To: "u", Text: "x", Template: "T"}
 	for name, c := range map[string]struct {
 		make        func(*testing.T, *platform, chat.Options) chat.Sender
 		token, send string
@@ -405,7 +406,7 @@ func TestTokenRenewed(t *testing.T) {
 // TestCredentialsRefused checks that wrong credentials end the message, say
 // nothing of the secret, and are not tried again for a while.
 func TestCredentialsRefused(t *testing.T) {
-	m := chat.Message{ID: "d", To: "u", Text: "x", Template: "T"}
+	m := notifications.ChatMessage{ID: "d", To: "u", Text: "x", Template: "T"}
 	for name, c := range map[string]struct {
 		make  func(*testing.T, *platform, chat.Options) chat.Sender
 		token string
@@ -458,11 +459,11 @@ func TestTokenShared(t *testing.T) {
 	}
 	quit, cancel := context.WithCancel(t.Context())
 	first := make(chan error)
-	go func() { _, err := s.Send(quit, chat.Message{To: "u", Text: "x"}); first <- err }()
+	go func() { _, err := s.Send(quit, notifications.ChatMessage{To: "u", Text: "x"}); first <- err }()
 	var wg sync.WaitGroup
 	for range 20 {
 		wg.Go(func() {
-			if _, err := s.Send(t.Context(), chat.Message{To: "u", Text: "x"}); err != nil {
+			if _, err := s.Send(t.Context(), notifications.ChatMessage{To: "u", Text: "x"}); err != nil {
 				t.Error(err)
 			}
 		})
@@ -477,11 +478,11 @@ func TestTokenShared(t *testing.T) {
 		t.Errorf("%d tokens, %d sends", tokens.Load(), sends.Load())
 	}
 	now.Add(7200 - 301)
-	if _, err := s.Send(t.Context(), chat.Message{To: "u", Text: "x"}); err != nil || tokens.Load() != 1 {
+	if _, err := s.Send(t.Context(), notifications.ChatMessage{To: "u", Text: "x"}); err != nil || tokens.Load() != 1 {
 		t.Errorf("renewed too early: %v", err)
 	}
 	now.Add(2)
-	if _, err := s.Send(t.Context(), chat.Message{To: "u", Text: "x"}); err != nil || tokens.Load() != 2 {
+	if _, err := s.Send(t.Context(), notifications.ChatMessage{To: "u", Text: "x"}); err != nil || tokens.Load() != 2 {
 		t.Errorf("not renewed before it expires: %v", err)
 	}
 }
@@ -515,7 +516,7 @@ func TestPacing(t *testing.T) {
 		var err error
 		sent := 0
 		for ; err == nil && sent < 200; sent++ {
-			_, err = c.s.Send(t.Context(), chat.Message{Group: "ops", Text: "x"})
+			_, err = c.s.Send(t.Context(), notifications.ChatMessage{Group: "ops", Text: "x"})
 		}
 		if sent != c.most+1 || errors.Is(err, chat.ErrRefused) {
 			t.Errorf("%s: %d sent before %v", name, sent-1, err)
@@ -549,7 +550,7 @@ func TestSecretsStayOut(t *testing.T) {
 	for _, url := range []string{gone.URL, moved.URL} {
 		p := &platform{Server: &httptest.Server{URL: url}}
 		for _, s := range []chat.Sender{wecom(t, p, chat.Options{}), dingtalk(t, p, chat.Options{}), feishu(t, p, chat.Options{}), wechat(t, p, chat.Options{})} {
-			for _, m := range []chat.Message{{To: "u", Text: "x", Template: "T"}, {Group: "ops", Text: "x", To: "u", Template: "T"}} {
+			for _, m := range []notifications.ChatMessage{{To: "u", Text: "x", Template: "T"}, {Group: "ops", Text: "x", To: "u", Template: "T"}} {
 				_, err := s.Send(t.Context(), m)
 				if err == nil || errors.Is(err, chat.ErrRefused) {
 					t.Errorf("%T: %v", s, err)
@@ -606,7 +607,7 @@ func TestValidate(t *testing.T) {
 	d := sender[*chat.DingTalk](t)(chat.NewDingTalk(chat.DingTalkConfig{Groups: robot}, chat.Options{}))
 	f := sender[*chat.Feishu](t)(chat.NewFeishu(chat.FeishuConfig{Groups: robot}, chat.Options{}))
 	for _, s := range []chat.Sender{w, d, f} {
-		for _, m := range []chat.Message{{To: "u", Text: "x"}, {Group: "gone", Text: "x"}} {
+		for _, m := range []notifications.ChatMessage{{To: "u", Text: "x"}, {Group: "gone", Text: "x"}} {
 			if _, err := s.Send(t.Context(), m); !errors.Is(err, chat.ErrRefused) {
 				t.Errorf("%T %+v: %v", s, m, err)
 			}
