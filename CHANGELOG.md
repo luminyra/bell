@@ -6,6 +6,14 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-22
+
+Released as `v0.9.2`.
+
+### Fixed
+
+- bell subscribes again when till's stream or its consumer is deleted, instead of ending the process.
+
 ## [0.9.1] - 2026-12-22
 
 Released as `v0.9.1`.

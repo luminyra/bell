@@ -210,13 +210,42 @@ type Consumer struct {
 	Notices *Notices
 	Logger  *slog.Logger
 	// Retry is the first wait before subscribing again while till's stream
-	// is missing, doubling up to 30 seconds. Zero is a second.
+	// is missing or its consumer stopped, doubling up to 30 seconds. Zero is
+	// a second.
 	Retry time.Duration
 }
 
-// Run subscribes once till's stream exists, which till creates when it
-// first starts with events on, then consumes until ctx ends.
+// maxWait bounds the wait before subscribing again.
+const maxWait = 30 * time.Second
+
+// Run consumes until ctx ends. When the consumer stops, such as because the
+// stream was deleted, it subscribes again: bell serves on without the events.
 func (c *Consumer) Run(ctx context.Context) error {
+	first := cmp.Or(c.Retry, time.Second)
+	delay := first
+	for {
+		started := time.Now()
+		err := c.consume(ctx)
+		if ctx.Err() != nil {
+			return err
+		}
+		if time.Since(started) > maxWait {
+			delay = first // It worked for a while.
+		}
+		cmp.Or(c.Logger, slog.Default()).ErrorContext(ctx, "till's events consumer stopped; subscribing again", slog.String("stream", c.Config.Stream), slog.Duration("in", delay), slog.Any("error", err))
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-time.After(delay):
+		}
+		delay = min(2*delay, maxWait)
+	}
+}
+
+// consume subscribes once till's stream exists, which till creates when it
+// first starts with events on, then consumes until ctx ends or the consumer
+// stops.
+func (c *Consumer) consume(ctx context.Context) error {
 	log := cmp.Or(c.Logger, slog.Default())
 	topic := tillsdk.Subjects(c.Config.SubjectPrefix)
 	delay := cmp.Or(c.Retry, time.Second)
@@ -233,7 +262,7 @@ func (c *Consumer) Run(ctx context.Context) error {
 			return nil
 		case <-time.After(delay):
 		}
-		delay = min(2*delay, 30*time.Second)
+		delay = min(2*delay, maxWait)
 	}
 	consumer := tillsdk.NewConsumer(src, c.Notices.Handlers(), consumerConfig(c.Config, log))
 	if err := consumer.Start(ctx); err != nil {
