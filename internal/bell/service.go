@@ -15,7 +15,6 @@ import (
 	bellv1 "github.com/luminyra/bell/api/gen/go/bell/v1"
 	"github.com/luminyra/bell/event"
 	"github.com/luminyra/bell/internal/adapter/channels"
-	"github.com/luminyra/bell/internal/adapter/outbound"
 	"github.com/luminyra/bell/internal/adapter/persistence/migrations"
 	"github.com/luminyra/bell/internal/adapter/sms"
 	"github.com/luminyra/bell/internal/application/catalog"
@@ -324,15 +323,22 @@ func newRelay(c *ioc.Container) *outbox.Relay {
 // JetStream deduplicates on.
 func newEventRelay(c *ioc.Container) *outbox.Relay {
 	cfg, box := c.Need[Config](), c.Need[eventOutbox]()
-	js := c.Need[jetstream.JetStream]()
-	pub := &outbound.StreamPublisher{Next: dovenats.NewPublisher(js), Ensure: func(ctx context.Context) error {
-		return outbound.EnsureStream(ctx, js, cfg.Events.Stream, cfg.Events.SubjectPrefix, cfg.Events.MaxAge)
-	}}
+	pub := dovenats.NewStreamPublisher(c.Need[jetstream.JetStream](), eventStream(cfg.Events))
 	return box.Relay(pub, outbox.RelayConfig{
 		Interval: cfg.Events.Interval, Concurrency: cfg.Events.Concurrency, Retention: cfg.Events.Retention,
 		Retry:   c.Need[*otelresil.Metrics]().Retry("events", resil.Retry{Delay: 100 * time.Millisecond, MaxDelay: 30 * time.Second}),
 		Claimer: box.Claimer(), Logger: c.Need[baseLogger]().Logger,
 	})
+}
+
+// eventStream is the stream of the events, over every subject under the
+// prefix, kept for MaxAge. It describes the one that bell creates: an
+// existing stream is left as its owner configured it.
+func eventStream(cfg Events) jetstream.StreamConfig {
+	return jetstream.StreamConfig{
+		Name: cfg.Stream, Description: "bell's events: inbox items, read marks and finished deliveries",
+		Subjects: []string{cfg.SubjectPrefix + ".>"}, MaxAge: cfg.MaxAge, Storage: jetstream.FileStorage, Duplicates: 2 * time.Minute,
+	}
 }
 
 // newTillConsumer words till's events as notices to its customers.

@@ -12,8 +12,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"errors"
-	"sync/atomic"
 	"time"
 
 	"github.com/luminyra/bell/event"
@@ -26,8 +24,6 @@ import (
 	"github.com/luminyra/resil"
 	"github.com/luminyra/writ"
 	"github.com/luminyra/writ/writsql"
-	"github.com/nats-io/nats.go"
-	"github.com/nats-io/nats.go/jetstream"
 )
 
 // Enqueuer queues webhooks in the transaction of the context, as *hail.Queue
@@ -137,55 +133,6 @@ func outward(ev writ.Event) (outwardEvent, bool, error) {
 	payload, err := json.Marshal(event.Message[any]{Type: out.typ, Timestamp: ev.OccurredAt().UTC(), Data: data})
 	out.payload = payload
 	return out, true, err
-}
-
-// StreamPublisher makes sure that the stream of the events exists before it
-// publishes the first, and tries again on the next publication when it could
-// not. A publication that finds no stream, as when it was deleted, makes the
-// next one make sure again.
-type StreamPublisher struct {
-	Next   dove.Publisher
-	Ensure func(context.Context) error
-
-	ready atomic.Bool
-}
-
-// Publish publishes msgs once the stream exists. Ensure runs without a
-// lock: publications that find the stream unchecked at once each check it,
-// which is harmless.
-func (p *StreamPublisher) Publish(ctx context.Context, msgs ...dove.Message) error {
-	if !p.ready.Load() {
-		if err := p.Ensure(ctx); err != nil {
-			return err
-		}
-		p.ready.Store(true)
-	}
-	err := p.Next.Publish(ctx, msgs...)
-	if errors.Is(err, jetstream.ErrNoStreamResponse) || errors.Is(err, nats.ErrNoResponders) {
-		p.ready.Store(false)
-	}
-	return err
-}
-
-// System returns "nats", for the telemetry of the relay.
-func (p *StreamPublisher) System() string { return "nats" }
-
-// EnsureStream creates the stream of the events when there is none, over
-// every subject under prefix, kept for maxAge. An existing stream is left as
-// its owner configured it.
-func EnsureStream(ctx context.Context, js jetstream.JetStream, name, prefix string, maxAge time.Duration) error {
-	_, err := js.Stream(ctx, name)
-	if !errors.Is(err, jetstream.ErrStreamNotFound) {
-		return err
-	}
-	_, err = js.CreateStream(ctx, jetstream.StreamConfig{
-		Name: name, Description: "bell's events: inbox items, read marks and finished deliveries",
-		Subjects: []string{prefix + ".>"}, MaxAge: maxAge, Storage: jetstream.FileStorage, Duplicates: 2 * time.Minute,
-	})
-	if errors.Is(err, jetstream.ErrStreamNameAlreadyInUse) {
-		return nil
-	}
-	return err
 }
 
 // Limit is how many notifications one channel sends per window, to one
