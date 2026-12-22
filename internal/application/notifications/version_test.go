@@ -85,3 +85,54 @@ func TestVersionKept(t *testing.T) {
 		t.Errorf("the file's channel: %v", err)
 	}
 }
+
+// TestRetryAfterWithdrawal checks that a backend's retry of a Send that was
+// accepted gets the first notification, also when the template it named has
+// gone or changed its channels since.
+func TestRetryAfterWithdrawal(t *testing.T) {
+	s, _ := setup(t)
+	ctx := t.Context()
+	c := &catalog.Service{Store: s.Store.(*persistence.Store), Files: s.Templates.(*templates.Set)}
+	s.Templates = c
+	to := func(ch notify.Channel, text templates.Text) templates.Definition {
+		return templates.Definition{Category: "c", Channels: []notify.Channel{ch}, Texts: map[string]map[notify.Channel]templates.Text{"en": {ch: text}}}
+	}
+	if _, err := c.Create(ctx, "a", "new", to(notify.SMS, templates.Text{Text: "x"})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Publish(ctx, "a", "new", 1); err != nil {
+		t.Fatal(err)
+	}
+	d := notifications.Draft{Recipient: notify.Recipient{UserID: "u"}, Template: "new", Channels: []notify.Channel{notify.SMS}, IdempotencyKey: "k"}
+	first, _, err := s.Send(ctx, "a", d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(when string, refusal error) {
+		t.Helper()
+		again, dup, err := s.Send(ctx, "a", d)
+		if err != nil || !dup || again.ID != first.ID {
+			t.Errorf("%s: %q %v %v", when, again.ID, dup, err)
+		}
+		// Neither another key nor another app's is a retry.
+		other := d
+		other.IdempotencyKey = "other"
+		if _, _, err := s.Send(ctx, "a", other); !errors.Is(err, refusal) {
+			t.Errorf("%s, another key: %v", when, err)
+		}
+		if _, _, err := s.Send(ctx, "b", d); !errors.Is(err, notify.ErrUnknownTemplate) {
+			t.Errorf("%s, another app: %v", when, err)
+		}
+	}
+	if _, err := c.Update(ctx, "a", "new", 1, to(notify.Inbox, templates.Text{Title: "x"})); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Publish(ctx, "a", "new", 2); err != nil {
+		t.Fatal(err)
+	}
+	check("another channel", notify.ErrInvalid)
+	if _, err := c.Rollback(ctx, "a", "new", 0); err != nil {
+		t.Fatal(err)
+	}
+	check("withdrawn", notify.ErrUnknownTemplate)
+}

@@ -71,7 +71,7 @@ A backend calls `Send` with one of its app's `bk_` keys:
 | `template` | A template of the app's [in the database](#templates-in-the-database), else of the configuration. Its category decides preferences. |
 | `data` | The values of the template's placeholders: at most 50, 16 KiB in all. |
 | `channels` | Optional: a subset of the channels the template may reach. Empty means the template's. |
-| `idempotencyKey` | Optional, up to 200 characters. The same key in the same app returns the first notification with `duplicate` set. |
+| `idempotencyKey` | Optional, up to 200 characters. The same key in the same app returns the first notification with `duplicate` set, also when its template has changed since. |
 | `locale` | Optional: the language to word it in, before the user's. |
 | `expireTime` | Optional: after it nothing more is sent, and pending deliveries end as `expired`. |
 

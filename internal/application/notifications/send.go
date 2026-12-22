@@ -2,11 +2,13 @@ package notifications
 
 import (
 	"context"
+	"errors"
 	"net/mail"
 	"regexp"
 	"slices"
 	"time"
 
+	"github.com/luminyra/bell/internal/adapter/templates"
 	"github.com/luminyra/bell/internal/domain/notify"
 	"github.com/luminyra/writ"
 )
@@ -121,22 +123,18 @@ type sendNotification struct{ s *Service }
 
 func (h sendNotification) Handle(ctx context.Context, c SendNotification) (Sent, error) {
 	s, d := h.s, c.Draft
-	live, err := s.Templates.Live(ctx, c.App, d.Template)
+	live, err := h.template(ctx, c)
+	if d.IdempotencyKey != "" && (errors.Is(err, notify.ErrUnknownTemplate) || errors.Is(err, notify.ErrInvalid)) {
+		// The template may have changed since the first call of the key.
+		n, ferr := s.Store.ByIdempotencyKey(ctx, c.App, d.IdempotencyKey)
+		if !errors.Is(ferr, notify.ErrNotFound) {
+			return Sent{Notification: n, Duplicate: ferr == nil}, ferr
+		}
+	}
 	if err != nil {
 		return Sent{}, err
 	}
 	t := live.Template
-	reachable := live.Reachable(t)
-	for _, ch := range d.Channels {
-		if !slices.Contains(reachable, ch) {
-			return Sent{}, notify.Invalid("channels", "Each channel must be one of the template's.")
-		}
-	}
-	for _, ch := range notify.Chats {
-		if g := d.Recipient.Chats[ch].Group; g != "" && !slices.Contains(s.Apps[c.App].Chats[ch].Groups, g) {
-			return Sent{}, notify.Invalid("recipient."+string(ch)+"_group", "The app has no group robot of that name.")
-		}
-	}
 	n := notify.Notification{
 		ID: newID(), App: c.App, Recipient: d.Recipient, Template: t.Name, TemplateVersion: live.Version, Category: t.Category, Data: d.Data,
 		Channels: distinct(d.Channels), Locale: d.Locale, IdempotencyKey: d.IdempotencyKey,
@@ -148,4 +146,25 @@ func (h sendNotification) Handle(ctx context.Context, c SendNotification) (Sent,
 	}
 	writ.Raise(ctx, notify.NewAccepted(n))
 	return Sent{Notification: n}, nil
+}
+
+// template returns the live template of c, which has the channels and whose
+// app has the group robots that c names.
+func (h sendNotification) template(ctx context.Context, c SendNotification) (templates.Resolved, error) {
+	live, err := h.s.Templates.Live(ctx, c.App, c.Template)
+	if err != nil {
+		return live, err
+	}
+	reachable := live.Reachable(live.Template)
+	for _, ch := range c.Channels {
+		if !slices.Contains(reachable, ch) {
+			return live, notify.Invalid("channels", "Each channel must be one of the template's.")
+		}
+	}
+	for _, ch := range notify.Chats {
+		if g := c.Recipient.Chats[ch].Group; g != "" && !slices.Contains(h.s.Apps[c.App].Chats[ch].Groups, g) {
+			return live, notify.Invalid("recipient."+string(ch)+"_group", "The app has no group robot of that name.")
+		}
+	}
+	return live, nil
 }

@@ -102,21 +102,20 @@ func (s *Store) CreateNotification(ctx context.Context, n notify.Notification) (
 	if created, err := result.RowsAffected(); err != nil || created == 1 {
 		return n, false, err
 	}
-	po, err := s.db.Get[notificationPO](ctx, "SELECT "+notificationColumns+" FROM notifications WHERE app_id = @app AND idempotency_key = @key",
-		cask.Args{"app": n.App, "key": n.IdempotencyKey})
-	if err != nil {
-		return n, false, err
-	}
-	first, err := po.domain()
-	if err != nil {
-		return n, false, err
-	}
-	first.Deliveries, err = s.deliveries(ctx, first.ID)
-	return first, true, err
+	first, err := s.ByIdempotencyKey(ctx, n.App, n.IdempotencyKey)
+	return first, err == nil, err
+}
+
+func (s *Store) ByIdempotencyKey(ctx context.Context, app, key string) (notify.Notification, error) {
+	return s.notification(ctx, "app_id = @app AND idempotency_key = @key", cask.Args{"app": app, "key": key})
 }
 
 func (s *Store) Notification(ctx context.Context, id string) (notify.Notification, error) {
-	po, err := s.db.Get[notificationPO](ctx, "SELECT "+notificationColumns+" FROM notifications WHERE id = @id", cask.Args{"id": id})
+	return s.notification(ctx, "id = @id", cask.Args{"id": id})
+}
+
+func (s *Store) notification(ctx context.Context, where string, args cask.Args) (notify.Notification, error) {
+	po, err := s.db.Get[notificationPO](ctx, "SELECT "+notificationColumns+" FROM notifications WHERE "+where, args)
 	if errors.Is(err, cask.ErrNotFound) {
 		return notify.Notification{}, notify.ErrNotFound
 	}
@@ -127,7 +126,7 @@ func (s *Store) Notification(ctx context.Context, id string) (notify.Notificatio
 	if err != nil {
 		return n, err
 	}
-	n.Deliveries, err = s.deliveries(ctx, id)
+	n.Deliveries, err = s.deliveries(ctx, n.ID)
 	return n, err
 }
 

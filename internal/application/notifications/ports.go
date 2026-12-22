@@ -42,6 +42,9 @@ type Store interface {
 	// CreateNotification stores n, or, when n's idempotency key names an
 	// earlier notification of its app, returns that one with true.
 	CreateNotification(ctx context.Context, n notify.Notification) (notify.Notification, bool, error)
+	// ByIdempotencyKey returns the notification of app that key names, with
+	// its deliveries, or notify.ErrNotFound.
+	ByIdempotencyKey(ctx context.Context, app, key string) (notify.Notification, error)
 	// Notification returns a notification with its deliveries, or
 	// notify.ErrNotFound.
 	Notification(ctx context.Context, id string) (notify.Notification, error)
