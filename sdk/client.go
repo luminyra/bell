@@ -42,6 +42,9 @@ type Client struct {
 	// Inbox reads and changes users' inboxes and preferences: call it with
 	// a context from ForUser.
 	Inbox bellv1.InboxServiceClient
+	// Templates edits, previews and publishes the app's templates in bell's
+	// database. It needs one of the app's admin keys as Key.
+	Templates bellv1.TemplateServiceClient
 }
 
 // Dial returns a client of the bell that cfg names. It connects when first
@@ -74,7 +77,7 @@ func Connect(cfg ClientConfig, opts rpc.ClientOptions) (*Client, error) {
 		return nil, err
 	}
 	cc := keyed{conn, "Bearer " + cfg.Key}
-	return &Client{conn: conn, Notifications: bellv1.NewNotificationServiceClient(cc), Inbox: bellv1.NewInboxServiceClient(cc)}, nil
+	return &Client{conn: conn, Notifications: bellv1.NewNotificationServiceClient(cc), Inbox: bellv1.NewInboxServiceClient(cc), Templates: bellv1.NewTemplateServiceClient(cc)}, nil
 }
 
 // Close closes the connection.
@@ -144,7 +147,8 @@ type Message struct {
 	WeComGroup    string
 	DingTalkGroup string
 	FeishuGroup   string
-	// Template names a template in bell's configuration, and Data holds the
+	// Template names a template in bell's configuration, or one of the app's
+	// in bell's database, and Data holds the
 	// values of its placeholders.
 	Template string
 	Data     map[string]string

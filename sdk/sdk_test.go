@@ -35,6 +35,7 @@ type call struct {
 type fake struct {
 	bellv1.UnimplementedNotificationServiceServer
 	bellv1.UnimplementedInboxServiceServer
+	bellv1.UnimplementedTemplateServiceServer
 	calls chan call
 }
 
@@ -51,6 +52,11 @@ func (f fake) Send(ctx context.Context, r *bellv1.SendRequest) (*bellv1.SendResp
 func (f fake) GetNotification(ctx context.Context, r *bellv1.GetNotificationRequest) (*bellv1.Notification, error) {
 	f.record(ctx, "GetNotification", r)
 	return &bellv1.Notification{Id: r.GetId()}, nil
+}
+
+func (f fake) PublishTemplate(ctx context.Context, r *bellv1.PublishTemplateRequest) (*bellv1.Template, error) {
+	f.record(ctx, "PublishTemplate", r)
+	return &bellv1.Template{}, nil
 }
 
 func (f fake) ListInbox(ctx context.Context, r *bellv1.ListInboxRequest) (*bellv1.ListInboxResponse, error) {
@@ -92,6 +98,7 @@ func TestClient(t *testing.T) {
 	server, calls := grpc.NewServer(), make(chan call, 1)
 	bellv1.RegisterNotificationServiceServer(server, fake{calls: calls})
 	bellv1.RegisterInboxServiceServer(server, fake{calls: calls})
+	bellv1.RegisterTemplateServiceServer(server, fake{calls: calls})
 	go func() { _ = server.Serve(listener) }()
 	t.Cleanup(server.Stop)
 
@@ -179,6 +186,10 @@ func TestClient(t *testing.T) {
 	}
 	expect("UpdatePreferences", "u")
 	// The raw clients carry the key too.
+	if _, err := client.Templates.PublishTemplate(ctx, &bellv1.PublishTemplateRequest{Name: "t", Revision: 1}); err != nil {
+		t.Error(err)
+	}
+	expect("PublishTemplate", "")
 	if _, err := client.Inbox.GetUnreadCount(ctx, &bellv1.GetUnreadCountRequest{}); err != nil {
 		t.Error(err)
 	}

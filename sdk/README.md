@@ -16,6 +16,8 @@ import bell "github.com/luminyra/bell/sdk"
 |---|---|
 | Call bell with one of the app's `bk_` keys | `Dial(ClientConfig)`, `Connect(ClientConfig, rpc.ClientOptions)`, `Client.Notifications`, `Client.Inbox` |
 | Send a notification, once per idempotency key | `Client.Send(ctx, Message)` |
+| Notify someone in WeCom, DingTalk, Feishu or WeChat | `Message.WeComUserID`, `DingTalkUserID`, `FeishuOpenID`, `WeChatOpenID`, or `WeComGroup`, `DingTalkGroup`, `FeishuGroup` |
+| Edit, preview and publish the app's templates in bell's database, with an admin key | `Client.Templates` |
 | Look up what became of it | `Client.Notification` |
 | Read and change a user's inbox | `Client.ListInbox`, `UnreadCount`, `MarkRead`, `MarkAllRead`, or `ForUser` with the raw clients |
 | Read and change a user's preferences | `Client.Preferences`, `Client.SetPreferences` |
