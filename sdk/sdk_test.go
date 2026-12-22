@@ -278,8 +278,8 @@ func TestWebhook(t *testing.T) {
 		{`{"type":"notification","data":{"body":"hi"}}`, secret, 204},
 		{`{"type":"later.type","data":{}}`, secret, 204},
 		{`{"type":"inbox.created","data":{"title":"Forged"}}`, other, 401},
-		{`not json`, secret, 500},
-		{`{"type":"inbox.created","data":7}`, secret, 500},
+		{`not json`, secret, 204},
+		{`{"type":"inbox.created","data":7}`, secret, 204},
 	} {
 		if code := post(t, handler, c.body, c.secret); code != c.code {
 			t.Errorf("%s: %d", c.body, code)

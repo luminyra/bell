@@ -20,6 +20,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - api, sdk: `TemplateService` and `Client.Templates`, and `Notification.template_version`.
 - api, sdk: `Recipient` has `wecom_user_id`, `dingtalk_user_id`, `feishu_open_id`, `wechat_openid`, `wecom_group`, `dingtalk_group` and `feishu_group`, `Channel` has `CHANNEL_WECOM`, `CHANNEL_DINGTALK`, `CHANNEL_FEISHU` and `CHANNEL_WECHAT`, and `NotificationData` carries the recipient's.
 
+### Changed
+
+- sdk: `Webhook` answers 204 to a signed event that does not decode and logs `webhook dropped`; it answered 500, and bell sent the event again for a day. Its logs name `source=bell`, a function's failure as `webhook failed`, and at the debug level why a request did not verify.
+
 ### Fixed
 
 - `Send` with an idempotency key that was used before returns the first notification also when its template, or a channel or group robot that the call names, is gone since. It was refused.

@@ -53,7 +53,7 @@ handler, err := bell.Webhook{
 }.Handler()
 ```
 
-The same event may arrive twice with the same ID: drop one already handled.
+The same event may arrive twice with the same ID: drop one already handled. When a function fails, bell sends the event again; one that does not decode is logged and dropped, since no retry would help.
 
 ## License
 
