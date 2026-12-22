@@ -38,6 +38,15 @@ const (
 	Channel_CHANNEL_INBOX Channel = 4
 	// A signed webhook to the app's endpoint.
 	Channel_CHANNEL_WEBHOOK Channel = 5
+	// A text message in WeCom: from the company's app to a person, or from a
+	// group robot to a group.
+	Channel_CHANNEL_WECOM Channel = 6
+	// A text message in DingTalk, to a person or a group.
+	Channel_CHANNEL_DINGTALK Channel = 7
+	// A text message in Feishu or Lark, to a person or a group.
+	Channel_CHANNEL_FEISHU Channel = 8
+	// A template message of the app's WeChat Official Account, to a follower.
+	Channel_CHANNEL_WECHAT Channel = 9
 )
 
 // Enum value maps for Channel.
@@ -49,6 +58,10 @@ var (
 		3: "CHANNEL_PUSH",
 		4: "CHANNEL_INBOX",
 		5: "CHANNEL_WEBHOOK",
+		6: "CHANNEL_WECOM",
+		7: "CHANNEL_DINGTALK",
+		8: "CHANNEL_FEISHU",
+		9: "CHANNEL_WECHAT",
 	}
 	Channel_value = map[string]int32{
 		"CHANNEL_UNSPECIFIED": 0,
@@ -57,6 +70,10 @@ var (
 		"CHANNEL_PUSH":        3,
 		"CHANNEL_INBOX":       4,
 		"CHANNEL_WEBHOOK":     5,
+		"CHANNEL_WECOM":       6,
+		"CHANNEL_DINGTALK":    7,
+		"CHANNEL_FEISHU":      8,
+		"CHANNEL_WECHAT":      9,
 	}
 )
 
@@ -152,7 +169,7 @@ const (
 	DeliveryState_DELIVERY_STATE_UNSPECIFIED DeliveryState = 0
 	// Waiting to be sent, or to be sent again after a failure.
 	DeliveryState_DELIVERY_STATE_PENDING DeliveryState = 1
-	// Taken by the mail server, the SMS provider, a push service, or queued
+	// Taken by the mail server, the SMS or chat provider, a push service, or queued
 	// for the webhook endpoint.
 	DeliveryState_DELIVERY_STATE_SENT DeliveryState = 2
 	// In the inbox, or accepted by the webhook endpoint.
@@ -219,8 +236,13 @@ func (DeliveryState) EnumDescriptor() ([]byte, []int) {
 }
 
 // Recipient is whom a notification is for: a ward user, whose addresses,
-// devices, inbox and preferences bell looks up, or a bare email address or
-// phone number, which reach only the email or SMS channel.
+// devices, inbox and preferences bell looks up, or a bare address, which
+// reaches only its own channel: email, SMS or one of the chat channels.
+//
+// ward knows no WeCom, DingTalk or Feishu IDs, so these channels reach only
+// whom the fields below name. For each, name a person or a group, not both.
+// The preferences and quiet hours of user_id, when it is set, apply to these
+// channels too.
 type Recipient struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The ward user ID.
@@ -229,7 +251,24 @@ type Recipient struct {
 	Email string `protobuf:"bytes,2,opt,name=email,proto3" json:"email,omitempty"`
 	// A phone number in E.164 form, such as +8613800138000, used in place of
 	// the user's.
-	Phone         string `protobuf:"bytes,3,opt,name=phone,proto3" json:"phone,omitempty"`
+	Phone string `protobuf:"bytes,3,opt,name=phone,proto3" json:"phone,omitempty"`
+	// The person's user ID (userid) in the company's WeCom.
+	WecomUserId string `protobuf:"bytes,4,opt,name=wecom_user_id,json=wecomUserId,proto3" json:"wecom_user_id,omitempty"`
+	// The person's user ID (userId, once staffId) in the company's DingTalk.
+	DingtalkUserId string `protobuf:"bytes,5,opt,name=dingtalk_user_id,json=dingtalkUserId,proto3" json:"dingtalk_user_id,omitempty"`
+	// The person's open_id (ou_...) for the app's Feishu or Lark app.
+	FeishuOpenId string `protobuf:"bytes,6,opt,name=feishu_open_id,json=feishuOpenId,proto3" json:"feishu_open_id,omitempty"`
+	// The follower's openid for the app's WeChat Official Account, used in
+	// place of the one that ward has of a user who signed in with that
+	// account.
+	WechatOpenid string `protobuf:"bytes,7,opt,name=wechat_openid,json=wechatOpenid,proto3" json:"wechat_openid,omitempty"`
+	// The name of a WeCom group robot in the app's configuration, for a
+	// message to its group.
+	WecomGroup string `protobuf:"bytes,8,opt,name=wecom_group,json=wecomGroup,proto3" json:"wecom_group,omitempty"`
+	// The name of a DingTalk group robot in the app's configuration.
+	DingtalkGroup string `protobuf:"bytes,9,opt,name=dingtalk_group,json=dingtalkGroup,proto3" json:"dingtalk_group,omitempty"`
+	// The name of a Feishu or Lark group robot in the app's configuration.
+	FeishuGroup   string `protobuf:"bytes,10,opt,name=feishu_group,json=feishuGroup,proto3" json:"feishu_group,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -281,6 +320,55 @@ func (x *Recipient) GetEmail() string {
 func (x *Recipient) GetPhone() string {
 	if x != nil {
 		return x.Phone
+	}
+	return ""
+}
+
+func (x *Recipient) GetWecomUserId() string {
+	if x != nil {
+		return x.WecomUserId
+	}
+	return ""
+}
+
+func (x *Recipient) GetDingtalkUserId() string {
+	if x != nil {
+		return x.DingtalkUserId
+	}
+	return ""
+}
+
+func (x *Recipient) GetFeishuOpenId() string {
+	if x != nil {
+		return x.FeishuOpenId
+	}
+	return ""
+}
+
+func (x *Recipient) GetWechatOpenid() string {
+	if x != nil {
+		return x.WechatOpenid
+	}
+	return ""
+}
+
+func (x *Recipient) GetWecomGroup() string {
+	if x != nil {
+		return x.WecomGroup
+	}
+	return ""
+}
+
+func (x *Recipient) GetDingtalkGroup() string {
+	if x != nil {
+		return x.DingtalkGroup
+	}
+	return ""
+}
+
+func (x *Recipient) GetFeishuGroup() string {
+	if x != nil {
+		return x.FeishuGroup
 	}
 	return ""
 }
@@ -421,11 +509,12 @@ type Delivery struct {
 	Id      string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Channel Channel                `protobuf:"varint,2,opt,name=channel,proto3,enum=bell.v1.Channel" json:"channel,omitempty"`
 	State   DeliveryState          `protobuf:"varint,3,opt,name=state,proto3,enum=bell.v1.DeliveryState" json:"state,omitempty"`
-	// Where it goes, partly masked: a***@example.com, +86*******8000. Empty
-	// for push, inbox and webhook.
+	// Where it goes, partly masked: a***@example.com, +86*******8000. A group
+	// is group: and its robot's name. Empty for push, inbox and webhook.
 	Address string `protobuf:"bytes,4,opt,name=address,proto3" json:"address,omitempty"`
 	// Why it was skipped or failed, as a lower-case word: opted_out,
-	// no_address, no_devices, not_configured, unknown_user, refused or
+	// no_address, no_devices, not_configured, unknown_user,
+	// country_not_allowed, undelivered, rate_limited, expired, refused or
 	// error.
 	Reason string `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
 	// The last error, when it failed.
@@ -677,8 +766,8 @@ type Preferences struct {
 	Locale string `protobuf:"bytes,1,opt,name=locale,proto3" json:"locale,omitempty"`
 	// The IANA time zone of quiet_hours, such as Asia/Shanghai. Empty is UTC.
 	TimeZone string `protobuf:"bytes,2,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
-	// While quiet, push notifications and texts wait, unless their category
-	// is one that cannot wait.
+	// While quiet, push notifications, texts and chat messages wait, unless
+	// their category is one that cannot wait.
 	QuietHours *QuietHours `protobuf:"bytes,3,opt,name=quiet_hours,json=quietHours,proto3" json:"quiet_hours,omitempty"`
 	// The categories, or channels of a category, the user turned off.
 	OptOuts       []*OptOut `protobuf:"bytes,4,rep,name=opt_outs,json=optOuts,proto3" json:"opt_outs,omitempty"`
@@ -857,11 +946,20 @@ var File_bell_v1_resources_proto protoreflect.FileDescriptor
 
 const file_bell_v1_resources_proto_rawDesc = "" +
 	"\n" +
-	"\x17bell/v1/resources.proto\x12\abell.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"P\n" +
+	"\x17bell/v1/resources.proto\x12\abell.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xd4\x02\n" +
 	"\tRecipient\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x14\n" +
 	"\x05email\x18\x02 \x01(\tR\x05email\x12\x14\n" +
-	"\x05phone\x18\x03 \x01(\tR\x05phone\"\x96\x04\n" +
+	"\x05phone\x18\x03 \x01(\tR\x05phone\x12\"\n" +
+	"\rwecom_user_id\x18\x04 \x01(\tR\vwecomUserId\x12(\n" +
+	"\x10dingtalk_user_id\x18\x05 \x01(\tR\x0edingtalkUserId\x12$\n" +
+	"\x0efeishu_open_id\x18\x06 \x01(\tR\ffeishuOpenId\x12#\n" +
+	"\rwechat_openid\x18\a \x01(\tR\fwechatOpenid\x12\x1f\n" +
+	"\vwecom_group\x18\b \x01(\tR\n" +
+	"wecomGroup\x12%\n" +
+	"\x0edingtalk_group\x18\t \x01(\tR\rdingtalkGroup\x12!\n" +
+	"\ffeishu_group\x18\n" +
+	" \x01(\tR\vfeishuGroup\"\x96\x04\n" +
 	"\fNotification\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x120\n" +
 	"\trecipient\x18\x02 \x01(\v2\x12.bell.v1.RecipientR\trecipient\x12\x1a\n" +
@@ -926,14 +1024,18 @@ const file_bell_v1_resources_proto_rawDesc = "" +
 	"\x03end\x18\x02 \x01(\tR\x03end\"P\n" +
 	"\x06OptOut\x12\x1a\n" +
 	"\bcategory\x18\x01 \x01(\tR\bcategory\x12*\n" +
-	"\achannel\x18\x02 \x01(\x0e2\x10.bell.v1.ChannelR\achannel*\x80\x01\n" +
+	"\achannel\x18\x02 \x01(\x0e2\x10.bell.v1.ChannelR\achannel*\xd1\x01\n" +
 	"\aChannel\x12\x17\n" +
 	"\x13CHANNEL_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rCHANNEL_EMAIL\x10\x01\x12\x0f\n" +
 	"\vCHANNEL_SMS\x10\x02\x12\x10\n" +
 	"\fCHANNEL_PUSH\x10\x03\x12\x11\n" +
 	"\rCHANNEL_INBOX\x10\x04\x12\x13\n" +
-	"\x0fCHANNEL_WEBHOOK\x10\x05*\x97\x01\n" +
+	"\x0fCHANNEL_WEBHOOK\x10\x05\x12\x11\n" +
+	"\rCHANNEL_WECOM\x10\x06\x12\x14\n" +
+	"\x10CHANNEL_DINGTALK\x10\a\x12\x12\n" +
+	"\x0eCHANNEL_FEISHU\x10\b\x12\x12\n" +
+	"\x0eCHANNEL_WECHAT\x10\t*\x97\x01\n" +
 	"\x11NotificationState\x12\"\n" +
 	"\x1eNOTIFICATION_STATE_UNSPECIFIED\x10\x00\x12\x1f\n" +
 	"\x1bNOTIFICATION_STATE_ACCEPTED\x10\x01\x12\x1e\n" +

@@ -132,7 +132,8 @@ type DeliveryData struct {
 	UserID   string `json:"userId,omitempty"`
 	Template string `json:"template"`
 	Category string `json:"category"`
-	// Channel is email, sms, push, inbox or webhook.
+	// Channel is email, sms, push, inbox, webhook, wecom, dingtalk, feishu
+	// or wechat.
 	Channel string `json:"channel"`
 	// State is sent, delivered, failed, skipped, throttled or expired.
 	State string `json:"state"`
@@ -153,15 +154,22 @@ type NotificationData struct {
 	AppID          string `json:"appId"`
 	NotificationID string `json:"notificationId"`
 	// The recipient, as the Send call named them.
-	UserID   string            `json:"userId,omitempty"`
-	Email    string            `json:"email,omitempty"`
-	Phone    string            `json:"phone,omitempty"`
-	Template string            `json:"template"`
-	Category string            `json:"category"`
-	Locale   string            `json:"locale"`
-	Title    string            `json:"title"`
-	Body     string            `json:"body"`
-	Data     map[string]string `json:"data,omitempty"`
+	UserID         string            `json:"userId,omitempty"`
+	Email          string            `json:"email,omitempty"`
+	Phone          string            `json:"phone,omitempty"`
+	WeComUserID    string            `json:"wecomUserId,omitempty"`
+	DingTalkUserID string            `json:"dingtalkUserId,omitempty"`
+	FeishuOpenID   string            `json:"feishuOpenId,omitempty"`
+	WeChatOpenID   string            `json:"wechatOpenid,omitempty"`
+	WeComGroup     string            `json:"wecomGroup,omitempty"`
+	DingTalkGroup  string            `json:"dingtalkGroup,omitempty"`
+	FeishuGroup    string            `json:"feishuGroup,omitempty"`
+	Template       string            `json:"template"`
+	Category       string            `json:"category"`
+	Locale         string            `json:"locale"`
+	Title          string            `json:"title"`
+	Body           string            `json:"body"`
+	Data           map[string]string `json:"data,omitempty"`
 	// CreateTime is when the notification was accepted.
 	CreateTime time.Time `json:"createTime"`
 }

@@ -20,11 +20,25 @@ enum Channel {
   CHANNEL_INBOX = 4;
   // A signed webhook to the app's endpoint.
   CHANNEL_WEBHOOK = 5;
+  // A text message in WeCom: from the company's app to a person, or from a
+  // group robot to a group.
+  CHANNEL_WECOM = 6;
+  // A text message in DingTalk, to a person or a group.
+  CHANNEL_DINGTALK = 7;
+  // A text message in Feishu or Lark, to a person or a group.
+  CHANNEL_FEISHU = 8;
+  // A template message of the app's WeChat Official Account, to a follower.
+  CHANNEL_WECHAT = 9;
 }
 
 // Recipient is whom a notification is for: a ward user, whose addresses,
-// devices, inbox and preferences bell looks up, or a bare email address or
-// phone number, which reach only the email or SMS channel.
+// devices, inbox and preferences bell looks up, or a bare address, which
+// reaches only its own channel: email, SMS or one of the chat channels.
+//
+// ward knows no WeCom, DingTalk or Feishu IDs, so these channels reach only
+// whom the fields below name. For each, name a person or a group, not both.
+// The preferences and quiet hours of user_id, when it is set, apply to these
+// channels too.
 message Recipient {
   // The ward user ID.
   string user_id = 1;
@@ -33,6 +47,23 @@ message Recipient {
   // A phone number in E.164 form, such as +8613800138000, used in place of
   // the user's.
   string phone = 3;
+  // The person's user ID (userid) in the company's WeCom.
+  string wecom_user_id = 4;
+  // The person's user ID (userId, once staffId) in the company's DingTalk.
+  string dingtalk_user_id = 5;
+  // The person's open_id (ou_...) for the app's Feishu or Lark app.
+  string feishu_open_id = 6;
+  // The follower's openid for the app's WeChat Official Account, used in
+  // place of the one that ward has of a user who signed in with that
+  // account.
+  string wechat_openid = 7;
+  // The name of a WeCom group robot in the app's configuration, for a
+  // message to its group.
+  string wecom_group = 8;
+  // The name of a DingTalk group robot in the app's configuration.
+  string dingtalk_group = 9;
+  // The name of a Feishu or Lark group robot in the app's configuration.
+  string feishu_group = 10;
 }
 
 // NotificationState is how far a notification has gone.
@@ -53,7 +84,7 @@ enum DeliveryState {
   DELIVERY_STATE_UNSPECIFIED = 0;
   // Waiting to be sent, or to be sent again after a failure.
   DELIVERY_STATE_PENDING = 1;
-  // Taken by the mail server, the SMS provider, a push service, or queued
+  // Taken by the mail server, the SMS or chat provider, a push service, or queued
   // for the webhook endpoint.
   DELIVERY_STATE_SENT = 2;
   // In the inbox, or accepted by the webhook endpoint.
@@ -93,11 +124,12 @@ message Delivery {
   string id = 1;
   Channel channel = 2;
   DeliveryState state = 3;
-  // Where it goes, partly masked: a***@example.com, +86*******8000. Empty
-  // for push, inbox and webhook.
+  // Where it goes, partly masked: a***@example.com, +86*******8000. A group
+  // is group: and its robot's name. Empty for push, inbox and webhook.
   string address = 4;
   // Why it was skipped or failed, as a lower-case word: opted_out,
-  // no_address, no_devices, not_configured, unknown_user, refused or
+  // no_address, no_devices, not_configured, unknown_user,
+  // country_not_allowed, undelivered, rate_limited, expired, refused or
   // error.
   string reason = 5;
   // The last error, when it failed.
@@ -136,8 +168,8 @@ message Preferences {
   string locale = 1;
   // The IANA time zone of quiet_hours, such as Asia/Shanghai. Empty is UTC.
   string time_zone = 2;
-  // While quiet, push notifications and texts wait, unless their category
-  // is one that cannot wait.
+  // While quiet, push notifications, texts and chat messages wait, unless
+  // their category is one that cannot wait.
   QuietHours quiet_hours = 3;
   // The categories, or channels of a category, the user turned off.
   repeated OptOut opt_outs = 4;
