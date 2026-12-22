@@ -6,6 +6,24 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-22
+
+Released as `v0.9.1`.
+
+### Security
+
+- Requires seal v0.9.2, which keeps service tokens on the origin they were sent to when a redirect leaves it.
+
+### Changed
+
+- The `http.server.*` metrics no longer carry `server.address` and `server.port`, which came from the client's `Host` header: update dashboards and alert rules that use them (obs/telemetry v0.9.0).
+
+### Fixed
+
+- A client's key that is not valid UTF-8 or holds a NUL no longer trips the shared rate limits' store breaker for everyone, and a call that gives up waiting no longer lets more than the burst through (resil v0.7.2).
+- A NATS connection survives refused credentials, such as during a rotation, instead of closing for good. Consumers whose durable or stream was deleted stop with an error, which ends bell so that it subscribes again on restart, instead of idling unnoticed (dove/nats v0.7.3).
+- A webhook failure whose text holds NUL or invalid UTF-8 is retried with backoff instead of every few seconds (hail v0.9.3).
+
 ## [sdk 0.3.3] - 2026-12-22
 
 Released as `sdk/v0.3.3`.
