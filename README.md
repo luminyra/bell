@@ -335,11 +335,11 @@ With `events.enabled`, bell publishes them to NATS JetStream on `bell.events.<ap
 | Channels | How each channel is set up, without secrets, and how it did in the last 7 days |
 | Audit log | Who changed what, and when |
 
-Register a public client app for it in ward, with the console's `https://<console>/callback` as redirect URI, and turn on its API:
+Register a public client app for it in ward, with the console's address, such as `https://bell-console.example.com/`, as redirect URI and post-logout redirect URI and its origin among the allowed origins; grant operators the roles below in that app; and turn on its API ([web](web/README.md) says how to deploy the site):
 
 ```toml
 [console]
-app = "bell-console"                          # the ward app, not one of [[apps]]
+app = "01J9ZQ4M3V6B7N8P9R0S1T2U3W"            # the console's ward app, not one of [[apps]]
 admin_roles = ["bell.admin"]                  # the default
 viewer_roles = ["bell.viewer"]                # the default
 cors_origins = ["https://bell-console.example.com"]
