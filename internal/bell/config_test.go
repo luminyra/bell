@@ -238,6 +238,7 @@ events = { enabled = true }
 		"issuer":            {strings.Replace(minimal, "https://ward.test", "ward", 1), "auth.issuer"},
 		"jwks url":          {strings.Replace(minimal, `"https://ward.test" }`, `"https://ward.test", jwks_url = "nope" }`, 1), "auth.jwks_url"},
 		"jwks http":         {strings.Replace(minimal, `"https://ward.test" }`, `"https://ward.test", jwks_url = "http://ward/jwks" }`, 1), "auth.jwks_url"},
+		"issuer http":       {strings.Replace(minimal, "https://ward.test", "http://ward:8081", 1), "auth.issuer"},
 		"leeway":            {strings.Replace(minimal, `"https://ward.test" }`, `"https://ward.test", leeway = "-1s" }`, 1), "auth.leeway"},
 		"gateway":           {strings.Replace(minimal, `"https://ward.test" }`, `"https://ward.test", gateway_secrets = ["c2hvcnQ="] }`, 1), "auth.gateway_secrets[0]"},
 		"delivery":          {minimal + "delivery = { max_attempts = 0 }\n", "delivery"},
@@ -267,6 +268,20 @@ events = { enabled = true }
 	} {
 		_, err := load(t, c.config, nil)
 		if err == nil || !strings.Contains(err.Error(), c.field) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+// ward's keys are not read over plain http from another machine, unless the
+// configuration says so.
+func TestPlainHTTP(t *testing.T) {
+	for name, auth := range map[string]string{
+		"loopback":         `issuer = "http://localhost:8081"`,
+		"allowed":          `issuer = "http://ward:8081", jwks = { allow_http = true }`,
+		"issuer elsewhere": `issuer = "http://ward:8081", jwks_url = "https://ward.internal/jwks"`,
+	} {
+		if _, err := load(t, strings.Replace(minimal, `issuer = "https://ward.test"`, auth, 1), nil); err != nil {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
