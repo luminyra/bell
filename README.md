@@ -226,7 +226,7 @@ curl -s localhost:8080/v1/templates -H "Authorization: Bearer $BELL_ADMIN_KEY" -
 - **Replicas** read which version is live from PostgreSQL at each `Send`, so a publication or rollback holds for the next one on every replica.
 - A preview's `html` is what the template says, with the data escaped: show it in a sandboxed frame.
 
-An app has at most 500 templates of 256 KiB each.
+An app has at most 500 templates of 256 KiB each. A text that its data would make larger than 1 MiB is refused.
 
 ## Preferences
 

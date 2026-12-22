@@ -176,7 +176,7 @@ func testReason(err error) string {
 	switch {
 	case errors.Is(err, notify.ErrRateLimited):
 		return notify.ReasonRateLimited
-	case errors.Is(err, notifications.ErrRefused), errors.Is(err, templates.ErrNoText):
+	case errors.Is(err, notifications.ErrRefused), errors.Is(err, templates.ErrNoText), errors.Is(err, templates.ErrTooLarge):
 		return notify.ReasonRefused
 	}
 	return notify.ReasonError

@@ -20,6 +20,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - api, sdk: `TemplateService` and `Client.Templates`, and `Notification.template_version`.
 - api, sdk: `Recipient` has `wecom_user_id`, `dingtalk_user_id`, `feishu_open_id`, `wechat_openid`, `wecom_group`, `dingtalk_group` and `feishu_group`, `Channel` has `CHANNEL_WECOM`, `CHANNEL_DINGTALK`, `CHANNEL_FEISHU` and `CHANNEL_WECHAT`, and `NotificationData` carries the recipient's.
 
+### Fixed
+
+- `Send` with an idempotency key that was used before returns the first notification also when its template, or a channel or group robot that the call names, is gone since. It was refused.
+- A text that a template and its data would make larger than 1 MiB is refused, not worded in memory.
+
 ### Database
 
 An existing database needs, once the old version has stopped and before the new one starts:

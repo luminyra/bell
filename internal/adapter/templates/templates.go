@@ -329,6 +329,13 @@ type Content struct {
 // needs a value that the notification's data lacks.
 var ErrNoText = errors.New("templates: no text")
 
+// maxWorded bounds each worded part. Data is bounded and so is a template of
+// the database, but one that repeats a placeholder multiplies them.
+const maxWorded = 1 << 20
+
+// ErrTooLarge marks a text that the notification's data makes too large.
+var ErrTooLarge = errors.New("templates: a text would be larger than 1 MiB")
+
 // Render words template t for channel c in locale, with data.
 func (s *Set) Render(locale string, t Template, c notify.Channel, data map[string]string) (Content, error) {
 	l := s.bundle.For(locale)
@@ -404,11 +411,28 @@ func (s *Set) lookup(l *glot.Localizer, key string, required bool, params map[st
 	if !required && !s.has(l.Language(), key) {
 		return "", nil
 	}
+	if s.worded(l.Language(), key, params) > maxWorded {
+		return "", fmt.Errorf("%w: %s in %s", ErrTooLarge, key, l.Language())
+	}
 	text, ok := l.Lookup(key, params)
 	if !ok {
 		return "", fmt.Errorf("%w: %s in %s, or a value it needs", ErrNoText, key, l.Language())
 	}
 	return text, nil
+}
+
+// worded returns the size of the text of key with params, before it is made.
+func (s *Set) worded(locale, key string, params map[string]any) int {
+	text, ok := s.keys[locale][key]
+	if !ok {
+		text = s.keys[s.Locale()][key]
+	}
+	size := len(text)
+	for name, v := range params {
+		value, _ := v.(string)
+		size += strings.Count(text, "{"+name+"}") * len(value)
+	}
+	return size
 }
 
 // has reports whether locale, or the default locale it falls back to, has

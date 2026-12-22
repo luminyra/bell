@@ -342,3 +342,26 @@ func TestCacheBounded(t *testing.T) {
 		}
 	}
 }
+
+// TestPreviewBounded checks that a short template cannot make a preview,
+// which a viewer may ask for, take gigabytes: 60,000 placeholders of a
+// 16 KiB value.
+func TestPreviewBounded(t *testing.T) {
+	s := replicas(t, 1)[0]
+	d := templates.Definition{
+		Category: "c", Channels: []notify.Channel{notify.SMS, notify.Email},
+		Texts: map[string]map[notify.Channel]templates.Text{"en": {
+			notify.SMS: {Text: strings.Repeat("{a}", 60_000)}, notify.Email: {Subject: "S", Text: "Hi {a}", HTML: "<b>{a}</b>"},
+		}},
+	}
+	p, err := s.Preview(t.Context(), catalog.PreviewTemplate{App: "a", Name: "p", Content: &d, Data: map[string]string{"a": strings.Repeat("x", 16_000)}})
+	if err != nil || len(p.Channels) != 2 {
+		t.Fatal(len(p.Channels), err)
+	}
+	if c := p.Channels[0]; len(c.Content.Text) != 0 || !strings.Contains(c.Error, "1 MiB") {
+		t.Errorf("%d bytes, error %q", len(c.Content.Text), c.Error)
+	}
+	if c := p.Channels[1]; c.Error != "" || len(c.Content.Text) != 16_003 {
+		t.Errorf("an ordinary one: %d bytes, error %q", len(c.Content.Text), c.Error)
+	}
+}
