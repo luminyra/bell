@@ -4,10 +4,11 @@
 package hook
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
+	"fmt"
 	"log/slog"
 	"math"
 	"net/http"
@@ -19,6 +20,7 @@ import (
 	"github.com/luminyra/bell/internal/application/notifications"
 	"github.com/luminyra/bell/internal/domain/notify"
 	"github.com/luminyra/hail"
+	"github.com/luminyra/resil"
 )
 
 // Sender accepts a notification, as *notifications.Service does.
@@ -52,32 +54,27 @@ type wardText struct {
 	} `json:"data"`
 }
 
-// ServeHTTP answers 401 to a request ward did not sign, 500 when the text
-// could not be stored, so that ward tries again, and 204 otherwise: texts of
-// other apps, of unknown types or to invalid numbers are logged and dropped,
-// since trying again would not help, as are codes without an expireTime. A
-// body that cannot be read is 400, or 413 when it is over 64 KiB.
-func (h *WardTexts) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 64<<10))
-	if _, tooLarge := errors.AsType[*http.MaxBytesError](err); tooLarge {
-		http.Error(w, http.StatusText(http.StatusRequestEntityTooLarge), http.StatusRequestEntityTooLarge)
-		return
+// Handler returns the handler, a hail.Receiver. It answers 401 to a request
+// ward did not sign, 500 when the text could not be stored, so that ward
+// tries again, and 204 otherwise: texts of other apps, of unknown types or to
+// invalid numbers are logged and dropped, since trying again would not help,
+// as are malformed ones and codes without an expireTime. A body that cannot
+// be read is 400, or 413 when it is over 64 KiB.
+func (h *WardTexts) Handler() http.Handler {
+	log := cmp.Or(h.Logger, slog.Default()).With(slog.String("source", "ward"))
+	return &hail.Receiver{
+		Verifier: hail.Verifier{Secrets: h.Secrets, MaxBody: 64 << 10},
+		Handle: func(ctx context.Context, id string, body []byte) error {
+			return h.handle(ctx, log.With(slog.String("id", id)), id, body)
+		},
+		Logger: log,
 	}
-	if err != nil {
-		http.Error(w, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
-		return
-	}
-	if len(h.Secrets) == 0 || hail.Verify(r.Header, body, h.Secrets...) != nil {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
-		return
-	}
-	id := r.Header.Get(hail.HeaderID)
-	log := h.logger().With(slog.String("webhook_id", id))
+}
+
+func (h *WardTexts) handle(ctx context.Context, log *slog.Logger, id string, body []byte) error {
 	var text wardText
 	if err := json.Unmarshal(body, &text); err != nil {
-		log.WarnContext(r.Context(), "ward text dropped: malformed", slog.Any("error", err))
-		w.WriteHeader(http.StatusNoContent)
-		return
+		return resil.Stop(fmt.Errorf("malformed text: %w", err))
 	}
 	d := text.Data
 	draft := notifications.Draft{
@@ -87,9 +84,7 @@ func (h *WardTexts) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch text.Type {
 	case "sms.code":
 		if d.ExpireTime.IsZero() {
-			log.WarnContext(r.Context(), "ward text dropped: a code without an expireTime")
-			w.WriteHeader(http.StatusNoContent)
-			return
+			return resil.Stop(errors.New("a code without an expireTime"))
 		}
 		draft.Template, draft.ExpireTime = templates.WardCode.Name, d.ExpireTime
 		draft.Data["code"] = d.Code
@@ -97,25 +92,19 @@ func (h *WardTexts) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "sms.notice":
 		draft.Template = templates.WardNotice.Name
 	default:
-		log.InfoContext(r.Context(), "ward text dropped: unknown type", slog.String("type", text.Type))
-		w.WriteHeader(http.StatusNoContent)
-		return
+		log.InfoContext(ctx, "ward text dropped: unknown type", slog.String("type", text.Type))
+		return nil
 	}
 	if !slices.Contains(h.Apps, d.AppID) {
-		log.WarnContext(r.Context(), "ward text dropped: bell does not serve the app", slog.String("app", d.AppID))
-		w.WriteHeader(http.StatusNoContent)
-		return
+		log.WarnContext(ctx, "ward text dropped: bell does not serve the app", slog.String("app", d.AppID))
+		return nil
 	}
-	_, _, err = h.Sender.Send(r.Context(), d.AppID, draft)
-	switch {
-	case errors.Is(err, notify.ErrInvalid):
-		log.WarnContext(r.Context(), "ward text dropped", slog.Any("error", err))
-	case err != nil:
-		log.ErrorContext(r.Context(), "ward text not accepted", slog.Any("error", err))
-		http.Error(w, "failed", http.StatusInternalServerError)
-		return
+	_, _, err := h.Sender.Send(ctx, d.AppID, draft)
+	if errors.Is(err, notify.ErrInvalid) {
+		log.WarnContext(ctx, "ward text dropped", slog.Any("error", err))
+		return nil
 	}
-	w.WriteHeader(http.StatusNoContent)
+	return err
 }
 
 func (h *WardTexts) now() time.Time {
@@ -123,11 +112,4 @@ func (h *WardTexts) now() time.Time {
 		return h.Now()
 	}
 	return time.Now()
-}
-
-func (h *WardTexts) logger() *slog.Logger {
-	if h.Logger != nil {
-		return h.Logger
-	}
-	return slog.Default()
 }

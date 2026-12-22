@@ -190,7 +190,7 @@ func wardTexts(cfg Config, service *notifications.Service, logger *slog.Logger) 
 			h.Secrets = append(h.Secrets, secret)
 		}
 	}
-	return h
+	return h.Handler()
 }
 
 // twilioReports takes the status callbacks of the apps whose Twilio
