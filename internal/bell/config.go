@@ -15,9 +15,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/luminyra/beam/apns"
-	"github.com/luminyra/beam/fcm"
-	"github.com/luminyra/beam/wns"
+	"github.com/luminyra/beam/platforms"
 	"github.com/luminyra/bell/internal/adapter/chat"
 	"github.com/luminyra/bell/internal/adapter/outbound"
 	"github.com/luminyra/bell/internal/adapter/sms"
@@ -194,17 +192,10 @@ func (e Email) SMTP() smtp.Config {
 // AppPush configures the push services of an app, as lark's do. Each
 // provider is optional.
 type AppPush struct {
-	APNs        *apns.Config `toml:"apns"`
-	APNsSandbox *apns.Config `toml:"apns_sandbox"`
-	FCM         *fcm.Config  `toml:"fcm"`
-	WNS         *wns.Config  `toml:"wns"`
+	platforms.Config
 	// TTL is how long push services keep a notification for an offline
 	// device. Zero is a day.
 	TTL time.Duration `toml:"ttl"`
-}
-
-func (p AppPush) configured() bool {
-	return p.APNs != nil || p.APNsSandbox != nil || p.FCM != nil || p.WNS != nil
 }
 
 // AppWebhook is an app's webhook endpoint.
@@ -531,7 +522,7 @@ func (c *Config) apps(o Options) map[string]notifications.App {
 			DefaultLocale: a.DefaultLocale,
 			Email:         a.Email != nil || o.Mailers[a.ID] != nil,
 			SMS:           a.SMS != nil || o.SMS[a.ID] != nil,
-			Push:          a.Push.configured() || o.Push[a.ID] != nil,
+			Push:          a.Push.Configured() || o.Push[a.ID] != nil,
 			Webhook:       a.webhook() != nil, SMSCountries: a.SMSCountries,
 			Chats: chats,
 		}

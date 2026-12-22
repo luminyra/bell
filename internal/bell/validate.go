@@ -182,18 +182,7 @@ func (a App) validate() error {
 
 func (c AppPush) validate() error {
 	var p veto.Collector
-	if c.APNs != nil {
-		p.Check("apns", c.APNs.Validate())
-	}
-	if c.APNsSandbox != nil {
-		p.Check("apns_sandbox", c.APNsSandbox.Validate())
-	}
-	if c.FCM != nil {
-		p.Check("fcm", c.FCM.Validate())
-	}
-	if c.WNS != nil {
-		p.Check("wns", c.WNS.Validate())
-	}
+	p.Check("", c.Config.Validate())
 	if c.TTL < 0 {
 		p.Addf("ttl", "must not be negative")
 	}

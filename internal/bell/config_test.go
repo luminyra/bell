@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/luminyra/beam"
 	"github.com/luminyra/dove/smtp"
 	"github.com/luminyra/hail"
 )
@@ -138,6 +139,24 @@ func TestChats(t *testing.T) {
 		if _, err := load(t, app(on), nil); err == nil || strings.Contains(err.Error(), "topsecret") {
 			t.Errorf("a robot's URL shown: %v", err)
 		}
+	}
+}
+
+func TestPush(t *testing.T) {
+	cfg, err := load(t, app(`push = { ttl = "1h", wns = { tenant_id = "t", client_id = "c", client_secret = "s" } }`), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.apps(Options{})["shop"].Push {
+		t.Error("an app with WNS has no push")
+	}
+	senders, err := providers(cfg, Options{}, slog.New(slog.DiscardHandler), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	router, ok := senders["shop"].Push.(*beam.Router)
+	if !ok || len(router.Senders) != 1 || router.Senders["wns"] == nil || senders["shop"].PushTTL != time.Hour {
+		t.Errorf("%+v", senders["shop"])
 	}
 }
 

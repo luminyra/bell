@@ -9,10 +9,6 @@ import (
 	"time"
 
 	_ "github.com/jackc/pgx/v5/stdlib" // registers pgx
-	"github.com/luminyra/beam"
-	"github.com/luminyra/beam/apns"
-	"github.com/luminyra/beam/fcm"
-	"github.com/luminyra/beam/wns"
 	"github.com/luminyra/bell/api/event"
 	"github.com/luminyra/bell/internal/adapter/channels"
 	"github.com/luminyra/bell/internal/adapter/chat"
@@ -297,52 +293,16 @@ func providers(cfg Config, o Options, logger *slog.Logger, pacer func(string, in
 		switch {
 		case o.Push[a.ID] != nil:
 			app.Push = o.Push[a.ID]
-		case a.Push.configured():
-			router, err := pushRouter(a)
+		case a.Push.Configured():
+			router, err := a.Push.Router()
 			if err != nil {
-				return nil, err
+				return nil, fmt.Errorf("app %s: push: %w", a.ID, err)
 			}
 			app.Push = router
 		}
 		out[a.ID] = app
 	}
 	return out, nil
-}
-
-// pushRouter returns a beam router of the app's push services.
-func pushRouter(a App) (*beam.Router, error) {
-	senders := map[string]beam.Sender{}
-	if c := a.Push.APNs; c != nil {
-		s, err := apns.New(*c)
-		if err != nil {
-			return nil, fmt.Errorf("app %s: apns: %w", a.ID, err)
-		}
-		senders["apns"] = s
-	}
-	if c := a.Push.APNsSandbox; c != nil {
-		sandbox := *c
-		sandbox.Development = true
-		s, err := apns.New(sandbox)
-		if err != nil {
-			return nil, fmt.Errorf("app %s: apns_sandbox: %w", a.ID, err)
-		}
-		senders["apns_sandbox"] = s
-	}
-	if c := a.Push.FCM; c != nil {
-		s, err := fcm.New(*c)
-		if err != nil {
-			return nil, fmt.Errorf("app %s: fcm: %w", a.ID, err)
-		}
-		senders["fcm"] = s
-	}
-	if c := a.Push.WNS; c != nil {
-		s, err := wns.New(*c)
-		if err != nil {
-			return nil, fmt.Errorf("app %s: wns: %w", a.ID, err)
-		}
-		senders["wns"] = s
-	}
-	return &beam.Router{Senders: senders}, nil
 }
 
 // membership is bell's place among the services: the discoverer of the
