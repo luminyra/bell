@@ -10,14 +10,45 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Chat channels: `wecom`, `dingtalk` and `feishu` send text messages to a person, by the ID that the recipient names, or to a group through a robot in the app's configuration, signed where the platform signs; `wechat` sends the template messages of a WeChat Official Account to an openid, named or known to ward. They are configured in `apps[].wecom`, `apps[].dingtalk`, `apps[].feishu` and `apps[].wechat`, off until `enabled = true`, and take part in fallbacks, preferences, quiet hours and `limits` as push does. The platforms' own rate limits are kept across replicas.
 - Templates have a `wechat` setting that names the Official Account's template, its keywords and the page it opens.
+- An app's templates can be kept in the database, besides those of the configuration: created, edited, previewed with sample data, published as numbered versions and rolled back through the new `TemplateService`, with one of the app's `admin_keys` (none by default, which refuses it). A live version takes the place of the configuration's template of the same name for that app, on every replica from the next `Send`. A notification keeps the version it was accepted with, its `template_version`.
+- New error reasons `BELL_TEMPLATE_EXISTS` and `BELL_TEMPLATE_CHANGED`.
+- api, sdk: `TemplateService` and `Client.Templates`, and `Notification.template_version`.
 - api, sdk: `Recipient` has `wecom_user_id`, `dingtalk_user_id`, `feishu_open_id`, `wechat_openid`, `wecom_group`, `dingtalk_group` and `feishu_group`, `Channel` has `CHANNEL_WECOM`, `CHANNEL_DINGTALK`, `CHANNEL_FEISHU` and `CHANNEL_WECHAT`, and `NotificationData` carries the recipient's.
 
 ### Database
 
-An existing database needs, before the new version starts:
+An existing database needs, once the old version has stopped and before the new one starts:
 
 ```sql
 ALTER TABLE notifications ADD COLUMN chats JSONB NOT NULL DEFAULT '{}';
+ALTER TABLE notifications ADD COLUMN template_version INTEGER NOT NULL DEFAULT 0;
+
+CREATE TABLE templates (
+	app_id     TEXT        NOT NULL,
+	name       TEXT        NOT NULL,
+	content    JSONB       NOT NULL,
+	revision   BIGINT      NOT NULL,
+	live       INTEGER     NOT NULL DEFAULT 0,
+	latest     INTEGER     NOT NULL DEFAULT 0,
+	created_at TIMESTAMPTZ NOT NULL,
+	updated_at TIMESTAMPTZ NOT NULL,
+	PRIMARY KEY (app_id, name)
+);
+
+CREATE TABLE template_versions (
+	app_id     TEXT        NOT NULL,
+	name       TEXT        NOT NULL,
+	version    INTEGER     NOT NULL,
+	revision   BIGINT      NOT NULL,
+	content    JSONB       NOT NULL,
+	created_at TIMESTAMPTZ NOT NULL,
+	PRIMARY KEY (app_id, name, version),
+	UNIQUE (app_id, name, revision),
+	FOREIGN KEY (app_id, name) REFERENCES templates (app_id, name)
+);
+
+-- 0001_init.sql changed in place; without its new checksum bell does not start.
+UPDATE cask_migrations SET checksum = '82cdafe43244af3e6429b6a0ae80b11fa7e1e7ec47f97b23120c6c41205b5ab0' WHERE version = 1;
 ```
 
 ## [0.9.2] - 2026-12-22

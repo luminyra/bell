@@ -7,10 +7,15 @@ import "github.com/luminyra/errs"
 var (
 	ErrNotFound        = sentinel("BELL_NOT_FOUND", "No such notification.")
 	ErrUnknownTemplate = sentinel("BELL_UNKNOWN_TEMPLATE", "No template has that name.")
+	ErrTemplateExists  = sentinel("BELL_TEMPLATE_EXISTS", "The app has a template of that name in the database.")
+	ErrTemplateChanged = sentinel("BELL_TEMPLATE_CHANGED", "The template was changed meanwhile. Read it again.")
 	ErrInvalid         = sentinel("BELL_INVALID_ARGUMENT", "The request is invalid.")
 	ErrRateLimited     = sentinel("BELL_RATE_LIMITED", "Too many notifications. Try again later.")
 	ErrForbidden       = sentinel("BELL_FORBIDDEN", "You may not do that.")
 )
+
+// ErrUnknownVersion marks a version that a template does not have.
+var ErrUnknownVersion = errs.Wrap(ErrUnknownTemplate, "no such version", errs.Public.Attr("The template has no such version."))
 
 // Field names the request field an error is about.
 const Field errs.Key[string] = "field"

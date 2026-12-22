@@ -1,5 +1,5 @@
 // Package persistence keeps bell's data in PostgreSQL through cask:
-// notifications, deliveries, inbox items and preferences.
+// notifications, deliveries, inbox items, preferences and templates.
 package persistence
 
 import (
@@ -36,6 +36,7 @@ type notificationPO struct {
 	Phone          string         `db:"phone"`
 	Chats          []byte         `db:"chats"`
 	Template       string         `db:"template"`
+	Version        int            `db:"template_version"`
 	Category       string         `db:"category"`
 	Data           []byte         `db:"data"`
 	Channels       string         `db:"channels"`
@@ -46,12 +47,12 @@ type notificationPO struct {
 	ExpiresAt      sql.NullTime   `db:"expires_at"`
 }
 
-const notificationColumns = "id, app_id, user_id, email, phone, chats, template, category, data, channels, locale, idempotency_key, state, created_at, expires_at"
+const notificationColumns = "id, app_id, user_id, email, phone, chats, template, template_version, category, data, channels, locale, idempotency_key, state, created_at, expires_at"
 
 func (po notificationPO) domain() (notify.Notification, error) {
 	n := notify.Notification{
 		ID: po.ID, App: po.App, Recipient: notify.Recipient{UserID: po.UserID, Email: po.Email, Phone: po.Phone},
-		Template: po.Template, Category: po.Category, Locale: po.Locale, IdempotencyKey: po.IdempotencyKey.String,
+		Template: po.Template, TemplateVersion: po.Version, Category: po.Category, Locale: po.Locale, IdempotencyKey: po.IdempotencyKey.String,
 		State: notify.State(po.State), CreateTime: po.CreatedAt.UTC(),
 	}
 	if po.ExpiresAt.Valid {
@@ -86,12 +87,12 @@ func (s *Store) CreateNotification(ctx context.Context, n notify.Notification) (
 	}
 	result, err := s.db.Exec(ctx, `
 		INSERT INTO notifications (`+notificationColumns+`)
-		VALUES (@id, @app, @user, @email, @phone, @chats::jsonb, @template, @category, @data::jsonb, @channels, @locale, @key, @state, @created, @expires)
+		VALUES (@id, @app, @user, @email, @phone, @chats::jsonb, @template, @version, @category, @data::jsonb, @channels, @locale, @key, @state, @created, @expires)
 		ON CONFLICT (app_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING`,
 		cask.Args{
 			"id": n.ID, "app": n.App, "user": n.Recipient.UserID, "email": n.Recipient.Email, "phone": n.Recipient.Phone,
 			"chats":    string(chats),
-			"template": n.Template, "category": n.Category, "data": string(data), "channels": strings.Join(channels, ","),
+			"template": n.Template, "version": n.TemplateVersion, "category": n.Category, "data": string(data), "channels": strings.Join(channels, ","),
 			"locale": n.Locale, "key": sql.NullString{String: n.IdempotencyKey, Valid: n.IdempotencyKey != ""},
 			"state": string(n.State), "created": n.CreateTime, "expires": sql.NullTime{Time: n.ExpireTime, Valid: !n.ExpireTime.IsZero()},
 		})

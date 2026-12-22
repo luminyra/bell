@@ -57,6 +57,9 @@ func TestLoad(t *testing.T) {
 	if len(cfg.SecretKeys()) != 0 || len(cfg.Keys()["shop"]) != 1 {
 		t.Error("keys")
 	}
+	if len(cfg.AdminKeys()["shop"]) != 0 {
+		t.Error("an admin key by default")
+	}
 	apps := cfg.apps(Options{})
 	if a := apps["shop"]; a.Email || a.SMS || a.Push || a.Webhook {
 		t.Errorf("apps: %+v", a)
@@ -179,6 +182,8 @@ events = { enabled = true }
 		"no keys":           {strings.Replace(minimal, `keys = ["bk_0123456789abcdef0123456789abcdef"]`, "keys = []", 1), "apps[0].keys"},
 		"short key":         {strings.Replace(minimal, "bk_0123456789abcdef0123456789abcdef", "bk_short", 1), "apps[0].keys[0]"},
 		"key twice":         {strings.Replace(minimal, "bk_0123456789abcdef0123456789abcdef", `bk_0123456789abcdef0123456789abcdef", "bk_0123456789abcdef0123456789abcdef`, 1), "apps[0].keys[1]"},
+		"short admin key":   {app(`admin_keys = ["bk_short"]`), "apps[0].admin_keys[0]"},
+		"admin key twice":   {app(`admin_keys = ["bk_0123456789abcdef0123456789abcdef"]`), "apps[0].admin_keys[0]"},
 		"secret key":        {app(`secret_key = "nope"`), "apps[0].secret_key"},
 		"ward address":      {app(`secret_key = "sk_x"`), "ward.address"},
 		"ward undiscovered": {app(`secret_key = "sk_x"`) + `ward = { address = "disc:///ward" }` + "\n", "ward.address"},

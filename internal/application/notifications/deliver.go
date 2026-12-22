@@ -58,11 +58,14 @@ func (h deliverNotification) deliver(ctx context.Context, id string) error {
 	if d.Attempts == 0 && s.Limits != nil && !s.Limits.Allow(ctx, n.App, d.Channel, recipientKey) {
 		return finish(notify.Throttled, notify.ReasonRateLimited, "")
 	}
-	t, ok := s.Templates.Template(n.Template)
+	t, ok, err := s.template(ctx, n)
+	if err != nil {
+		return err
+	}
 	if !ok {
 		return finish(notify.Failed, notify.ReasonRefused, "the template is no longer configured")
 	}
-	content, err := s.Templates.Render(n.Locale, t, d.Channel, cloneData(n))
+	content, err := t.Render(n.Locale, t.Template, d.Channel, cloneData(n))
 	if err != nil {
 		return finish(notify.Failed, notify.ReasonRefused, err.Error())
 	}
@@ -75,7 +78,7 @@ func (h deliverNotification) deliver(ctx context.Context, id string) error {
 		_, err := s.useCases().queueWebhook.Handle(ctx, QueueWebhook{Notification: n, Delivery: d, Content: content})
 		return err
 	}
-	err = h.send(ctx, n, t, &d, content)
+	err = h.send(ctx, n, t.Template, &d, content)
 	switch {
 	case err == nil:
 		return finish(notify.Sent, "", "")

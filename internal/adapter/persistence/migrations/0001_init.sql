@@ -13,6 +13,8 @@ CREATE TABLE notifications (
 	phone           TEXT        NOT NULL DEFAULT '',
 	chats           JSONB       NOT NULL DEFAULT '{}',
 	template        TEXT        NOT NULL,
+	-- The version of the template in the database; 0 is the configuration's.
+	template_version INTEGER    NOT NULL DEFAULT 0,
 	category        TEXT        NOT NULL,
 	data            JSONB       NOT NULL DEFAULT '{}',
 	channels        TEXT        NOT NULL DEFAULT '',
@@ -82,6 +84,35 @@ CREATE TABLE preferences (
 	opt_outs    JSONB       NOT NULL DEFAULT '[]',
 	updated_at  TIMESTAMPTZ NOT NULL,
 	PRIMARY KEY (app_id, user_id)
+);
+
+-- An app's templates, which come before those of the configuration once a
+-- version is live. content is the draft, at revision; live is the published
+-- version in use, 0 for none, and latest the last one published.
+CREATE TABLE templates (
+	app_id     TEXT        NOT NULL,
+	name       TEXT        NOT NULL,
+	content    JSONB       NOT NULL,
+	revision   BIGINT      NOT NULL,
+	live       INTEGER     NOT NULL DEFAULT 0,
+	latest     INTEGER     NOT NULL DEFAULT 0,
+	created_at TIMESTAMPTZ NOT NULL,
+	updated_at TIMESTAMPTZ NOT NULL,
+	PRIMARY KEY (app_id, name)
+);
+
+-- The published versions of the templates, which never change. revision is
+-- that of the draft each was published from.
+CREATE TABLE template_versions (
+	app_id     TEXT        NOT NULL,
+	name       TEXT        NOT NULL,
+	version    INTEGER     NOT NULL,
+	revision   BIGINT      NOT NULL,
+	content    JSONB       NOT NULL,
+	created_at TIMESTAMPTZ NOT NULL,
+	PRIMARY KEY (app_id, name, version),
+	UNIQUE (app_id, name, revision),
+	FOREIGN KEY (app_id, name) REFERENCES templates (app_id, name)
 );
 
 -- The following tables belong to libraries and are their Schema() verbatim.

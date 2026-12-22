@@ -31,7 +31,7 @@ type Service struct {
 	Store     Store
 	Directory Directory
 	Senders   Senders
-	Templates *templates.Set
+	Templates Templates
 	Limits    Limiter
 	// Apps are the apps bell serves, by ID.
 	Apps map[string]App
@@ -156,9 +156,9 @@ type recipient struct {
 	prefs   notify.Preferences
 }
 
-// lookUp finds what ward and the preferences say of the recipient of n,
-// nothing when n names no user.
-func (s *Service) lookUp(ctx context.Context, n notify.Notification) (recipient, error) {
+// lookUp finds what ward and the preferences say of the recipient of n, a
+// notification of t: nothing when n names no user.
+func (s *Service) lookUp(ctx context.Context, n notify.Notification, t templates.Resolved) (recipient, error) {
 	user := n.Recipient.UserID
 	if user == "" {
 		return recipient{}, nil
@@ -168,7 +168,7 @@ func (s *Service) lookUp(ctx context.Context, n notify.Notification) (recipient,
 		return recipient{}, err
 	}
 	if account := s.Apps[n.App].Chats[notify.WeChat].Account; account != "" && contact.Found && !contact.Disabled &&
-		n.Recipient.Chats[notify.WeChat].Address() == "" && s.uses(n, notify.WeChat) {
+		n.Recipient.Chats[notify.WeChat].Address() == "" && uses(n, t, notify.WeChat) {
 		if contact.WeChat, err = s.Directory.WeChatOpenID(ctx, n.App, user, account); err != nil {
 			return recipient{}, err
 		}
@@ -180,26 +180,36 @@ func (s *Service) lookUp(ctx context.Context, n notify.Notification) (recipient,
 	return recipient{contact: contact, prefs: prefs}, nil
 }
 
+// template returns the template of n at the version it was accepted with,
+// and false when it is no longer configured.
+func (s *Service) template(ctx context.Context, n notify.Notification) (templates.Resolved, bool, error) {
+	t, err := s.Templates.At(ctx, n.App, n.Template, n.TemplateVersion)
+	if errors.Is(err, notify.ErrUnknownTemplate) {
+		return t, false, nil
+	}
+	return t, err == nil, err
+}
+
 // uses reports whether n may go on c, as one of its channels or a fallback.
-func (s *Service) uses(n notify.Notification, c notify.Channel) bool {
-	t, _ := s.Templates.Template(n.Template)
+func uses(n notify.Notification, r templates.Resolved, c notify.Channel) bool {
+	t := r.Template
 	if len(n.Channels) > 0 {
 		t.Channels = n.Channels
 	}
-	return slices.Contains(s.Templates.Reachable(t), c)
+	return slices.Contains(r.Reachable(t), c)
 }
 
 // chain plans a delivery on c and, while one is skipped, its fallbacks,
 // leaving out channels already used. Each pending delivery records that it
 // is planned.
-func (s *Service) chain(n notify.Notification, t templates.Template, who recipient, c notify.Channel, of string, now time.Time, used []notify.Channel) []*notify.Delivery {
+func (s *Service) chain(n notify.Notification, t templates.Resolved, who recipient, c notify.Channel, of string, now time.Time, used []notify.Channel) []*notify.Delivery {
 	var out []*notify.Delivery
 	for {
-		d := s.plan(n, who, c, now)
+		d := s.plan(n, t, who, c, now)
 		d.FallbackOf = of
 		d.Plan()
 		out = append(out, d)
-		next, ok := t.Fallback[c]
+		next, ok := t.Template.Fallback[c]
 		if !d.State.Failing() || !ok || slices.Contains(used, next) || slices.ContainsFunc(out, func(x *notify.Delivery) bool { return x.Channel == next }) {
 			return out
 		}
@@ -209,7 +219,7 @@ func (s *Service) chain(n notify.Notification, t templates.Template, who recipie
 
 // plan decides one channel's delivery: pending, perhaps until quiet hours
 // end, or skipped.
-func (s *Service) plan(n notify.Notification, who recipient, c notify.Channel, now time.Time) *notify.Delivery {
+func (s *Service) plan(n notify.Notification, t templates.Resolved, who recipient, c notify.Channel, now time.Time) *notify.Delivery {
 	d := notify.NewDelivery(newID(), n.ID, c, now)
 	skip := func(reason string) *notify.Delivery {
 		d.Skip(reason)
@@ -217,7 +227,7 @@ func (s *Service) plan(n notify.Notification, who recipient, c notify.Channel, n
 	}
 	app := s.Apps[n.App]
 	user := n.Recipient.UserID
-	required := s.Templates.Category(n.Category).Required
+	required := t.Category(n.Category).Required
 	// named is the address the notification itself gives for c, which is
 	// used even for a user ward does not have or has disabled.
 	var named string
@@ -269,9 +279,9 @@ func (s *Service) finish(ctx context.Context, n notify.Notification, d *notify.D
 	if !state.Failing() {
 		return nil
 	}
-	t, next, ok := s.fallback(n, d.Channel)
-	if !ok {
-		return nil
+	t, next, ok, err := s.fallback(ctx, n, d.Channel)
+	if err != nil || !ok {
+		return err
 	}
 	if who == nil {
 		return fmt.Errorf("notifications: the fallback of delivery %s was not looked up", d.ID())
@@ -283,13 +293,13 @@ func (s *Service) finish(ctx context.Context, n notify.Notification, d *notify.D
 // fallback returns the template of n and the channel that a failed
 // delivery on c falls back to, false when it plans none: the template has
 // no fallback for c, or n already used it.
-func (s *Service) fallback(n notify.Notification, c notify.Channel) (templates.Template, notify.Channel, bool) {
-	t, ok := s.Templates.Template(n.Template)
-	next, has := t.Fallback[c]
+func (s *Service) fallback(ctx context.Context, n notify.Notification, c notify.Channel) (templates.Resolved, notify.Channel, bool, error) {
+	t, ok, err := s.template(ctx, n)
+	next, has := t.Template.Fallback[c]
 	if !ok || !has || slices.Contains(usedChannels(n), next) {
-		return templates.Template{}, "", false
+		return templates.Resolved{}, "", false, err
 	}
-	return t, next, true
+	return t, next, true, nil
 }
 
 // fallbackRecipient looks up, outside any transaction, the recipient that
@@ -299,10 +309,11 @@ func (s *Service) fallbackRecipient(ctx context.Context, n notify.Notification, 
 	if !state.Failing() {
 		return nil, nil
 	}
-	if _, _, ok := s.fallback(n, c); !ok {
-		return nil, nil
+	t, _, ok, err := s.fallback(ctx, n, c)
+	if err != nil || !ok {
+		return nil, err
 	}
-	who, err := s.lookUp(ctx, n)
+	who, err := s.lookUp(ctx, n, t)
 	if err != nil {
 		return nil, err
 	}

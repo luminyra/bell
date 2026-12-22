@@ -68,8 +68,6 @@ func (c SendNotification) Validate() error {
 		return notify.Invalid("template", "Name a template.")
 	case len(d.IdempotencyKey) > MaxIdempotencyKey:
 		return notify.Invalid("idempotency_key", "The idempotency key is too long.")
-	case len(d.Data) > MaxData:
-		return notify.Invalid("data", "There are too many data values.")
 	case !d.ExpireTime.IsZero() && !d.ExpireTime.After(now):
 		return notify.Invalid("expire_time", "The expire time has passed.")
 	}
@@ -88,12 +86,8 @@ func (c SendNotification) Validate() error {
 			return notify.Invalid(chatFields[ch], "The ID may have up to 128 letters, digits and the characters _ - . @, and does not start with . or @.")
 		}
 	}
-	size := 0
-	for k, v := range d.Data {
-		size += len(k) + len(v)
-	}
-	if size > MaxDataBytes {
-		return notify.Invalid("data", "The data values are too large.")
+	if err := CheckData(d.Data); err != nil {
+		return err
 	}
 	for _, c := range d.Channels {
 		if !c.Valid() {
@@ -103,15 +97,31 @@ func (c SendNotification) Validate() error {
 	return (notify.Preferences{Locale: d.Locale}).Validate()
 }
 
+// CheckData checks the number and size of a notification's data values.
+func CheckData(data map[string]string) error {
+	if len(data) > MaxData {
+		return notify.Invalid("data", "There are too many data values.")
+	}
+	size := 0
+	for k, v := range data {
+		size += len(k) + len(v)
+	}
+	if size > MaxDataBytes {
+		return notify.Invalid("data", "The data values are too large.")
+	}
+	return nil
+}
+
 type sendNotification struct{ s *Service }
 
 func (h sendNotification) Handle(ctx context.Context, c SendNotification) (Sent, error) {
 	s, d := h.s, c.Draft
-	t, ok := s.Templates.Template(d.Template)
-	if !ok {
-		return Sent{}, notify.ErrUnknownTemplate
+	live, err := s.Templates.Live(ctx, c.App, d.Template)
+	if err != nil {
+		return Sent{}, err
 	}
-	reachable := s.Templates.Reachable(t)
+	t := live.Template
+	reachable := live.Reachable(t)
 	for _, ch := range d.Channels {
 		if !slices.Contains(reachable, ch) {
 			return Sent{}, notify.Invalid("channels", "Each channel must be one of the template's.")
@@ -123,7 +133,7 @@ func (h sendNotification) Handle(ctx context.Context, c SendNotification) (Sent,
 		}
 	}
 	n := notify.Notification{
-		ID: newID(), App: c.App, Recipient: d.Recipient, Template: t.Name, Category: t.Category, Data: d.Data,
+		ID: newID(), App: c.App, Recipient: d.Recipient, Template: t.Name, TemplateVersion: live.Version, Category: t.Category, Data: d.Data,
 		Channels: distinct(d.Channels), Locale: d.Locale, IdempotencyKey: d.IdempotencyKey,
 		State: notify.NotificationAccepted, CreateTime: s.now(), ExpireTime: d.ExpireTime.UTC(),
 	}

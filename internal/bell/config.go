@@ -89,6 +89,9 @@ type App struct {
 	// Keys are the bk_ keys its backends call bell with. List the old and
 	// the new one while a key rotates.
 	Keys []string `toml:"keys" secret:"true"`
+	// AdminKeys are bk_ keys that may also edit the app's templates in the
+	// database, for a console or a deployment. Empty, no one may.
+	AdminKeys []string `toml:"admin_keys" secret:"true"`
 	// SecretKey is one of the app's ward secret keys (sk_...), with which
 	// bell reads users' verified addresses and push tokens. Without it,
 	// users get no mail, texts or push notifications unless Send names an
@@ -478,6 +481,15 @@ func (c *Config) Keys() map[string][]string {
 	return out
 }
 
+// AdminKeys returns the admin keys of each app.
+func (c *Config) AdminKeys() map[string][]string {
+	out := map[string][]string{}
+	for _, a := range c.Apps {
+		out[a.ID] = a.AdminKeys
+	}
+	return out
+}
+
 // MinKeyLength is the shortest backend key: bk_ and 32 more characters.
 const MinKeyLength = 35
 
@@ -629,14 +641,19 @@ func (c *Config) validateApp(p *problems, field string, a App, seen, keys map[st
 	if len(a.Keys) == 0 {
 		p.add(field+".keys", "must list at least one key for the app's backends")
 	}
-	for i, k := range a.Keys {
-		switch {
-		case !strings.HasPrefix(k, "bk_") || len(k) < MinKeyLength:
-			p.add(at(field+".keys", i), "must start with bk_ and be at least %d characters long", MinKeyLength)
-		case keys[k]:
-			p.add(at(field+".keys", i), "is used twice")
+	for _, list := range []struct {
+		name string
+		keys []string
+	}{{field + ".keys", a.Keys}, {field + ".admin_keys", a.AdminKeys}} {
+		for i, k := range list.keys {
+			switch {
+			case !strings.HasPrefix(k, "bk_") || len(k) < MinKeyLength:
+				p.add(at(list.name, i), "must start with bk_ and be at least %d characters long", MinKeyLength)
+			case keys[k]:
+				p.add(at(list.name, i), "is used twice")
+			}
+			keys[k] = true
 		}
-		keys[k] = true
 	}
 	if a.SecretKey != "" && !strings.HasPrefix(a.SecretKey, "sk_") {
 		p.add(field+".secret_key", "must be a secret key that ward issued, starting with sk_")

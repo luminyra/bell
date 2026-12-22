@@ -21,6 +21,7 @@ import (
 	"github.com/luminyra/bell/internal/adapter/sms"
 	"github.com/luminyra/bell/internal/adapter/templates"
 	"github.com/luminyra/bell/internal/adapter/ward"
+	"github.com/luminyra/bell/internal/application/catalog"
 	"github.com/luminyra/bell/internal/application/notifications"
 	"github.com/luminyra/bell/internal/domain/notify"
 	"github.com/luminyra/cask"
@@ -197,6 +198,16 @@ func registerAdapters(c *ioc.Container) {
 			},
 		}, nil
 	})
+	c.Provide(func(c *ioc.Container) (*catalog.Service, error) {
+		db, logger := c.Need[*cask.DB](), c.Need[*slog.Logger]()
+		return &catalog.Service{
+			Store:  c.Need[*persistence.Store](),
+			Files:  c.Need[*templates.Set](),
+			Layers: []writ.Layer{otelwrit.Middleware(c.Need[*telemetry.Instruments]()), writ.Log(logger)},
+			Commit: writ.Transaction(db),
+			Logger: logger,
+		}, nil
+	})
 	c.Provide(func(c *ioc.Container) (*notifications.Service, error) {
 		cfg, db, o, logger := c.Need[Config](), c.Need[*cask.DB](), c.Need[Options](), c.Need[*slog.Logger]()
 		var events *outbox.Outbox
@@ -207,7 +218,7 @@ func registerAdapters(c *ioc.Container) {
 			Store:     c.Need[*persistence.Store](),
 			Directory: c.Need[*ward.Client](),
 			Senders:   c.Need[*channels.Senders](),
-			Templates: c.Need[*templates.Set](),
+			Templates: c.Need[*catalog.Service](),
 			Limits:    c.Need[*outbound.Limits](),
 			Apps:      cfg.apps(o),
 			Layers:    []writ.Layer{otelwrit.Middleware(c.Need[*telemetry.Instruments]()), writ.Log(logger)},

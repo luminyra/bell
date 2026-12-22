@@ -145,8 +145,12 @@ type Notification struct {
 	App       string
 	Recipient Recipient
 	Template  string
-	Category  string
-	Data      map[string]string
+	// TemplateVersion is the published version of the template in the
+	// database that words it, chosen when it was accepted; 0 is the template
+	// of the configuration.
+	TemplateVersion int
+	Category        string
+	Data            map[string]string
 	// Channels are those asked for; empty takes the template's.
 	Channels []Channel
 	// Locale is the language asked for until planned, then the one used.

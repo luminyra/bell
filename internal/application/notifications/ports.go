@@ -110,6 +110,16 @@ type Contact struct {
 	WeChat string
 }
 
+// Templates are the templates that word notifications: an app's own in the
+// database, else those of the configuration, as *catalog.Service finds them.
+type Templates interface {
+	// Live returns the template named name that words app's notifications
+	// from now on, or notify.ErrUnknownTemplate.
+	Live(ctx context.Context, app, name string) (templates.Resolved, error)
+	// At returns the version of it that a notification was accepted with.
+	At(ctx context.Context, app, name string, version int) (templates.Resolved, error)
+}
+
 // Directory looks users up in ward.
 type Directory interface {
 	Contact(ctx context.Context, app, user string) (Contact, error)

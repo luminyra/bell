@@ -47,6 +47,7 @@ const (
 	appID     = "shop"
 	secretKey = "sk_test"
 	key       = "bk_0123456789abcdef0123456789abcdef"
+	adminKey  = "bk_admin0123456789abcdef0123456789abcd"
 )
 
 type logBuffer struct {
@@ -344,6 +345,7 @@ limits = [{ channel = "sms", per = "recipient", limit = 3, window = "1h" }]
 [[apps]]
 id = "%[1]s"
 keys = ["%[2]s"]
+admin_keys = ["%[14]s"]
 secret_key = "%[3]s"
 sms_countries = ["+1", "+86"]
 
@@ -380,6 +382,7 @@ endpoint = "%[13]s"
 
 [[apps]]
 id = "blog"
+admin_keys = ["bk_adminadminadminadminadminadminblog"]
 keys = ["bk_blogblogblogblogblogblogblogblogblog"]
 
 [auth]
@@ -454,7 +457,7 @@ level = "debug"
 
 [lifecycle]
 shutdown_timeout = "10s"
-`, appID, key, secretKey, hooks.URL, hookSecret.Encode(), issuer, jwks.URL, e.ward.Addr, e.textKey.Encode(), texts, dbtest.URL(t), natsURL, e.chat.URL)
+`, appID, key, secretKey, hooks.URL, hookSecret.Encode(), issuer, jwks.URL, e.ward.Addr, e.textKey.Encode(), texts, dbtest.URL(t), natsURL, e.chat.URL, adminKey)
 	path := filepath.Join(dir, "bell.toml")
 	if err := os.WriteFile(path, []byte(config), 0o600); err != nil {
 		t.Fatal(err)

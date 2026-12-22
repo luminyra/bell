@@ -15,6 +15,7 @@ import (
 	"github.com/luminyra/bell/internal/adapter/outbound"
 	"github.com/luminyra/bell/internal/adapter/persistence/migrations"
 	"github.com/luminyra/bell/internal/adapter/sms"
+	"github.com/luminyra/bell/internal/application/catalog"
 	"github.com/luminyra/bell/internal/application/notifications"
 	"github.com/luminyra/bell/internal/port/hook"
 	"github.com/luminyra/bell/internal/port/rpc"
@@ -223,7 +224,7 @@ func every(ctx context.Context, d time.Duration, fn func(context.Context)) error
 // newServer serves bell's API over gRPC and HTTP/JSON.
 func newServer(c *ioc.Container, lifecycle *srv.App) (*rest.Server, error) {
 	cfg, logger := c.Need[Config](), c.Need[*slog.Logger]()
-	auth := rpc.NewAuth(cfg.AppIDs(), cfg.Keys(), c.Need[*wardsdk.Verifier](), len(cfg.Auth.GatewaySecrets) > 0)
+	auth := rpc.NewAuth(cfg.AppIDs(), cfg.Keys(), cfg.AdminKeys(), c.Need[*wardsdk.Verifier](), len(cfg.Auth.GatewaySecrets) > 0)
 	id := c.Need[membership]().identity
 	middleware := rpc.Middleware(auth, logger)
 	var httpMiddleware []func(http.Handler) http.Handler
@@ -245,6 +246,9 @@ func newServer(c *ioc.Container, lifecycle *srv.App) (*rest.Server, error) {
 	})
 	service := c.Need[*notifications.Service]()
 	if err := bellv1.RegisterNotificationServiceTrans(server.Gateway(), &rpc.Notifications{Service: service, Auth: auth}); err != nil {
+		return nil, err
+	}
+	if err := bellv1.RegisterTemplateServiceTrans(server.Gateway(), &rpc.Templates{Service: c.Need[*catalog.Service](), Auth: auth}); err != nil {
 		return nil, err
 	}
 	err := bellv1.RegisterInboxServiceTrans(server.Gateway(), &rpc.Inbox{Service: service, Auth: auth})

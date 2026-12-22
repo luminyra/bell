@@ -1,5 +1,5 @@
 // Package rpc serves bell.v1.NotificationService, for apps' backends with
-// bell's keys, and bell.v1.InboxService, for users with ward's access
+// bell's keys, bell.v1.TemplateService, with bell's admin keys, and bell.v1.InboxService, for users with ward's access
 // tokens, over gRPC and, through trans's gateway, HTTP/JSON.
 package rpc
 
@@ -34,6 +34,7 @@ const UserHeader = "Bell-User-Id"
 var (
 	errNoApp       = ErrorDomain.Error(trans.PermissionDenied, "BELL_UNKNOWN_APP", "The token is for no app that bell serves.")
 	errNotBackend  = ErrorDomain.Error(trans.PermissionDenied, "BELL_FORBIDDEN", "Only an app's backend, with one of its keys, may do that.")
+	errNotAdmin    = ErrorDomain.Error(trans.PermissionDenied, "BELL_FORBIDDEN", "Only one of the app's admin keys may do that.")
 	errNoUser      = ErrorDomain.Error(trans.InvalidArgument, "BELL_INVALID_ARGUMENT", "Name the user in the Bell-User-Id header.")
 	errUnsignedKey = ErrorDomain.Error(trans.Unauthenticated, "BELL_UNAUTHENTICATED", "The key is not one of bell's.")
 	errManyUsers   = ErrorDomain.Error(trans.InvalidArgument, "BELL_INVALID_ARGUMENT", "A call names one user at most.")
@@ -44,6 +45,8 @@ var statuses = map[string]trans.Code{
 	"BELL_NOT_FOUND":        trans.NotFound,
 	"BELL_UNKNOWN_TEMPLATE": trans.NotFound,
 	"BELL_INVALID_ARGUMENT": trans.InvalidArgument,
+	"BELL_TEMPLATE_EXISTS":  trans.AlreadyExists,
+	"BELL_TEMPLATE_CHANGED": trans.Aborted,
 	"BELL_RATE_LIMITED":     trans.ResourceExhausted,
 	"BELL_FORBIDDEN":        trans.PermissionDenied,
 }
@@ -69,13 +72,15 @@ type Auth struct {
 	Apps []string
 	// Keys are the backend keys of each app.
 	Keys map[string][]string
+	// AdminKeys are the keys of each app that may also edit its templates.
+	AdminKeys map[string][]string
 	// Verifier checks access tokens and, with gateway secrets, the signed
 	// identity headers.
 	Verifier *ward.Verifier
 	// Gateway says that Verifier has gateway secrets.
 	Gateway bool
 
-	hashes map[[sha256.Size]byte]string
+	hashes map[[sha256.Size]byte]backend
 }
 
 // IdentityHeaders are the headers that the HTTP gateway passes on to the
@@ -87,11 +92,16 @@ var IdentityHeaders = []string{
 }
 
 // NewAuth returns an Auth that knows the keys of apps.
-func NewAuth(apps []string, keys map[string][]string, verifier *ward.Verifier, gateway bool) *Auth {
-	a := &Auth{Apps: apps, Keys: keys, Verifier: verifier, Gateway: gateway, hashes: map[[sha256.Size]byte]string{}}
+func NewAuth(apps []string, keys, adminKeys map[string][]string, verifier *ward.Verifier, gateway bool) *Auth {
+	a := &Auth{Apps: apps, Keys: keys, AdminKeys: adminKeys, Verifier: verifier, Gateway: gateway, hashes: map[[sha256.Size]byte]backend{}}
 	for app, list := range keys {
 		for _, k := range list {
-			a.hashes[sha256.Sum256([]byte(k))] = app
+			a.hashes[sha256.Sum256([]byte(k))] = backend{app: app}
+		}
+	}
+	for app, list := range adminKeys {
+		for _, k := range list {
+			a.hashes[sha256.Sum256([]byte(k))] = backend{app: app, admin: true}
 		}
 	}
 	return a
@@ -100,24 +110,28 @@ func NewAuth(apps []string, keys map[string][]string, verifier *ward.Verifier, g
 type backendKey struct{}
 
 // backend is an app's backend, with the user it acts for, if any.
-type backend struct{ app, user string }
+type backend struct {
+	app, user string
+	// admin says that the key may edit the app's templates.
+	admin bool
+}
 
-// app returns the app of a key, comparing hashes in constant time.
-func (a *Auth) app(key string) (string, bool) {
+// backend returns the backend of a key, comparing hashes in constant time.
+func (a *Auth) backend(key string) (backend, bool) {
 	sum := sha256.Sum256([]byte(key))
-	for h, app := range a.hashes {
+	for h, b := range a.hashes {
 		if subtle.ConstantTimeCompare(h[:], sum[:]) == 1 {
-			return app, true
+			return b, true
 		}
 	}
-	return "", false
+	return backend{}, false
 }
 
 // Authenticate fits mw.Authenticate.
 func (a *Auth) Authenticate(ctx context.Context, authorization string) (context.Context, error) {
 	md, _ := metadata.FromIncomingContext(ctx)
 	if token, ok := strings.CutPrefix(authorization, "Bearer "); ok && strings.HasPrefix(token, "bk_") {
-		app, ok := a.app(token)
+		b, ok := a.backend(token)
 		if !ok {
 			return ctx, errUnsignedKey
 		}
@@ -125,7 +139,8 @@ func (a *Auth) Authenticate(ctx context.Context, authorization string) (context.
 		if len(users) > 1 {
 			return ctx, errManyUsers
 		}
-		return context.WithValue(ctx, backendKey{}, backend{app: app, user: strings.Join(users, "")}), nil
+		b.user = strings.Join(users, "")
+		return context.WithValue(ctx, backendKey{}, b), nil
 	}
 	if !a.Gateway || len(md.Get(pass.HeaderSignature)) == 0 {
 		return a.Verifier.Authenticate(ctx, authorization)
@@ -163,6 +178,15 @@ func (a *Auth) Backend(ctx context.Context) (string, error) {
 	b, ok := ctx.Value(backendKey{}).(backend)
 	if !ok {
 		return "", errNotBackend
+	}
+	return b.app, nil
+}
+
+// Admin returns the app of a call made with an admin key.
+func (a *Auth) Admin(ctx context.Context) (string, error) {
+	b, ok := ctx.Value(backendKey{}).(backend)
+	if !ok || !b.admin {
+		return "", errNotAdmin
 	}
 	return b.app, nil
 }

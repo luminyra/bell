@@ -30,16 +30,19 @@ type recordPlan struct{ s *Service }
 
 func (h recordPlan) Handle(ctx context.Context, c RecordPlan) (struct{}, error) {
 	s, n := h.s, c.Notification
-	t, ok := s.Templates.Template(n.Template)
+	t, ok, err := s.template(ctx, n)
+	if err != nil {
+		return struct{}{}, err
+	}
 	if !ok {
 		s.logger().WarnContext(ctx, "notification of a template no longer configured", slog.String("notification", n.ID), slog.String("template", n.Template))
 		return struct{}{}, s.Store.SetState(ctx, n.ID, notify.NotificationAccepted, notify.NotificationFailed, n.Locale)
 	}
 	who := recipient{contact: c.Contact, prefs: c.Preferences}
-	n.Locale = s.Templates.Locale(n.Locale, who.prefs.Locale, s.Apps[n.App].DefaultLocale)
+	n.Locale = t.Locale(n.Locale, who.prefs.Locale, s.Apps[n.App].DefaultLocale)
 	channels := n.Channels
 	if len(channels) == 0 {
-		channels = t.Channels
+		channels = t.Template.Channels
 	}
 	now := s.now()
 	var planned []*notify.Delivery

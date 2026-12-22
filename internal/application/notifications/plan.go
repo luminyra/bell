@@ -25,8 +25,12 @@ func (h planNotification) Handle(ctx context.Context, c PlanNotification) (struc
 		return struct{}{}, err
 	}
 	var who recipient
-	if _, ok := s.Templates.Template(n.Template); ok {
-		if who, err = s.lookUp(ctx, n); err != nil {
+	t, ok, err := s.template(ctx, n)
+	if err != nil {
+		return struct{}{}, err
+	}
+	if ok {
+		if who, err = s.lookUp(ctx, n, t); err != nil {
 			return struct{}{}, err
 		}
 	}

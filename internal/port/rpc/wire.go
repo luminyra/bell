@@ -96,7 +96,7 @@ func draft(r *bellv1.SendRequest) notifications.Draft {
 func notificationOf(n notify.Notification) *bellv1.Notification {
 	out := &bellv1.Notification{
 		Id: n.ID, Recipient: recipient(n.Recipient),
-		Template: n.Template, Category: n.Category, Data: n.Data, Locale: n.Locale, IdempotencyKey: n.IdempotencyKey,
+		Template: n.Template, TemplateVersion: number(n.TemplateVersion), Category: n.Category, Data: n.Data, Locale: n.Locale, IdempotencyKey: n.IdempotencyKey,
 		State: states[n.State], CreateTime: timestamp(n.CreateTime), ExpireTime: timestamp(n.ExpireTime),
 	}
 	if n.State == notify.NotificationAccepted {

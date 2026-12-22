@@ -9,6 +9,9 @@ id = ""
 # The bk_ keys the app's backends call bell with: bk_ and at least 32
 # random characters, such as "bk_$(openssl rand -hex 24)".
 keys = []
+# bk_ keys that may also edit, preview and publish the app's templates in the
+# database, such as a console's. Without one, no one may.
+admin_keys = []
 # One of the app's ward secret keys, with which bell reads users'
 # verified addresses and push tokens.
 secret_key = ""
