@@ -16,13 +16,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - An audit log of what operators, and callers with an app's admin key, change, written in the transaction of the change and kept for `retention.audit` (a year by default).
 - `apps[].name`, what the console calls an app.
 - New error reasons `BELL_TEMPLATE_EXISTS`, `BELL_TEMPLATE_CHANGED` and `BELL_NOT_RESENDABLE`.
-- api: package `bell.admin.v1`, and `Delivery.resend_of`, which names the failed delivery that an operator had sent again.
-- api, sdk: `TemplateService` and `Client.Templates`, and `Notification.template_version`.
-- api, sdk: `Recipient` has `wecom_user_id`, `dingtalk_user_id`, `feishu_open_id`, `wechat_openid`, `wecom_group`, `dingtalk_group` and `feishu_group`, `Channel` has `CHANNEL_WECOM`, `CHANNEL_DINGTALK`, `CHANNEL_FEISHU` and `CHANNEL_WECHAT`, and `NotificationData` carries the recipient's.
 
 ### Changed
 
-- The event types are a module of their own, [`github.com/luminyra/bell/event`](event), which needs neither gRPC nor protobuf. It replaces `github.com/luminyra/bell/api/event`, which is gone: change the import path, the names are the same. `event.Type`, `event.Message` and `event.ErrMalformed` are those of dove's envelope module, so errors now read `malformed event body` without `bell/event:`.
 - sdk: `Webhook` answers 204 to a signed event that does not decode and logs `webhook dropped`; it answered 500, and bell sent the event again for a day. Its logs name `source=bell`, a function's failure as `webhook failed`, and at the debug level why a request did not verify.
 - The logs of ward's texts name `source=ward` and the webhook's `id`, which was `webhook_id`. A malformed text is logged as `webhook dropped` at the error level, and one that could not be stored as `webhook failed`. The answers to ward are the same.
 - Housekeeping and the polls of SMS reports run on `tick`: they have spans and metrics, `bell.housekeeping` and `bell.sms-reports`, and a panic in one no longer ends bell. A failure is logged as `scheduled job failed` at the error level, where it was `old records not deleted` or `sms reports not polled`, a warning.
@@ -153,6 +149,20 @@ CREATE OR REPLACE TRIGGER bell_audit_append_only BEFORE UPDATE ON bell_audit
 -- 0001_init.sql changed in place; without its new checksum bell does not start.
 UPDATE cask_migrations SET checksum = '89e5b0825e3455d071151f11e31ed02e3db6d7e260cd3eca231ed61afa5fbd89' WHERE version = 1;
 ```
+
+## [event 0.1.0, api 0.2.0] - 2026-12-23
+
+Released as `event/v0.1.0`, `api/v0.2.0`.
+
+### Added
+
+- api: package `bell.admin.v1`, and `Delivery.resend_of`, which names the failed delivery that an operator had sent again.
+- api, sdk: `TemplateService` and `Client.Templates`, and `Notification.template_version`.
+- api, sdk: `Recipient` has `wecom_user_id`, `dingtalk_user_id`, `feishu_open_id`, `wechat_openid`, `wecom_group`, `dingtalk_group` and `feishu_group`, `Channel` has `CHANNEL_WECOM`, `CHANNEL_DINGTALK`, `CHANNEL_FEISHU` and `CHANNEL_WECHAT`, and `NotificationData` carries the recipient's.
+
+### Changed
+
+- event: the event types are a module of their own, [`github.com/luminyra/bell/event`](event), which needs neither gRPC nor protobuf. It replaces `github.com/luminyra/bell/api/event`, which is gone: change the import path, the names are the same. `event.Type`, `event.Message` and `event.ErrMalformed` are those of dove's envelope module, so errors now read `malformed event body` without `bell/event:`.
 
 ## [0.9.2] - 2026-12-22
 
