@@ -16,13 +16,13 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/luminyra/bell/internal/application/notifications"
 	"github.com/luminyra/bell/internal/application/templates"
 	"github.com/luminyra/bell/internal/domain/notify"
+	"github.com/luminyra/coin"
 	"github.com/luminyra/dove"
 	dovenats "github.com/luminyra/dove/nats"
 	"github.com/luminyra/resil"
@@ -153,32 +153,32 @@ func description(p event.Payment, plan string) string {
 
 // Amount writes an amount in a currency's smallest unit in its major unit,
 // with as many decimals as the currency has, such as 1999 USD as 19.99,
-// 500 JPY as 500 and 1500 KWD as 1.500.
+// 500 JPY as 500 and 1500 KWD as 1.500. Every currency can be written: one
+// that Stripe does not list has two decimals.
 func Amount(minor int64, currency string) string {
-	digits := decimals(strings.ToUpper(currency))
-	s := strconv.FormatInt(minor, 10)
-	sign := ""
-	if minor < 0 {
-		sign, s = "-", s[1:]
-	}
-	if digits == 0 {
-		return sign + s
-	}
-	if len(s) <= digits {
-		s = strings.Repeat("0", digits-len(s)+1) + s
-	}
-	return sign + s[:len(s)-digits] + "." + s[len(s)-digits:]
+	return unit(strings.ToUpper(currency)).Amount(minor).Decimal()
 }
 
-// decimals returns how many decimals a currency's amounts have at Stripe.
-func decimals(currency string) int {
+// The units that Stripe counts amounts in. They are units of bell's own and
+// not ISO 4217's, which coin holds to the standard's decimals: Stripe has
+// none for MGA, where the standard has two, and two for ISK, where the
+// standard has none.
+var (
+	whole       = coin.MustCurrency("STRIPE_0", 0)
+	hundredths  = coin.MustCurrency("STRIPE_2", 2)
+	thousandths = coin.MustCurrency("STRIPE_3", 3)
+)
+
+// unit returns the unit of a currency's amounts at Stripe:
+// https://docs.stripe.com/currencies#zero-decimal
+func unit(currency string) coin.Currency {
 	switch currency {
 	case "BIF", "CLP", "DJF", "GNF", "JPY", "KMF", "KRW", "MGA", "PYG", "RWF", "UGX", "VND", "VUV", "XAF", "XOF", "XPF":
-		return 0
+		return whole
 	case "BHD", "JOD", "KWD", "OMR", "TND":
-		return 3
+		return thousandths
 	}
-	return 2
+	return hundredths
 }
 
 // Date writes the day of t in UTC, such as 2026-12-31, or "" for the zero
