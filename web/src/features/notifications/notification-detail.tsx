@@ -1,5 +1,4 @@
 import { ConfirmDialog } from "@luminyra/console/confirm-dialog";
-import { EmptyState } from "@luminyra/console/empty-state";
 import { ErrorAlert } from "@luminyra/console/error-alert";
 import { Copyable, Facts } from "@luminyra/console/facts";
 import { DetailHeader, DetailHeaderSkeleton } from "@luminyra/console/detail-header";
@@ -10,16 +9,17 @@ import { Button } from "@luminyra/console/ui/button";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, Link, Navigate } from "@tanstack/react-router";
 import { cn } from "cn";
-import { Bell, CornerDownRight, RotateCw } from "lucide-react";
+import { Ban, Bell, Check, CheckCheck, Clock, CornerDownRight, Gauge, Hourglass, type LucideIcon, RotateCw, X, Zap } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import { ChannelName, DeliveryState, NotificationState, useChannelName, useReason, useRecipient } from "@/components/labels";
+import { ChannelName, DeliveryState, NotificationState, useChannelName, useEvent, useReason, useRecipient } from "@/components/labels";
+import { Raw } from "@/components/raw";
 import { useSession } from "@/context/session";
 import { api, type Delivery, enc, type NotificationView } from "@/lib/api";
 import { languageName, time } from "@/lib/format";
-import { notificationQuery } from "@/lib/queries";
+import { notificationQuery, useApp } from "@/lib/queries";
 import { qk } from "@/lib/query-keys";
 
 const page = getRouteApi("/apps/$app/notifications/$id");
@@ -67,8 +67,8 @@ export function NotificationDetail() {
       />
       <div className="grid gap-5 lg:grid-cols-12">
         <div className="flex min-w-0 flex-col gap-5 lg:col-span-7">
-          <Section title={t("notifications.deliveries")} description={t("notifications.deliveriesHint")}>
-            <Deliveries view={q.data} />
+          <Section title={t("notifications.timeline")} description={t("notifications.timelineHint")}>
+            <Timeline view={q.data} />
           </Section>
         </div>
         <div className="flex min-w-0 flex-col gap-5 lg:col-span-5">
@@ -96,63 +96,108 @@ export function NotificationDetail() {
   );
 }
 
-function Deliveries({ view }: { view: NotificationView }) {
-  const { t } = useTranslation();
-  const list = view.notification.deliveries ?? [];
-  if (list.length === 0) return <EmptyState>{t(view.notification.state === "NOTIFICATION_STATE_FAILED" ? "notifications.unplanned" : "notifications.unplannedYet")}</EmptyState>;
+type Tint = "ok" | "warn" | "bad" | "off" | "info";
+const tints: Record<Tint, string> = { ok: "bg-success/10 text-success", warn: "bg-warning/10 text-warning", bad: "bg-destructive/10 text-destructive", off: "bg-muted text-muted-foreground", info: "bg-brand-wash text-brand-ink" };
+
+const looks: Record<Delivery["state"], [LucideIcon, Tint]> = {
+  DELIVERY_STATE_PENDING: [Clock, "info"],
+  DELIVERY_STATE_SENT: [Check, "ok"],
+  DELIVERY_STATE_DELIVERED: [CheckCheck, "ok"],
+  DELIVERY_STATE_FAILED: [X, "bad"],
+  DELIVERY_STATE_SKIPPED: [Ban, "off"],
+  DELIVERY_STATE_THROTTLED: [Gauge, "warn"],
+  DELIVERY_STATE_EXPIRED: [Hourglass, "off"],
+};
+
+// Step is a moment of the timeline: a mark on the line, what happened, when,
+// and more on it as children.
+function Step({ icon: Icon, tint, title, at, action, children }: { icon: LucideIcon; tint: Tint; title: ReactNode; at?: string; action?: ReactNode; children?: ReactNode }) {
   return (
-    <ol className="flex flex-col divide-y">
+    <li className="group/step relative flex gap-3.5 pb-6 last:pb-0">
+      <span className="absolute top-8 bottom-0 left-4 w-px bg-border group-last/step:hidden" aria-hidden="true" />
+      <span className={cn("relative grid size-8 shrink-0 place-items-center rounded-full", tints[tint])} aria-hidden="true">
+        <Icon className="size-4" />
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5 pt-1">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1 font-medium">{title}</span>
+          <span className="ml-auto flex items-center gap-3">
+            {at && <time dateTime={at} className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">{time(at)}</time>}
+            {action}
+          </span>
+        </div>
+        {children}
+      </div>
+    </li>
+  );
+}
+
+// Timeline is what became of a notification: that it was asked for, then
+// each delivery, a fallback or one sent again after the one it is for.
+function Timeline({ view }: { view: NotificationView }) {
+  const { t } = useTranslation();
+  const event = useEvent();
+  const n = view.notification;
+  const list = n.deliveries ?? [];
+  const app = useApp(view.appId)?.name ?? view.appId;
+  return (
+    <ol>
+      <Step icon={Zap} tint="info" at={n.createTime} title={t("notifications.received")}>
+        <p className="text-sm text-pretty text-muted-foreground">{event(n.template) ? t(n.template.startsWith("till.") ? "notifications.fromTill" : "notifications.fromWard", { event: event(n.template) }) : t("notifications.fromApp", { name: app })}</p>
+      </Step>
+      {list.length === 0 && (n.state === "NOTIFICATION_STATE_FAILED" ? <Step icon={X} tint="bad" title={t("notification.NOTIFICATION_STATE_FAILED")}><p className="text-sm text-pretty text-muted-foreground">{t("notifications.unplanned")}</p></Step> : <Step icon={Clock} tint="info" title={t("notification.NOTIFICATION_STATE_ACCEPTED")}><p className="text-sm text-pretty text-muted-foreground">{t("notifications.unplannedYet")}</p></Step>)}
       {list.map((d) => (
-        <Row key={d.id} delivery={d} all={list} resendable={view.resendable?.includes(d.id) ?? false} />
+        <Row key={d.id} app={view.appId} delivery={d} all={list} resendable={view.resendable?.includes(d.id) ?? false} />
       ))}
     </ol>
   );
 }
 
-function Row({ delivery: d, all, resendable }: { delivery: Delivery; all: Delivery[]; resendable: boolean }) {
-  const { t } = useTranslation();
+function Row({ app, delivery: d, all, resendable }: { app: string; delivery: Delivery; all: Delivery[]; resendable: boolean }) {
+  const { t, i18n } = useTranslation();
   const { me } = useSession();
   const reason = useReason();
   const channelName = useChannelName();
   const from = all.find((x) => x.id === (d.resendOf || d.fallbackOf));
   const next = all.find((x) => x.resendOf === d.id);
-  const facts: [string, ReactNode][] = [
-    ...(d.reason ? [[t("fields.reason"), reason(d.reason)] as [string, ReactNode]] : []),
-    [t("notifications.attempts"), d.attempts ?? 0],
-    ...(d.deliverTime && d.state === "DELIVERY_STATE_PENDING" ? [[t("notifications.due"), time(d.deliverTime)] as [string, ReactNode]] : []),
-    ...(d.providerId ? [[t("notifications.providerId"), <code key="provider" className="font-mono text-[13px] break-all">{d.providerId}</code>] as [string, ReactNode]] : []),
-    [t("notifications.updated"), time(d.updateTime)],
-  ];
+  const [icon, tint] = looks[d.state] ?? [Clock, "off"];
+  const fix = d.reason && i18n.exists(`fix.${d.reason}`) ? t(`fix.${d.reason}` as "fix.refused") : "";
   return (
-    <li className="flex flex-col gap-3 py-5 first:pt-0 last:pb-0">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <ChannelName channel={d.channel} className="font-medium" />
-        <DeliveryState state={d.state} />
-        {d.resendOf && <Badge variant="outline">{t("notifications.sentAgain")}</Badge>}
-        {me.admin && resendable && <Resend delivery={d} />}
-      </div>
-      {(d.address || from) && (
-        <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
-          {d.address && <span className="break-all">{d.address}</span>}
-          {from && (
-            <span className="inline-flex items-center gap-1">
-              <CornerDownRight className="size-3.5" aria-hidden="true" />
-              {t(d.resendOf ? "notifications.resendOf" : "notifications.fallbackOf", { channel: channelName(from.channel) })}
-            </span>
-          )}
-          {next && <span>{t("notifications.resentLater")}</span>}
+    <Step
+      icon={icon}
+      tint={tint}
+      at={d.updateTime}
+      title={
+        <>
+          <ChannelName channel={d.channel} />
+          <DeliveryState state={d.state} />
+          {d.resendOf && <Badge variant="outline">{t("notifications.sentAgain")}</Badge>}
+        </>
+      }
+      action={me.admin && resendable && <Resend delivery={d} />}
+    >
+      {from && (
+        <p className="inline-flex items-center gap-1 text-sm text-muted-foreground">
+          <CornerDownRight className="size-3.5 shrink-0" aria-hidden="true" />
+          {t(d.resendOf ? "notifications.resendOf" : "notifications.fallbackOf", { channel: channelName(from.channel) })}
         </p>
       )}
-      {d.error && <pre className={cn("max-h-48 overflow-y-auto rounded-lg px-3 py-2 font-mono text-xs break-words whitespace-pre-wrap", d.state === "DELIVERY_STATE_FAILED" ? "bg-destructive/8 text-destructive" : "bg-muted text-muted-foreground")}>{d.error}</pre>}
-      <dl className="flex flex-wrap gap-x-8 gap-y-2 text-sm">
-        {facts.map(([label, value]) => (
-          <div key={label} className="flex min-w-0 flex-col">
-            <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className="tabular-nums">{value}</dd>
-          </div>
-        ))}
-      </dl>
-    </li>
+      {d.reason && (
+        <p className="text-sm text-pretty">
+          <span className={cn("font-medium", d.state === "DELIVERY_STATE_FAILED" && "text-destructive")}>{reason(d.reason)}</span>
+          {fix && <span className="text-muted-foreground"> {fix}</span>}
+          {d.reason === "not_configured" && <Link to="/apps/$app/channels" params={{ app }} className="text-link ml-2">{t("flow.setUp")}</Link>}
+        </p>
+      )}
+      <p className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-muted-foreground">
+        {d.address && <span className="break-all">{t("notifications.sentTo", { address: d.address })}</span>}
+        {!!d.attempts && <span className="tabular-nums">{t("notifications.tried", { count: d.attempts })}</span>}
+        {d.deliverTime && d.state === "DELIVERY_STATE_PENDING" && <span className="tabular-nums">{`${t("notifications.due")} ${time(d.deliverTime)}`}</span>}
+        {d.providerId && <span className="break-all">{`${t("notifications.providerId")} `}<code className="font-mono">{d.providerId}</code></span>}
+        {next && <span>{t("notifications.resentLater")}</span>}
+      </p>
+      {d.error && <Raw>{d.error}</Raw>}
+    </Step>
   );
 }
 
@@ -168,7 +213,7 @@ function Resend({ delivery: d }: { delivery: Delivery }) {
       open={open}
       onOpenChange={setOpen}
       trigger={
-        <Button size="sm" variant="outline" className="ml-auto">
+        <Button size="sm" variant="outline" className="shrink-0">
           <RotateCw />
           {t("notifications.resend")}
         </Button>

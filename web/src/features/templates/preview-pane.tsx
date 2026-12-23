@@ -10,9 +10,9 @@ import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ChannelName } from "@/components/labels";
-import { Problems } from "@/features/templates/template-detail";
+import { Problems } from "@/features/templates/problems";
 import { useDebounced } from "@/hooks/use-debounced";
-import { api, type Channel, type ChannelPreview, type Preview, type TemplateContent, templatePath } from "@/lib/api";
+import { api, ApiError, type Channel, type ChannelPreview, type Preview, type TemplateContent, templatePath } from "@/lib/api";
 import { languageName } from "@/lib/format";
 import { qk } from "@/lib/query-keys";
 
@@ -77,7 +77,7 @@ function Shown({ preview: p }: { preview: ChannelPreview }) {
         <ChannelName channel={p.channel} />
         {p.html && <Segmented className="h-8 [&_button]:h-6 [&_button]:px-2 [&_button]:text-xs" label={t("preview.part")} value={view} onChange={setView} items={[{ value: "html", label: "HTML" }, { value: "text", label: t("parts.text") }]} />}
       </div>
-      {p.error && <ErrorAlert error={p.error} />}
+      {p.error && <ErrorAlert error={new ApiError(0, t("preview.failed"), "", p.error)} />}
       {(p.subject || p.title) && <p className="font-medium break-words">{p.subject || p.title}</p>}
       {p.body && <p className="break-words whitespace-pre-wrap">{p.body}</p>}
       {/* The frame may run nothing and reach nothing: no script, no form,

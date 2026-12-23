@@ -1,5 +1,6 @@
 import { StatusPill, type Tone } from "@luminyra/console/cells";
 import { DataTable } from "@luminyra/console/data-table/data-table";
+import { EntityIcon } from "@luminyra/console/entity-icon";
 import { columns } from "@luminyra/console/lib/table";
 import { PageHeader } from "@luminyra/console/page-header";
 import { Button } from "@luminyra/console/ui/button";
@@ -8,13 +9,14 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@luminyra/console/
 import { Clip, When } from "@luminyra/console/when";
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
-import { Search } from "lucide-react";
+import { FilePlus2, FlaskConical, History, type LucideIcon, Pencil, RotateCw, Search, Undo2, Upload } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { DateRangePicker } from "@luminyra/console/date-picker";
 import { ChannelName } from "@/components/labels";
 import { Pick } from "@/components/pick";
+import { Raw } from "@/components/raw";
 import { useSession } from "@/context/session";
 import type { AuditEvent, Channel } from "@/lib/api";
 import { active, type AuditFilter } from "@/lib/filters";
@@ -41,9 +43,12 @@ export function Audit() {
     col.accessor("action", {
       header: t("audit.action"),
       cell: ({ row: { original: e } }) => (
-        <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="font-medium">{actionName(e.action, t)}</span>
-          <Resource event={e} />
+        <span className="flex min-w-0 items-center gap-3">
+          <ActionTile action={e.action} />
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span className="font-medium">{actionName(e.action, t)}</span>
+            <Resource event={e} />
+          </span>
         </span>
       ),
     }),
@@ -89,6 +94,13 @@ type T = ReturnType<typeof useTranslation>["t"];
 // it is.
 function actionName(action: string, t: T): string {
   return (actions as readonly string[]).includes(action) ? t(`audit.actions.${action.replace(".", "_") as "template_create"}`) : action;
+}
+
+const marks: Record<string, LucideIcon> = { "template.create": FilePlus2, "template.update": Pencil, "template.publish": Upload, "template.rollback": Undo2, "template.test": FlaskConical, "delivery.resend": RotateCw };
+
+function ActionTile({ action }: { action: string }) {
+  const Icon = marks[action] ?? History;
+  return <EntityIcon kind="template" mark={<Icon />} />;
 }
 
 function Actor({ value, onFind }: { value: string; onFind: (id: string) => void }) {
@@ -138,7 +150,7 @@ function Details({ event: e }: { event: AuditEvent }) {
           ))}
         </span>
       )}
-      {e.reason && <span className="break-words text-destructive">{e.reason}</span>}
+      {e.reason && <Raw>{e.reason}</Raw>}
       {e.clientIp && <span className="font-mono">{e.clientIp}</span>}
       {known.length === 0 && !e.reason && !e.clientIp && "—"}
     </span>

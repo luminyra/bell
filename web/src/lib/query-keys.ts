@@ -8,6 +8,7 @@ export const qk = {
   me: (session: string) => ["me", session] as const,
   apps: () => ["apps"] as const,
   overview: (app: string, hours: number) => ["overview", app, hours] as const,
+  recent: (app: string, hours: number) => ["recent", app, hours] as const,
   channels: (app: string) => ["channels", app] as const,
   notifications: (app: string, filter: NotificationFilter) => ["notifications", app, filter] as const,
   notification: (id: string) => ["notification", id] as const,

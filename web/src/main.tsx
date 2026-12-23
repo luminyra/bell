@@ -5,6 +5,7 @@ import { startTheme } from "@luminyra/console/theme-provider";
 
 import { productArt } from "./product-art";
 import { App, expireSession } from "@/app";
+import { errorAction } from "@/components/raw";
 import { ready } from "@/i18n";
 import "sonner/dist/styles.css";
 import "@/styles.css";
@@ -20,6 +21,6 @@ startTheme("bell");
 // show while its chunk arrives.
 await ready;
 renderConsole(<App />, {
-  product: { name: "bell", ...productArt },
+  product: { name: "bell", ...productArt, errorAction },
   queryClient: createQueryClient({ onExpired: expireSession }),
 });

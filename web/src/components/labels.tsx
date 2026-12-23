@@ -1,9 +1,12 @@
 import { StatusPill, type Tone } from "@luminyra/console/cells";
+import { EntityIcon } from "@luminyra/console/entity-icon";
+import { color } from "@luminyra/console/lib/chart-colors";
 import { cn } from "cn";
-import { Bell, Inbox, type LucideIcon, Mail, MessageCircle, MessageSquareText, MessagesSquare, Send, Smartphone, Webhook } from "lucide-react";
+import { Bell, CalendarX2, CreditCard, Hourglass, Inbox, type LucideIcon, Mail, MessageCircle, MessageSquareText, MessagesSquare, ReceiptText, Send, ShieldCheck, Smartphone, Undo2, Webhook } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import type { Channel, Delivery, NotificationView, Recipient } from "@/lib/api";
+import { type Channel, channels, type Delivery, type NotificationView, type Recipient } from "@/lib/api";
+import { type BuiltIn, isBuiltIn } from "@/lib/flow";
 
 // How the console names and marks what bell knows by a code.
 
@@ -24,16 +27,54 @@ export function ChannelIcon({ channel, className }: { channel: Channel; classNam
   return <Icon className={cn("size-4 shrink-0 text-muted-foreground", className)} aria-hidden="true" />;
 }
 
+// channelColor is a channel's color in every chart, by its place in bell's
+// list. There are six colors: those after are gray, and told by their icons.
+export const channelColor = (channel: Channel | "") => {
+  const at = channels.indexOf(channel as Channel);
+  return color(at < 6 ? at : -1);
+};
+
+// ChannelTile is a channel's icon as the tile before a name.
+export function ChannelTile({ channel, off, className }: { channel: Channel; off?: boolean; className?: string }) {
+  const Icon = icons[channel] ?? Bell;
+  return <EntityIcon kind="channel" mark={<Icon />} color={off || channels.indexOf(channel) > 5 ? undefined : channelColor(channel)} className={className} />;
+}
+
+const eventIcons: Record<BuiltIn, LucideIcon> = {
+  "till.payment.receipt": ReceiptText,
+  "till.refund.succeeded": Undo2,
+  "till.invoice.payment_failed": CreditCard,
+  "till.subscription.trial_ending": Hourglass,
+  "till.subscription.canceled": CalendarX2,
+  "ward.sms.code": ShieldCheck,
+  "ward.sms.notice": ShieldCheck,
+};
+
+// TemplateTile marks a template by the event that ward or till sends it for,
+// or as one of an app's own.
+export function TemplateTile({ name, className }: { name: string; className?: string }) {
+  const Icon = isBuiltIn(name) ? eventIcons[name] : undefined;
+  return <EntityIcon kind={Icon ? "event" : "template"} mark={Icon && <Icon />} className={className} />;
+}
+
+// useEvent words what a template is sent for: till's and ward's events by
+// name, and "" for what an app's backend asks for.
+export function useEvent() {
+  const { t } = useTranslation();
+  return (template: string) => (isBuiltIn(template) ? t(`event.${template.replaceAll(".", "_") as "ward_sms_code"}`) : "");
+}
+
 export function useChannelName() {
   const { t, i18n } = useTranslation();
   return (channel: Channel) => (i18n.exists(`channel.${channel}`) ? t(`channel.${channel}`) : channel);
 }
 
-export function ChannelName({ channel, className }: { channel: Channel; className?: string }) {
+// ChannelName is a channel by icon and name; bare where a tile already marks it.
+export function ChannelName({ channel, bare, className }: { channel: Channel; bare?: boolean; className?: string }) {
   const name = useChannelName();
   return (
     <span className={cn("inline-flex min-w-0 items-center gap-2 align-middle", className)}>
-      <ChannelIcon channel={channel} />
+      {!bare && <ChannelIcon channel={channel} />}
       <span className="truncate">{name(channel)}</span>
     </span>
   );

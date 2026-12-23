@@ -1,7 +1,9 @@
 {
   "common": {
     "listComma": ", ",
-    "refresh": "Refresh"
+    "refresh": "Refresh",
+    "raw": "Exact message",
+    "again": "Try again"
   },
   "nav": {
     "tagline": "notifications",
@@ -116,7 +118,12 @@
     "BELL_TEMPLATE_EXISTS": "The app already has a template of this name.",
     "BELL_TEMPLATE_CHANGED": "Someone changed this template after you opened it, so nothing was saved or published. Load it again to go on from the latest draft; what you typed here is lost then.",
     "BELL_RATE_LIMITED": "This address or app is over its rate limit. Try again later.",
-    "BELL_NOT_RESENDABLE": "Nothing was sent. {{detail}}"
+    "BELL_NOT_RESENDABLE": "Nothing was sent: this delivery cannot be sent again now. It may have been sent again already, or the notification expired.",
+    "unreachable": "bell cannot be reached. Check the network and that bell is running, then try again.",
+    "server": "bell ran into an error. Try again; if it stays, look in its log.",
+    "busy": "Too many requests. Wait a moment and try again.",
+    "expired": "Your session has ended. Sign in again.",
+    "request": "bell did not accept this. Check what was entered; the exact message says more."
   },
   "diff": {
     "same": "Nothing differs.",
@@ -136,7 +143,6 @@
     "byChannelHint": "Not sent counts what was skipped, throttled or expired.",
     "none": "Nothing was sent in this time.",
     "noReason": "No reason given",
-    "wrong": "Needs a look",
     "nothingWrong": "Nothing failed in this time.",
     "acceptedTitle_one": "{{count}} notification waits to be planned",
     "acceptedTitle_other": "{{count}} notifications wait to be planned",
@@ -144,14 +150,26 @@
     "unplannedTitle_one": "{{count}} notification could not be planned",
     "unplannedTitle_other": "{{count}} notifications could not be planned",
     "unplanned": "Given up after several tries, such as when ward was out of reach.",
-    "failedOf_one": "{{value}} failure",
-    "failedOf_other": "{{value}} failures",
-    "appsHint": "Pick an app to see its notifications, templates and channels."
+    "appsHint": "Pick an app to see its notifications, templates and channels.",
+    "description": "How notifications went, and what needs doing.",
+    "since": "Since {{time}}",
+    "rate": "Success rate",
+    "trend": "Over time",
+    "trendHint": {
+      "24": "Deliveries by when they were made, three hours to a bar, counted back from now.",
+      "168": "Deliveries by when they were made, 24 hours to a bar, counted back from now.",
+      "720": "Deliveries by when they were made, three days to a bar, counted back from now."
+    },
+    "failures": "Why deliveries failed",
+    "failuresHint": "Pick one to see the deliveries.",
+    "channelOf": "{{channel}}, {{name}}",
+    "todo": "To do",
+    "todoNone": "Email is set up and every notification was planned.",
+    "emailless": "{{name}} sends no email. Its other channels work as before."
   },
   "notifications": {
     "description": "What this app asked bell to send, the newest first.",
     "deliveries": "Deliveries",
-    "deliveriesHint": "One per channel, in the order they were planned.",
     "find": "User ID, email, phone…",
     "findHint": "A whole user ID, email address, phone number or chat ID, or group: and the name of a group.",
     "anyTemplate": "Any template",
@@ -168,10 +186,8 @@
     "noData": "It carries no data.",
     "unplanned": "bell gave up planning this notification, so nothing was sent.",
     "unplannedYet": "bell has yet to choose its channels.",
-    "attempts": "Attempts",
     "due": "Due",
     "providerId": "Provider's ID",
-    "updated": "Updated",
     "sentAgain": "Sent again",
     "resendOf": "sent again after the {{channel}} delivery failed",
     "fallbackOf": "fallback for {{channel}}",
@@ -180,7 +196,22 @@
     "resendTitle": "Send it again?",
     "resendConfirm": "bell sends this notification by {{channel}} again, to the address and with the preferences that the recipient has now. It does so once, however often you ask.",
     "resent": "A new delivery is on its way",
-    "resentBefore": "It had been sent again before; nothing new was sent"
+    "resentBefore": "It had been sent again before; nothing new was sent",
+    "timeline": "Timeline",
+    "timelineHint": "What happened to it, from the request to each delivery.",
+    "received": "Received",
+    "fromTill": "till reported: {{event}}.",
+    "fromWard": "ward reported: {{event}}.",
+    "fromApp": "The backend of {{name}} asked for it.",
+    "sentTo": "To {{address}}",
+    "tried_one": "Tried once",
+    "tried_other": "Tried {{count}} times",
+    "quick": {
+      "label": "Quick filter",
+      "all": "All",
+      "FAILED": "Failed",
+      "PENDING": "Pending"
+    }
   },
   "preferences": {
     "description": "What a user chose about their notifications. Only they and the app change it.",
@@ -190,13 +221,21 @@
     "language": "Language",
     "appDefault": "{{name}}, the app's default",
     "quiet": "Quiet hours",
-    "none": "None",
     "timeZone": "Time zone",
-    "optOuts": "Opted out of",
-    "optOutsHint": "A user who chose nothing, or whom bell has never seen, has none.",
     "noOptOuts": "The user gets everything.",
-    "everyChannel": "Every channel",
-    "required": "Required, so it is sent all the same"
+    "required": "Required, so it is sent all the same",
+    "noQuiet": "None: notifications come at any hour.",
+    "quietHint": "Every day, in the user's own time.",
+    "quietNow": "Quiet now",
+    "quietNotNow": "Not quiet now",
+    "quietZone": "{{zone}}, now {{now}}",
+    "quietWhat": "Push, text and chat messages wait until it ends. Inbox, email and webhooks go at once, and so does every required category.",
+    "choices": "What the user gets",
+    "choicesHint": "Each category by the channels that are set up. What the user opted out of is not sent.",
+    "always": "Always",
+    "outButSent": "Opted out, still sent",
+    "out": "Opted out",
+    "in": "Gets it"
   },
   "channels": {
     "description": "How each channel is set up in bell's configuration, and how it did in the last 7 days.",
@@ -205,7 +244,6 @@
       "CHANNEL_SETUP_DISABLED": "Turned off",
       "CHANNEL_SETUP_ABSENT": "Not set up"
     },
-    "absent": "Not set up for this app: {{names}}.",
     "providers": "Provider",
     "sender": "Sends as",
     "endpoint": "Endpoint",
@@ -217,7 +255,33 @@
     "limitRecipient": "Limit per recipient",
     "limit": "{{count}} in {{window}}",
     "lastSent": "Last sent",
-    "lastFailed": "Last failure"
+    "lastFailed": "Last failure",
+    "off": "Channels not set up",
+    "offHint": "Leave them if you do not need them. A template that asks for one skips it.",
+    "how": "How to set it up",
+    "howHint": "Add this under the app in bell's configuration with your own values, then restart bell.",
+    "quiet": "Nothing was sent in the last 7 days.",
+    "disabledHint": "Turned off in the configuration, so it sends nothing. Set enabled = true to turn it on.",
+    "lastWeek": "In the last 7 days",
+    "email": {
+      "title": "Email is not set up",
+      "disabled": "Email is turned off",
+      "means": "This app sends no email: receipts and other emails are skipped, not kept for later. The other channels work as before.",
+      "server": "Have an SMTP server ready: its address, and an account if it asks for one.",
+      "write": "Add this under the app in bell's configuration, with your own values:",
+      "restart": "Restart bell. This page then shows email as on."
+    },
+    "about": {
+      "CHANNEL_EMAIL": "Receipts, bills and longer texts. Needs an SMTP server.",
+      "CHANNEL_SMS": "Codes and urgent notices, through Aliyun, Tencent Cloud or Twilio.",
+      "CHANNEL_PUSH": "To the devices that users registered with ward.",
+      "CHANNEL_INBOX": "In-app messages. Needs no setup.",
+      "CHANNEL_WEBHOOK": "Hands the notification to the app's own address.",
+      "CHANNEL_WECOM": "To people and groups in WeCom.",
+      "CHANNEL_DINGTALK": "To people and groups in DingTalk.",
+      "CHANNEL_FEISHU": "To people and groups in Feishu or Lark.",
+      "CHANNEL_WECHAT": "Template messages to followers of an Official Account."
+    }
   },
   "audit": {
     "description": "Who changed what in this console, or with an app's admin key. Entries cannot be edited.",
@@ -275,7 +339,8 @@
     "problems": "Before it can be published",
     "part": "Part",
     "frame": "The email as HTML",
-    "foreign": "Images from elsewhere and style sheets are left out here; mail programs may show them."
+    "foreign": "Images from elsewhere and style sheets are left out here; mail programs may show them.",
+    "failed": "bell could not word this channel with the sample data."
   },
   "test": {
     "hint": "This sends a real message to the address below and counts towards the rate limits. It leaves no notification, but the audit log records it with the address masked.",
@@ -289,7 +354,7 @@
     "toFollower": "The follower's openid.",
     "send": "Send test",
     "sent": "Sent.",
-    "failed": "Not sent: {{reason}}",
+    "failed": "Not sent. Check the address and how the channel is set up.",
     "unknown": "bell does not know how this ended: it may have been sent. Sending again unchanged asks for the outcome and sends nothing twice.",
     "sentAs": "Sent. The provider's ID is {{id}}."
   },
@@ -383,6 +448,96 @@
     "addKeyword": "Add keyword",
     "wechatURL": "Data with the link",
     "wechatURLHint": "The name of the data that holds the page to open. Optional.",
-    "unpublished": "Unpublished changes"
+    "unpublished": "Unpublished changes",
+    "byApp": "Sent by the backend",
+    "way": "How it is sent",
+    "ready": "Ready",
+    "unready": "Not set up",
+    "unreadyHint": "{{names}} cannot send yet, so those deliveries are skipped.",
+    "offTitle": "{{channel}}, not set up",
+    "partly": "Channel not set up"
+  },
+  "event": {
+    "till_payment_receipt": "Payment received",
+    "till_refund_succeeded": "Refund completed",
+    "till_invoice_payment_failed": "Subscription payment failed",
+    "till_subscription_trial_ending": "Trial ending",
+    "till_subscription_canceled": "Subscription canceled",
+    "ward_sms_code": "Sign-in code",
+    "ward_sms_notice": "Security notice"
+  },
+  "flow": {
+    "title": "Where notifications go",
+    "hint": "From what happened to how each delivery ended.",
+    "newest_one": "The newest notification of this time, by delivery.",
+    "newest_other": "The newest {{value}} notifications of this time, by delivery. Older ones are not drawn.",
+    "whole_one": "The one notification of this time, by delivery.",
+    "whole_other": "All {{value}} notifications of this time, by delivery.",
+    "columns": {
+      "event": "Event",
+      "template": "Template",
+      "channel": "Channel",
+      "result": "Result"
+    },
+    "fromApp": "Request of the backend",
+    "rest": "Other templates",
+    "noChannel": "No channel yet",
+    "deliveries_one": "{{value}} delivery",
+    "deliveries_other": "{{value}} deliveries",
+    "failedShare": "{{share}} failed",
+    "summary": "{{value}} deliveries from event through template and channel to result",
+    "search": "Find a template, channel or result",
+    "problems": "Failures only",
+    "width": "Width: deliveries",
+    "broken": "10% or more failed, twice at least",
+    "ofAll": "Of all",
+    "fromTo": "{{from}} to {{to}}",
+    "way": "Way",
+    "to": "to",
+    "showAll_one": "Show all {{count}}",
+    "showAll_other": "Show all {{count}}",
+    "see": "See notifications",
+    "seeOf": "{{name}}: {{value}}",
+    "setUp": "Set up the channel",
+    "next": {
+      "sent": "Taken by the provider or delivered.",
+      "pending": "On the way, trying again, or held until quiet hours end.",
+      "failed": "Open one to see the exact error and send it again.",
+      "unplanned": "bell gave up before choosing a channel, such as when ward was out of reach.",
+      "notSent": "Not an error: bell had a reason not to send.",
+      "notConfigured": "The template asks for a channel that this app has not set up."
+    },
+    "empty": {
+      "text": "Nothing was sent in this time. Once a backend, till or ward asks bell to notify someone, its way shows here.",
+      "channels": "Check the channels",
+      "templates": "See the templates"
+    }
+  },
+  "fix": {
+    "refused": "Check the address and the provider's message, then send it again.",
+    "error": "Check that the provider can be reached, then send it again.",
+    "no_address": "Ask the user to add an address in their account.",
+    "no_devices": "It works once the user signs in to the app on a device.",
+    "opted_out": "Respect the choice; only the user can change it.",
+    "rate_limited": "Wait for the limit to pass, then send it again.",
+    "not_configured": "Set up the channel first.",
+    "unknown_user": "Check the user ID that the backend sent.",
+    "country_not_allowed": "Add the country to sms_countries if it should be.",
+    "undelivered": "Check that the number is in use, then send it again.",
+    "expired": "It came too late to be of use."
+  },
+  "problem": {
+    "name": "The name is empty or has a space.",
+    "category": "The configuration has no category \"{{name}}\". Pick another, or add it.",
+    "channels": "Pick at least one channel.",
+    "channel": "\"{{name}}\" is not a channel that bell knows.",
+    "fallbackSame": "{{channel}} falls back to itself. Pick another channel.",
+    "fallbackLoop": "The fallbacks go round in a circle. Take one out.",
+    "wechatTemplate": "WeChat needs the ID of its template, under Delivery.",
+    "wechatKeyword": "\"{{name}}\" is not a WeChat keyword such as thing1, or names no data.",
+    "lacks": "The default language lacks the {{part}} for {{channel}}. Write it under Texts.",
+    "language": "\"{{name}}\" is not a language tag such as zh-CN.",
+    "twice": "{{name}} is worded twice. Remove one.",
+    "other": "bell found something wrong. The exact message says what."
   }
 }

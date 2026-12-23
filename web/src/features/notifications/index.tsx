@@ -2,6 +2,7 @@ import { ComboboxDropdown } from "@luminyra/console/combobox-dropdown";
 import { DataTable } from "@luminyra/console/data-table/data-table";
 import { columns } from "@luminyra/console/lib/table";
 import { PageHeader } from "@luminyra/console/page-header";
+import { Segmented } from "@luminyra/console/segmented";
 import { Button } from "@luminyra/console/ui/button";
 import { Card } from "@luminyra/console/ui/card";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@luminyra/console/ui/input-group";
@@ -13,7 +14,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { DateRangePicker } from "@luminyra/console/date-picker";
-import { ChannelIcon, DeliveryState, NotificationState, useChannelName, useRecipient } from "@/components/labels";
+import { ChannelIcon, DeliveryState, NotificationState, TemplateTile, useChannelName, useEvent, useRecipient } from "@/components/labels";
 import { Pick } from "@/components/pick";
 import { channels, deliveryStates, type NotificationView, notificationStates } from "@/lib/api";
 import { active, type NotificationFilter } from "@/lib/filters";
@@ -42,20 +43,29 @@ function List({ app }: { app: string }) {
   const templates = [...new Set([...own.map((x) => x.name), ...configured.map((x) => x.name), ...(search.template ? [search.template] : [])])].sort();
   const channelName = useChannelName();
   const recipientOf = useRecipient();
+  const event = useEvent();
   const set = (change: NotificationFilter) => void navigate({ to: "/apps/$app/notifications", params: { app }, search: { ...search, ...change }, replace: true });
   const find = (next: string) => {
     searchRecipient(app, next);
     setRecipient(next);
   };
+  // The two states an operator looks for most, a press away.
+  const quick = search.delivery === undefined ? "all" : search.delivery === "FAILED" || search.delivery === "PENDING" ? search.delivery : undefined;
   const col = columns<NotificationView>();
   const cols = col.columns([
     col.display({
       id: "template",
       header: t("fields.template"),
       cell: ({ row: { original: n } }) => (
-        <Link to="/apps/$app/notifications/$id" params={{ app, id: n.notification.id }} className="text-link block truncate font-medium">
-          {n.notification.template}
-        </Link>
+        <span className="flex min-w-0 items-center gap-2.5">
+          <TemplateTile name={n.notification.template} />
+          <span className="flex min-w-0 flex-col">
+            <Link to="/apps/$app/notifications/$id" params={{ app, id: n.notification.id }} className="text-link block truncate font-medium">
+              {n.notification.template}
+            </Link>
+            {event(n.notification.template) && <span className="truncate text-xs text-muted-foreground">{event(n.notification.template)}</span>}
+          </span>
+        </span>
       ),
     }),
     col.display({
@@ -108,6 +118,9 @@ function List({ app }: { app: string }) {
         }
       />
       <Card className="gap-0 py-0">
+        <div className="px-4 pt-4 sm:px-6">
+          <Segmented label={t("notifications.quick.label")} value={quick} onChange={(v) => set({ delivery: v === "all" ? undefined : v })} items={(["all", "FAILED", "PENDING"] as const).map((value) => ({ value, label: t(`notifications.quick.${value}`) }))} />
+        </div>
         <div className="grid gap-2 p-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-3">
           <FindRecipient key={recipient} value={recipient} onFind={find} />
           <ComboboxDropdown aria-label={t("fields.template")} placeholder={t("notifications.anyTemplate")} items={templates.map((value) => ({ value, label: value }))} value={search.template ?? ""} onChange={(v) => set({ template: v || undefined })} />

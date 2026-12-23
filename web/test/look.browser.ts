@@ -1,0 +1,176 @@
+/*
+ * Builds the console and opens it on the made-up data of look/, under the
+ * policy it is served with: every page in both languages and schemes, at three
+ * widths, through axe; its other states; what it says of them; and a walk
+ * by the keyboard.
+ *
+ *   pnpm exec playwright install chromium && pnpm test:browser
+ */
+import assert from "node:assert/strict";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { after, before, describe, test } from "node:test";
+import { type Browser, type BrowserContextOptions, chromium, type Page } from "playwright";
+import { build, preview, type PreviewServer } from "vite";
+
+const axe = await readFile(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
+const shop = "apps/01KD4BOOKSHOP";
+const story = `${shop}/notifications/01KD5N000020QW8ZT3`;
+const bare = "apps/01KD4FIELDNOTES/channels"; // without an email channel
+const pages = ["", shop, `${shop}/notifications`, `${shop}/notifications?state=failed`, story, `${shop}/templates`, `${shop}/templates/order.shipped`, `${shop}/channels`, bare, `${shop}/preferences`, `${shop}/preferences?user=usr_1018`, "audit", "nowhere"];
+const looks = [
+  { locale: "en-US", colorScheme: "light", viewport: { width: 1440, height: 900 } },
+  { locale: "zh-CN", colorScheme: "light", viewport: { width: 1024, height: 768 } },
+  { locale: "zh-CN", colorScheme: "dark", viewport: { width: 390, height: 844 } },
+  { locale: "en-US", colorScheme: "dark", viewport: { width: 1440, height: 900 } },
+] satisfies BrowserContextOptions[];
+
+let browser: Browser;
+let server: PreviewServer;
+let base: string;
+let dist: string;
+before(async () => {
+  const configFile = path.join(import.meta.dirname, "../look/vite.config.ts");
+  dist = await mkdtemp(path.join(tmpdir(), "bell-look-"));
+  const options = { configFile, logLevel: "error", build: { outDir: dist, emptyOutDir: true, reportCompressedSize: false } } as const;
+  await build(options);
+  [browser, server] = await Promise.all([chromium.launch(), preview({ ...options, preview: { port: 0 } })]);
+  base = `http://127.0.0.1:${(server.httpServer.address() as { port: number }).port}`;
+});
+after(async () => {
+  await browser.close();
+  await server.close();
+  await rm(dist, { recursive: true });
+});
+
+// open is a new browser at a page of the console, signed in, with what went wrong.
+async function open(address: string, look: BrowserContextOptions = {}, state = "") {
+  const context = await browser.newContext({ locale: "en-US", reducedMotion: "reduce", ...look });
+  if (state) await context.addCookies([{ name: "look", value: state, url: base }]);
+  const page = await context.newPage();
+  const problems: string[] = [];
+  page.on("console", (m) => m.type() === "error" && !/status of [45]/.test(m.text()) && problems.push(m.text()));
+  page.on("pageerror", (e) => problems.push(e.message));
+  await page.addInitScript(() => sessionStorage.setItem("ward.session", JSON.stringify({ access_token: "look", id_token: "a.b.c", expires_at: Date.now() + 8e7, issuer: location.origin, client_id: "look" })));
+  await page.goto(`${base}/#/${address}`);
+  // The heading of the page itself: what stands in for it while it loads is a status.
+  await page.locator(state === "slow" ? "[data-slot=sidebar-wrapper] h1" : "h1:not([role=status] *)").first().waitFor({ state: "attached" });
+  return { page, problems, close: () => context.close() };
+}
+
+async function audit(page: Page): Promise<string[]> {
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getTiming().iterations === Infinity));
+  // Through the debugger, as the page's policy lets no other script in.
+  await page.evaluate(axe);
+  return page.evaluate(async () => {
+    // @ts-expect-error axe is a global of the script above.
+    const { violations } = await axe.run(document, {
+      runOnly: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa", "best-practice"],
+      rules: { "target-size": { enabled: false }, region: { enabled: !document.querySelector("[role=menu],[role=listbox],[data-sonner-toast]") } },
+    });
+    return violations.flatMap((v: { id: string; nodes: { target: string[]; failureSummary: string }[] }) => v.nodes.map((n) => `${v.id} ${n.target}: ${n.failureSummary.split("\n")[1]}`));
+  });
+}
+
+async function sound({ page, problems }: { page: Page; problems: string[] }) {
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "nothing runs off the side");
+  assert.equal(await page.locator("h1").count(), 1, "one h1");
+  assert.deepEqual(await audit(page), []);
+  assert.deepEqual(problems, []);
+}
+
+for (const look of looks) {
+  describe(`${look.locale} ${look.colorScheme} ${look.viewport.width}`, { concurrency: 3 }, () => {
+    for (const address of pages) {
+      test(`/${address}`, async () => {
+        const opened = await open(address, look);
+        await opened.page.waitForLoadState("networkidle");
+        await sound(opened);
+        await opened.close();
+      });
+    }
+    for (const state of ["empty", "error", "slow", "denied", "fresh"]) {
+      test(`when the API is ${state}`, async () => {
+        for (const address of state === "denied" ? [""] : ["", `${shop}/notifications`, story, `${shop}/channels`]) {
+          const opened = await open(address, look, state);
+          if (state !== "slow") await opened.page.waitForLoadState("networkidle");
+          await sound(opened);
+          await opened.close();
+        }
+      });
+    }
+  });
+}
+
+describe("what the console says", { concurrency: 3 }, () => {
+  test("a bell without email says so, and how to set it up", async () => {
+    const { page, close } = await open("", {}, "fresh");
+    await page.getByRole("region", { name: "To do" }).getByText(/email/i).first().waitFor();
+    await page.goto(`${base}/#/${bare}`);
+    await page.getByText(/not set up/i).first().waitFor();
+    await close();
+  });
+
+  test("a provider's own words are kept beneath what they mean", async () => {
+    const { page, close } = await open(story, { locale: "zh-CN" });
+    const raw = page.locator("details").first();
+    await raw.waitFor();
+    assert.equal(await raw.locator("pre").isVisible(), false);
+    await raw.locator("summary").press("Enter");
+    await raw.locator("pre").waitFor();
+    await close();
+  });
+
+  test("what did not load can be read again in place", async () => {
+    const { page, close } = await open(`${shop}/channels`, {}, "error");
+    const again = page.getByRole("button", { name: "Try again" }).first();
+    const [request] = await Promise.all([page.waitForRequest(/channels|v1/), again.press("Enter")]);
+    assert.ok(request);
+    await close();
+  });
+
+  test("someone who may only read is offered no change", async () => {
+    const { page, close } = await open(story, {}, "viewer");
+    await page.locator("ol").first().waitFor();
+    assert.equal(await page.getByRole("button", { name: "Send again" }).count(), 0);
+    await close();
+  });
+});
+
+describe("by the keyboard", { concurrency: 3 }, () => {
+  test("every control of the overview is reached in turn, and shows that it has the focus", async () => {
+    const { page, close } = await open("");
+    await page.waitForLoadState("networkidle");
+    let n = 0;
+    for (; n < 150; n++) {
+      await page.keyboard.press("Tab");
+      const at = await page.evaluate(() => {
+        const e = document.activeElement as HTMLElement;
+        if (!e || e === document.body) return null;
+        const s = getComputedStyle(e);
+        const seen = (s.outlineStyle !== "none" && s.outlineWidth !== "0px") || s.boxShadow.replace(/rgba\(0, 0, 0, 0\)[^,]*,?/g, "").trim() !== "" || !!e.closest("[class*=focus-within],[class*=has-]");
+        return { name: (e.getAttribute("aria-label") ?? e.textContent ?? "").trim() || e.tagName, seen };
+      });
+      if (!at) break;
+      assert.ok(at.seen, `${at.name} shows the focus`);
+    }
+    assert.ok(n > 20 && n < 150, `the walk ends, after ${n}`);
+    await close();
+  });
+
+  test("a failed delivery is sent again from where it failed, once that is confirmed", async () => {
+    const { page, close } = await open(story);
+    const resend = page.getByRole("button", { name: "Send again" }).first();
+    await resend.focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("alertdialog").or(page.getByRole("dialog"));
+    await dialog.waitFor();
+    assert.deepEqual(await audit(page), []);
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+    await page.waitForFunction(() => /Send again/.test(document.activeElement?.textContent ?? ""));
+    await close();
+  });
+});

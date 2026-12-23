@@ -9,9 +9,13 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - The console's `config.json` takes a `look_domain`, such as `example.com`: the language, the scheme and the theme color picked in one console below it are then those of all, and so are the first two when picked on the login page of a ward with the same `look_domain`. Without it nothing changes. An older console ignores it.
+- The overview of the web console draws how notifications go, from the event through the template and the channel to the result, with what goes wrong marked, and a press leads to the notifications. It has the success rate, what waits, how the figures went over the range, and why deliveries failed.
+- The console says where email has no channel, on the overview and the channel's page, with the steps to set it up.
+- A notification has a timeline, from which a failed delivery is sent again. Preferences show the quiet hours on a day, with the time it is for the user, and every category by channel. The notifications are a press away from those that failed or wait.
 
 ### Changed
 
+- Errors in the console say what to do, in the language of the page; the exact words of bell or a provider are kept beneath, and what did not load can be read again in place.
 - The edges of fields and buttons in the web console are lighter and alike, and darken when pointed at or when the system asks for more contrast; a field, its label and the button beside it line up. Days are picked from the calendar that all consoles share, which works from the keyboard.
 - The language, the theme color and the scheme are three buttons in the console's top bar. The user menu no longer has them, and on a phone it shows the picture alone.
 

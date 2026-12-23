@@ -6,12 +6,15 @@ import i18next from "i18next";
 import { problem } from "./problem";
 import { ward } from "./ward";
 
-// ApiError is a refusal of bell; reason is its BELL_ code, when it has one.
+// ApiError is a refusal of bell; reason is its BELL_ code, when it has one,
+// and detail bell's own words, in English, where message is the console's.
+// A status of 0 is a request that got no answer.
 export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
     readonly reason = "",
+    readonly detail = "",
   ) {
     super(message);
   }
@@ -54,20 +57,27 @@ async function request<T>(method: string, path: string, { body, query }: { body?
   for (const [k, v] of Object.entries(query ?? {})) if (v !== undefined && v !== "") url.searchParams.set(k, String(v));
   const headers: Record<string, string> = { Authorization: `Bearer ${token}`, "Accept-Language": i18next.language?.startsWith("zh") ? "zh-CN" : "en" };
   if (body !== undefined) headers["Content-Type"] = "application/json";
-  const res = await fetch(url, { method, headers, credentials: "omit", body: body === undefined ? undefined : JSON.stringify(body) });
+  let res: Response;
+  try {
+    res = await fetch(url, { method, headers, credentials: "omit", body: body === undefined ? undefined : JSON.stringify(body) });
+  } catch (e) {
+    throw new ApiError(0, i18next.t("errors.unreachable"), "", String(e));
+  }
   const text = await res.text();
   if (!res.ok) {
     const { message, reason } = problem(text);
-    throw new ApiError(res.status, explain(reason, message) ?? (message || res.statusText || String(res.status)), reason);
+    const detail = message || res.statusText || String(res.status);
+    throw new ApiError(res.status, explain(res.status, reason, detail), reason, detail);
   }
   return (text ? JSON.parse(text) : {}) as T;
 }
 
-// The reasons that the console words itself, in its language. bell's own
-// words, in English, say more about what is wrong with a request.
-function explain(reason: string, detail: string): string | undefined {
-  const key = `errors.${reason}`;
-  return reason && i18next.exists(key) ? i18next.t(key as "errors.BELL_NOT_RESENDABLE", { detail }) : undefined;
+// explain words a refusal in the console's language: by its reason, or by its
+// status, which says less; in English, bell's own words then say more.
+function explain(status: number, reason: string, detail: string): string {
+  if (reason && i18next.exists(`errors.${reason}`)) return i18next.t(`errors.${reason}` as "errors.BELL_NOT_RESENDABLE");
+  if (!i18next.language?.startsWith("zh")) return detail;
+  return i18next.t(status >= 500 ? "errors.server" : status === 429 ? "errors.busy" : status === 401 ? "errors.expired" : "errors.request");
 }
 
 export const api = {

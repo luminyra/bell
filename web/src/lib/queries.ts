@@ -62,6 +62,27 @@ export const channelsQuery = (app: string) => queryOptions({ queryKey: qk.channe
 export const notificationQuery = (id: string) => queryOptions({ queryKey: qk.notification(id), queryFn: () => api.get<NotificationView>(`notifications/${enc(id)}`) });
 export const preferencesQuery = (app: string, user: string) => queryOptions({ queryKey: qk.preferences(app, user), queryFn: () => api.get<Preferences>(appPath(app, `/users/${enc(user)}/preferences`)), enabled: user !== "" });
 
+// How many notifications the overview's flow is drawn from at most: the newest.
+export const sampled = 500;
+
+// recentQuery reads the newest notifications of a range, sampled at most, and
+// says whether there are more.
+export const recentQuery = (app: string, hours: number) =>
+  queryOptions({
+    queryKey: qk.recent(app, hours),
+    queryFn: async () => {
+      const since = new Date(Date.now() - hours * 3_600_000).toISOString();
+      const views: NotificationView[] = [];
+      for (let pageToken = ""; ; ) {
+        const r = await api.post<{ notifications?: NotificationView[]; nextPageToken?: string }>("notifications:search", { appId: app, since, pageSize: 100, pageToken });
+        views.push(...(r.notifications ?? []));
+        if (!r.nextPageToken || views.length >= sampled) return { views, more: !!r.nextPageToken };
+        pageToken = r.nextPageToken;
+      }
+    },
+    staleTime: 60_000,
+  });
+
 // usePages reads such a list as a table's cursor.
 export function usePages<T>(options: ReturnType<typeof pages<T>>): { cursor: Cursor<T>; error: Error | null; loading: boolean; refetch: () => unknown } {
   const q = useInfiniteQuery(options);

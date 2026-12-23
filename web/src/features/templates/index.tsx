@@ -13,18 +13,21 @@ import { Input } from "@luminyra/console/ui/input";
 import { When } from "@luminyra/console/when";
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
+import { cn } from "cn";
 import { Plus } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
-import { ChannelIcon, useChannelName } from "@/components/labels";
+import { ChannelIcon, ChannelTile, TemplateTile, useChannelName, useEvent } from "@/components/labels";
 import { useSession } from "@/context/session";
 import { api, type App, appPath, type Channel, channels, type Template, type TemplateContent } from "@/lib/api";
 import { configuredQuery, templatesQuery, useApp } from "@/lib/queries";
 import { required } from "@/lib/schemas";
 import { blankTemplate, reachable } from "@/lib/template";
+
+import { useUnready } from "./way";
 
 const page = getRouteApi("/apps/$app/templates");
 
@@ -47,6 +50,8 @@ export function Templates() {
   const own = useQuery(templatesQuery(id));
   const configured = useQuery(configuredQuery);
   const channelName = useChannelName();
+  const event = useEvent();
+  const unready = useUnready(id);
   const rows = new Map<string, Row>((configured.data ?? []).map((c) => [c.name, { name: c.name, content: c.content, configured: true }]));
   for (const x of own.data ?? []) rows.set(x.name, { name: x.name, content: x.liveVersion || !rows.has(x.name) ? x.content : rows.get(x.name)?.content, own: x, configured: rows.has(x.name) });
   const list = [...rows.values()].sort((a, b) => a.name.localeCompare(b.name));
@@ -55,9 +60,15 @@ export function Templates() {
     col.accessor("name", {
       header: ({ column }) => <DataTableColumnHeader column={column} title={t("common.name")} />,
       cell: ({ getValue }) => (
-        <Link to="/apps/$app/templates/$name" params={{ app: id, name: getValue() }} className="text-link font-medium break-all">
-          {getValue()}
-        </Link>
+        <span className="flex min-w-0 items-center gap-2.5">
+          <TemplateTile name={getValue()} />
+          <span className="flex min-w-0 flex-col">
+            <Link to="/apps/$app/templates/$name" params={{ app: id, name: getValue() }} className="text-link font-medium break-all">
+              {getValue()}
+            </Link>
+            <span className="truncate text-xs text-muted-foreground">{event(getValue()) || t("templates.byApp")}</span>
+          </span>
+        </span>
       ),
     }),
     col.accessor((r) => (r.own ? "database" : "configuration"), { id: "source", header: t("templates.wordedBy"), cell: ({ row: { original: r } }) => <Source row={r} /> }),
@@ -66,13 +77,14 @@ export function Templates() {
       id: "channels",
       header: t("fields.channels"),
       cell: ({ row: { original: r } }) => (
-        <span className="flex flex-wrap gap-2">
+        <span className="flex flex-wrap items-center gap-1.5">
           {reachable(r.content ?? {}).map((ch) => (
-            <span key={ch} title={channelName(ch)}>
-              <ChannelIcon channel={ch} />
-              <span className="sr-only">{channelName(ch)}</span>
+            <span key={ch} title={unready(ch) ? t("templates.offTitle", { channel: channelName(ch) }) : channelName(ch)} className={cn("rounded-md", unready(ch) && "outline-1 outline-warning outline-dashed")}>
+              <ChannelTile channel={ch} off={unready(ch)} />
+              <span className="sr-only">{unready(ch) ? t("templates.offTitle", { channel: channelName(ch) }) : channelName(ch)}</span>
             </span>
           ))}
+          {reachable(r.content ?? {}).some(unready) && <Badge variant="warning">{t("templates.partly")}</Badge>}
         </span>
       ),
     }),

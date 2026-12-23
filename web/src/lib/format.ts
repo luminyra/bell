@@ -45,3 +45,7 @@ export function duration(seconds: number): string {
   const [unit, size] = seconds % 86400 === 0 ? (["day", 86400] as const) : seconds % 3600 === 0 ? (["hour", 3600] as const) : seconds % 60 === 0 ? (["minute", 60] as const) : (["second", 1] as const);
   return new Intl.NumberFormat(localeOf(), { style: "unit", unit, unitDisplay: "long" }).format(seconds / size);
 }
+
+// slotTime writes when a slot of a chart starts: the time, with the day where
+// the chart spans several.
+export const slotTime = (since: string, day: boolean) => new Intl.DateTimeFormat(localeOf(), { ...(day && { month: "numeric", day: "numeric" }), hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(since));

@@ -1,0 +1,245 @@
+import type { Connect, Plugin } from "vite";
+
+import type { App, AuditEvent, Channel, ChannelStatus, ConfiguredTemplate, Delivery, NotificationView, Overview, Preferences, Template, TemplateContent } from "../src/lib/api.ts";
+
+// mock answers as bell's admin API does, with made-up data, for looking at
+// the console without a bell or a ward. Changes are accepted and forgotten.
+// The cookie "look" shows the console's other states: empty, error, slow,
+// denied, viewer, who may only read, or fresh, a bell just installed whose
+// app has no email channel.
+
+const start = Date.now();
+const hour = 3_600_000;
+const at = (hours: number) => new Date(start - hours * hour).toISOString();
+
+const categories = [{ name: "security", required: true }, { name: "billing" }, { name: "orders" }, { name: "digest" }];
+const apps: App[] = [
+  { appId: "01KD4BOOKSHOP", name: "山隅书店", defaultLocale: "zh-CN", categories },
+  { appId: "01KD4FIELDNOTES", name: "Fieldnotes", defaultLocale: "en", categories },
+];
+const [shop, notes] = apps.map((a) => a.appId);
+
+const text = (locale: string, channel: Channel, title: string, body: string) => (channel === "CHANNEL_EMAIL" ? { locale, channel, subject: title, text: body } : channel === "CHANNEL_SMS" ? { locale, channel, text: `${title}：${body}` } : { locale, channel, title, body });
+const content = (category: string, channels: Channel[], title: string, body: string, fallbacks: TemplateContent["fallbacks"] = []): TemplateContent => ({
+  category, channels, fallbacks,
+  texts: [...new Set([...channels, ...fallbacks.map((f) => f.fallback)])].flatMap((c) => [text("zh-CN", c, title, body), text("en", c, title, body)]),
+});
+const configured: ConfiguredTemplate[] = [
+  { name: "till.invoice.payment_failed", content: content("billing", ["CHANNEL_EMAIL", "CHANNEL_INBOX", "CHANNEL_PUSH"], "{plan} 订阅扣款失败", "本期 {amount} {currency} 扣款失败，请更换付款方式。") },
+  { name: "till.payment.receipt", content: content("billing", ["CHANNEL_EMAIL", "CHANNEL_INBOX"], "付款成功：{amount} {currency}", "已收到您为 {description} 支付的款项。") },
+  { name: "till.refund.succeeded", content: content("billing", ["CHANNEL_EMAIL", "CHANNEL_INBOX"], "已退款 {amount} {currency}", "款项已退还，银行入账可能需要几天。") },
+  { name: "ward.sms.code", content: content("security", ["CHANNEL_SMS"], "【{app}】验证码", "{code}，{minutes} 分钟内有效") },
+];
+const own: Template[] = [
+  { name: "order.shipped", content: content("orders", ["CHANNEL_PUSH", "CHANNEL_INBOX"], "{order} 已发货", "预计 {day} 送达。", [{ channel: "CHANNEL_PUSH", fallback: "CHANNEL_SMS" }]), revision: "7", liveVersion: 3, latestVersion: 3, createTime: at(1900), updateTime: at(52) },
+  { name: "digest.weekly", content: content("digest", ["CHANNEL_EMAIL"], "本周新书", "{count} 本新书上架。"), revision: "4", liveVersion: 2, latestVersion: 2, createTime: at(1500), updateTime: at(190) },
+  { name: "stock.back", content: content("orders", ["CHANNEL_PUSH"], "{title} 到货了", ""), revision: "2", liveVersion: 0, latestVersion: 0, createTime: at(30), updateTime: at(5), problems: [`template "stock.back": the default locale lacks stock.back.push.body`, `template "stock.back": category "arrivals" is not in categories`] },
+];
+
+// A made-up run of numbers that is the same at every start.
+let seed = 7;
+const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+const pick = <T>(xs: [T, number][]): T => {
+  let n = random() * xs.reduce((s, [, w]) => s + w, 0);
+  return xs.find(([, w]) => (n -= w) <= 0)?.[0] ?? xs[0][0];
+};
+
+const refusals: Record<string, string> = {
+  CHANNEL_EMAIL: "smtp: 550 5.1.1 <lin@old-mail.example.com>: Recipient address rejected: User unknown",
+  CHANNEL_SMS: "aliyun: isv.MOBILE_NUMBER_ILLEGAL: the number is not valid",
+  CHANNEL_PUSH: "apns: 410 Unregistered: the device token is inactive for the topic",
+  CHANNEL_INBOX: "bell: the inbox could not be written",
+};
+const lost: Record<string, string> = { ...refusals, CHANNEL_EMAIL: "dial tcp 203.0.113.25:587: connect: connection timed out", CHANNEL_SMS: "aliyun: 503 Service Unavailable" };
+const from: Record<string, [string, number][]> = {
+  [shop]: [["till.payment.receipt", 30], ["order.shipped", 28], ["ward.sms.code", 16], ["digest.weekly", 14], ["till.refund.succeeded", 5], ["till.invoice.payment_failed", 6]],
+  [notes]: [["till.payment.receipt", 20], ["ward.sms.code", 30], ["till.invoice.payment_failed", 4]],
+};
+
+let made = 0;
+function notification(app: string, ago: number): NotificationView {
+  const n = ++made;
+  const name = pick(from[app]);
+  const c = (own.find((x) => x.name === name) ?? configured.find((x) => x.name === name))!.content!;
+  const id = `01KD5N${String(n).padStart(6, "0")}QW8ZT3`;
+  const user = `usr_${1000 + ((n * 37) % 400)}`;
+  const created = at(ago);
+  const deliveries: Delivery[] = [];
+  // The mail server was away for a while two days ago.
+  const away = ago > 49 && ago < 56;
+  const add = (channel: Channel, over: Partial<Delivery> = {}): Delivery => {
+    const absent = app === notes && channel === "CHANNEL_EMAIL";
+    const state = absent ? "SKIPPED" : away && channel === "CHANNEL_EMAIL" ? "FAILED" : ago < 0.3 && channel !== "CHANNEL_INBOX" ? "PENDING" : pick<string>([["DELIVERED", channel === "CHANNEL_INBOX" ? 99 : 45], ["SENT", channel === "CHANNEL_INBOX" ? 0 : 45], ["FAILED", channel === "CHANNEL_INBOX" ? 0 : channel === "CHANNEL_PUSH" ? 7 : 3], ["SKIPPED", channel === "CHANNEL_INBOX" ? 0 : 6], ["THROTTLED", channel === "CHANNEL_SMS" ? 3 : 0]]);
+    const reason = state === "SKIPPED" ? (absent ? "not_configured" : channel === "CHANNEL_PUSH" ? pick<string>([["no_devices", 3], ["opted_out", 1]]) : pick<string>([["opted_out", 2], ["no_address", 1]])) : state === "FAILED" ? (away || random() < 0.35 ? "error" : "refused") : state === "THROTTLED" ? "rate_limited" : undefined;
+    const d: Delivery = {
+      id: `${id}-${deliveries.length + 1}`, channel, state: `DELIVERY_STATE_${state}` as Delivery["state"], reason,
+      address: state === "SKIPPED" ? undefined : channel === "CHANNEL_EMAIL" ? "lin@old-mail.example.com" : channel === "CHANNEL_SMS" ? "+8613800138000" : undefined,
+      error: state === "FAILED" ? (reason === "error" ? lost : refusals)[channel] : undefined,
+      attempts: state === "SKIPPED" || state === "THROTTLED" ? 0 : reason === "error" ? 8 : 1,
+      providerId: state === "SENT" || state === "DELIVERED" ? (channel === "CHANNEL_INBOX" ? undefined : `msg-${n}`) : undefined,
+      createTime: new Date(Date.parse(created) + 900).toISOString(), updateTime: new Date(Date.parse(created) + (state === "PENDING" || state === "SKIPPED" ? 900 : reason === "error" ? 1_560_000 : 3_400)).toISOString(), ...over,
+    };
+    deliveries.push(d);
+    return d;
+  };
+  const accepted = n < 4;
+  const dropped = n % 211 === 0;
+  if (!accepted && !dropped) {
+    for (const ch of c.channels ?? []) {
+      const d = add(ch);
+      const next = c.fallbacks?.find((f) => f.channel === ch)?.fallback;
+      if (next && /FAILED|SKIPPED/.test(d.state)) add(next, { fallbackOf: d.id });
+    }
+  }
+  return {
+    appId: app,
+    notification: { id, template: name, category: c.category!, recipient: name === "ward.sms.code" ? { phone: "+8613800138000" } : { userId: user }, idempotencyKey: name.startsWith("till.") ? `till:evt_${n}` : name.startsWith("ward.") ? `ward:msg_${n}` : `order-${88000 + n}`, locale: app === shop ? "zh-CN" : "en", state: accepted ? "NOTIFICATION_STATE_ACCEPTED" : dropped ? "NOTIFICATION_STATE_FAILED" : "NOTIFICATION_STATE_PLANNED", createTime: created, templateVersion: name === "order.shipped" ? 3 : undefined, deliveries },
+    resendable: deliveries.filter((d) => /FAILED|THROTTLED/.test(d.state)).map((d) => d.id),
+  };
+}
+
+const all: NotificationView[] = Array.from({ length: 960 }, (_, i) => notification(i % 6 === 5 ? notes : shop, 0.02 + (i / 960) ** 1.35 * 24 * 30));
+// One whose way is worth following: push had no device, the text failed and
+// was sent again.
+const story = all.find((v) => v.notification.template === "order.shipped" && v.notification.createTime < at(3))!;
+{
+  const t0 = Date.parse(story.notification.createTime);
+  const t = (s: number) => new Date(t0 + s * 1000).toISOString();
+  const id = story.notification.id;
+  story.notification.data = { order: "88213", day: "12 月 26 日" };
+  story.notification.deliveries = [
+    { id: `${id}-1`, channel: "CHANNEL_PUSH", state: "DELIVERY_STATE_SKIPPED", reason: "no_devices", attempts: 0, createTime: t(1), updateTime: t(1) },
+    { id: `${id}-2`, channel: "CHANNEL_INBOX", state: "DELIVERY_STATE_DELIVERED", attempts: 1, createTime: t(1), updateTime: t(2) },
+    { id: `${id}-3`, channel: "CHANNEL_SMS", state: "DELIVERY_STATE_FAILED", reason: "error", error: lost.CHANNEL_SMS, address: "+8613800138000", attempts: 8, fallbackOf: `${id}-1`, createTime: t(2), updateTime: t(1560) },
+    { id: `${id}-4`, channel: "CHANNEL_SMS", state: "DELIVERY_STATE_FAILED", reason: "refused", error: refusals.CHANNEL_SMS, address: "+8613800138000", attempts: 1, resendOf: `${id}-3`, createTime: t(3900), updateTime: t(3903) },
+  ];
+  story.resendable = [`${id}-4`];
+}
+
+const sent = (d: Delivery) => d.state === "DELIVERY_STATE_SENT" || d.state === "DELIVERY_STATE_DELIVERED";
+const every: Channel[] = ["CHANNEL_INBOX", "CHANNEL_PUSH", "CHANNEL_EMAIL", "CHANNEL_SMS", "CHANNEL_WEBHOOK", "CHANNEL_WECOM", "CHANNEL_DINGTALK", "CHANNEL_FEISHU", "CHANNEL_WECHAT"];
+const deliveriesOf = (app: string, since: string) => all.filter((v) => (!app || v.appId === app) && v.notification.createTime >= since).flatMap((v) => (v.notification.deliveries ?? []).map((d) => ({ app: v.appId, d })));
+
+function channelsOf(app: string): ChannelStatus[] {
+  const list = deliveriesOf(app, at(168));
+  return every.map((channel): ChannelStatus => {
+    const mine = list.filter((x) => x.d.channel === channel).map((x) => x.d);
+    const setup = channel === "CHANNEL_WEBHOOK" && app === shop ? "CHANNEL_SETUP_DISABLED" : channel === "CHANNEL_INBOX" || channel === "CHANNEL_PUSH" || channel === "CHANNEL_SMS" || (channel === "CHANNEL_EMAIL" && app === shop) ? "CHANNEL_SETUP_ON" : "CHANNEL_SETUP_ABSENT";
+    const failed = mine.filter((d) => d.state === "DELIVERY_STATE_FAILED");
+    return {
+      channel, setup, sent: String(mine.filter(sent).length), failed: String(failed.length), pending: String(mine.filter((d) => d.state === "DELIVERY_STATE_PENDING").length),
+      ...(setup !== "CHANNEL_SETUP_ABSENT" && {
+        providers: channel === "CHANNEL_SMS" ? ["aliyun"] : channel === "CHANNEL_PUSH" ? ["apns", "fcm"] : undefined,
+        sender: channel === "CHANNEL_EMAIL" ? "山隅书店 <noreply@example.com>" : channel === "CHANNEL_SMS" ? "山隅书店" : channel === "CHANNEL_WEBHOOK" ? "hooks.example.com" : undefined,
+        countries: channel === "CHANNEL_SMS" ? ["+86"] : undefined,
+        limits: channel === "CHANNEL_SMS" ? [{ per: "recipient", limit: 5, windowSeconds: "3600" }] : undefined,
+      }),
+      lastSentTime: mine.find(sent)?.updateTime, lastFailedTime: failed[0]?.updateTime, lastFailure: failed[0]?.reason,
+    };
+  });
+}
+
+function overview(app: string, hours: number): Overview {
+  const since = at(hours);
+  const list = deliveriesOf(app, since);
+  const n = (test: (d: Delivery) => boolean, channel: Channel) => String(list.filter((x) => x.d.channel === channel && test(x.d)).length);
+  const failures = new Map<string, number>();
+  for (const { app: a, d } of list) if (d.state === "DELIVERY_STATE_FAILED") failures.set(`${a} ${d.channel} ${d.reason}`, (failures.get(`${a} ${d.channel} ${d.reason}`) ?? 0) + 1);
+  const views = all.filter((v) => (!app || v.appId === app) && v.notification.createTime >= since);
+  return {
+    since,
+    channels: every.filter((c) => list.some((x) => x.d.channel === c)).map((channel) => ({ channel, sent: n(sent, channel), failed: n((d) => d.state === "DELIVERY_STATE_FAILED", channel), pending: n((d) => d.state === "DELIVERY_STATE_PENDING", channel), notSent: n((d) => /SKIPPED|THROTTLED|EXPIRED/.test(d.state), channel) })),
+    failures: [...failures].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, count]) => { const [appId, channel, reason] = k.split(" "); return { appId, channel: channel as Channel, reason, count: String(count) }; }),
+    accepted: String(views.filter((v) => v.notification.state === "NOTIFICATION_STATE_ACCEPTED").length),
+    unplanned: String(views.filter((v) => v.notification.state === "NOTIFICATION_STATE_FAILED").length),
+  };
+}
+
+const preferences: Preferences = { locale: "zh-CN", timeZone: "Asia/Shanghai", quietHours: { start: "22:00", end: "07:00" }, optOuts: [{ category: "digest" }, { category: "orders", channel: "CHANNEL_SMS" }, { category: "security", channel: "CHANNEL_EMAIL" }] };
+const audit: AuditEvent[] = [
+  { id: "a1", appId: shop, time: at(2), actorKind: "user", actorId: "usr_linxia", action: "delivery.resend", resourceType: "notification", resourceId: story.notification.id, outcome: "success", clientIp: "203.0.113.8" },
+  { id: "a2", appId: shop, time: at(5), actorKind: "user", actorId: "usr_linxia", action: "template.test", resourceType: "template", resourceId: "stock.back", outcome: "failed", reason: "smtp: 535 5.7.8 Authentication failed", attributes: { channel: "email", address: "l***@example.com" } },
+  { id: "a3", appId: shop, time: at(52), actorKind: "user", actorId: "usr_tomas", action: "template.publish", resourceType: "template", resourceId: "order.shipped", outcome: "success", attributes: { version: "3", previous: "2" } },
+];
+
+type Body = Record<string, string | number | undefined>;
+
+function answer(path: string, q: URLSearchParams, body: Body, fresh: boolean): unknown {
+  const p = decodeURIComponent(path).replace(/^\/v1\/admin\//, "");
+  const served = fresh ? apps.slice(0, 1) : apps;
+  if (p === "operator") return { userId: "usr_linxia", name: "林夏", admin: true };
+  if (p === "apps") return { apps: served };
+  if (p === "overview") return fresh ? { since: at(Number(q.get("hours"))) } : overview(q.get("appId") ?? "", Number(q.get("hours") ?? 24));
+  if (p === "configuredTemplates") return { templates: configured };
+  if (p === "audit") return { events: fresh ? [] : audit.filter((e) => [["appId", e.appId], ["actorId", e.actorId], ["action", e.action], ["resourceId", e.resourceId]].every(([k, v]) => !q.get(k!) || q.get(k!) === v)) };
+  if (p === "notifications:search") {
+    const size = Number(body.pageSize ?? 20), skip = Number(body.pageToken || 0);
+    const found = fresh ? [] : all.filter(({ appId, notification: n }) => (!body.appId || appId === body.appId) && (!body.template || n.template === body.template) && (!body.state || n.state === body.state) && (!body.recipient || Object.values(n.recipient ?? {}).includes(body.recipient)) && (!body.since || n.createTime >= String(body.since)) && (!body.until || n.createTime < String(body.until)) && ((!body.channel && !body.deliveryState) || n.deliveries?.some((d) => (!body.channel || d.channel === body.channel) && (!body.deliveryState || d.state === body.deliveryState))));
+    return { notifications: found.slice(skip, skip + size).map((v) => ({ ...v, notification: { ...v.notification, data: undefined } })), nextPageToken: found.length > skip + size ? String(skip + size) : "" };
+  }
+  if (p.startsWith("notifications/")) return all.find((v) => p.endsWith(v.notification.id));
+  const [, app, rest] = /^apps\/([^/]+)\/(.*)$/.exec(p) ?? [];
+  if (!served.some((a) => a.appId === app)) return undefined;
+  if (rest === "channels") return { channels: fresh ? channelsOf(notes).map((c) => ({ channel: c.channel, setup: c.channel === "CHANNEL_INBOX" ? "CHANNEL_SETUP_ON" : "CHANNEL_SETUP_ABSENT" })) : channelsOf(app) };
+  if (/^users\/.*\/preferences$/.test(rest)) return rest.includes("usr_none") || fresh ? {} : preferences;
+  if (rest === "templates") return { templates: app === shop && !fresh ? own.map((x) => ({ ...x, problems: undefined })) : [] };
+  const [, name, tail] = /^templates\/([^/:]+)(.*)$/.exec(rest) ?? [];
+  const mine = app === shop && !fresh ? own.find((x) => x.name === name) : undefined;
+  if (tail === "") return mine;
+  if (tail === "/versions") return { versions: Array.from({ length: mine?.latestVersion ?? 0 }, (_, i) => ({ name, version: (mine!.latestVersion ?? 0) - i, revision: String(7 - i), live: i === 0, createTime: at(60 + i * 300) })) };
+  if (tail?.startsWith("/versions/")) return { name, version: Number(tail.slice(10)), content: mine?.content, revision: mine?.revision, createTime: at(60) };
+  if (tail === ":preview") {
+    const c = (body as unknown as { content: TemplateContent }).content;
+    return { locale: body.locale, channels: (c.texts ?? []).filter((x) => x.locale === body.locale).map((x) => ({ ...x, locale: undefined })), problems: mine?.problems };
+  }
+  if (tail === ":sendTest") return { state: "TEST_STATE_FAILED", error: "smtp: 535 5.7.8 Authentication failed" };
+  return undefined;
+}
+
+// empty is what a bell answers whose app has sent nothing.
+const empty = (v: object): object => ("since" in v ? { since: (v as Overview).since } : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, Array.isArray(x) && k !== "apps" && k !== "channels" ? [] : x])));
+
+const b64 = (v: object) => Buffer.from(JSON.stringify(v)).toString("base64url");
+
+export function mock(): Plugin {
+  const handle: Connect.NextHandleFunction = async (req, res, next) => {
+    const url = new URL(req.url ?? "/", `http://${req.headers.host}`);
+    const json = (v: unknown, status = 200) => {
+      res.statusCode = status;
+      res.setHeader("Content-Type", "application/json");
+      res.end(JSON.stringify(v));
+    };
+    let sentBody = "";
+    if (req.method === "POST" || req.method === "PUT") for await (const chunk of req) sentBody += chunk;
+    // The API's requests carry no cookies: the state goes in their address.
+    const picked = /(?:^|; )look=(\w+)/.exec(req.headers.cookie ?? "")?.[1];
+    if (url.pathname === "/config.json") return json({ issuer: url.origin, client_id: "look", server: picked ? `/look-${picked}/` : "/" });
+    // A ward that lets everyone in at once: the nonce comes back in the code.
+    const there = (p: string) => `${url.origin}/oauth2/${p}`;
+    if (url.pathname === "/.well-known/openid-configuration") return json({ issuer: url.origin, authorization_endpoint: there("authorize"), token_endpoint: there("token"), end_session_endpoint: there("logout") });
+    if (url.pathname === "/oauth2/token") {
+      const nonce = Buffer.from(new URLSearchParams(sentBody).get("code") ?? "", "base64url").toString();
+      return json({ access_token: "look", token_type: "Bearer", expires_in: 86_400, id_token: `${b64({ alg: "none" })}.${b64({ iss: url.origin, aud: "look", nonce, sub: "look", exp: Math.floor(Date.now() / 1000) + 86_400 })}.` });
+    }
+    if (url.pathname.startsWith("/oauth2/")) {
+      const to = new URL(url.searchParams.get("redirect_uri") ?? "/", url.origin);
+      if (url.searchParams.has("nonce")) to.searchParams.set("code", Buffer.from(url.searchParams.get("nonce")!).toString("base64url"));
+      to.searchParams.set("state", url.searchParams.get("state") ?? "");
+      return void res.writeHead(302, { Location: to.href }).end();
+    }
+    const [, state, rest] = /^(?:\/look-(\w+))?(\/v1\/.*)$/.exec(url.pathname) ?? [];
+    if (!rest) return next();
+    if (state === "denied") return json({ type: "BELL_FORBIDDEN", detail: "no role in the console" }, 403);
+    const gate = rest.endsWith("/operator") || rest.endsWith("/apps");
+    if (state === "slow" && !gate) return;
+    if (state === "error" && !gate) return json({ title: "Internal Server Error", detail: "pq: connection refused" }, 500);
+    const found = answer(rest, url.searchParams, sentBody ? (JSON.parse(sentBody) as Body) : {}, state === "fresh");
+    if (found === undefined) return json({ type: "BELL_NOT_FOUND", detail: "not found" }, 404);
+    json(rest.endsWith("/operator") && state === "viewer" ? { ...(found as object), admin: false } : state === "empty" ? empty(found as object) : found);
+  };
+  return {
+    name: "bell-mock",
+    configureServer: (server) => void server.middlewares.use(handle),
+    configurePreviewServer: (server) => void server.middlewares.use(handle),
+  };
+}
