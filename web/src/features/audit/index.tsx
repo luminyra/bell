@@ -12,7 +12,7 @@ import { Search } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { DateRangePicker } from "@/components/date-picker";
+import { DateRangePicker } from "@luminyra/console/date-picker";
 import { ChannelName } from "@/components/labels";
 import { Pick } from "@/components/pick";
 import { useSession } from "@/context/session";
@@ -71,7 +71,7 @@ export function Audit() {
           <Pick label={t("fields.app")} all={t("audit.anyApp")} items={apps.map((a) => ({ value: a.appId, label: a.name }))} value={filter.app} onChange={(app) => set({ app })} />
           <Pick label={t("audit.action")} all={t("audit.anyAction")} items={actions.map((value) => ({ value, label: actionName(value, t) }))} value={actions.find((a) => a === filter.action)} onChange={(action) => set({ action })} />
           <Actor key={filter.actor ?? ""} value={filter.actor ?? ""} onFind={(actor) => set({ actor: actor || undefined })} />
-          <DateRangePicker label={t("filters.dates")} placeholder={t("filters.anyDate")} last={toDay(new Date())} from={filter.from} to={filter.to} onChange={(from, to) => set({ from, to })} />
+          <DateRangePicker clearable aria-label={t("filters.dates")} placeholder={t("filters.anyDate")} max={toDay(new Date())} from={filter.from} to={filter.to} onChange={(from, to) => set({ from, to })} />
           <Button variant="ghost" className="sm:justify-self-start" disabled={!active(filter)} onClick={() => void navigate({ to: "/audit", search: {}, replace: true })}>
             {t("common.clear")}
           </Button>
@@ -96,7 +96,7 @@ function Actor({ value, onFind }: { value: string; onFind: (id: string) => void 
   const [text, setText] = useState(value);
   return (
     <form role="search" onSubmit={(e) => { e.preventDefault(); onFind(text.trim()); }}>
-      <InputGroup className="h-10">
+      <InputGroup>
         <InputGroupAddon>
           <Search />
         </InputGroupAddon>

@@ -12,7 +12,7 @@ import { RefreshCw, Search } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { DateRangePicker } from "@/components/date-picker";
+import { DateRangePicker } from "@luminyra/console/date-picker";
 import { ChannelIcon, DeliveryState, NotificationState, useChannelName, useRecipient } from "@/components/labels";
 import { Pick } from "@/components/pick";
 import { channels, deliveryStates, type NotificationView, notificationStates } from "@/lib/api";
@@ -111,7 +111,7 @@ function List({ app }: { app: string }) {
         <div className="grid gap-2 p-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-3">
           <FindRecipient key={recipient} value={recipient} onFind={find} />
           <ComboboxDropdown aria-label={t("fields.template")} placeholder={t("notifications.anyTemplate")} items={templates.map((value) => ({ value, label: value }))} value={search.template ?? ""} onChange={(v) => set({ template: v || undefined })} />
-          <DateRangePicker label={t("filters.dates")} placeholder={t("filters.anyDate")} last={toDay(new Date())} from={search.from} to={search.to} onChange={(from, to) => set({ from, to })} />
+          <DateRangePicker clearable aria-label={t("filters.dates")} placeholder={t("filters.anyDate")} max={toDay(new Date())} from={search.from} to={search.to} onChange={(from, to) => set({ from, to })} />
           <Pick label={t("fields.channel")} all={t("notifications.anyChannel")} items={channels.map((value) => ({ value, label: channelName(value) }))} value={search.channel} onChange={(channel) => set({ channel })} />
           <Pick label={t("notifications.deliveryState")} all={t("notifications.anyDelivery")} items={deliveryStates.map((value) => ({ value, label: t(`delivery.DELIVERY_STATE_${value}`) }))} value={search.delivery} onChange={(delivery) => set({ delivery })} />
           <div className="flex gap-2">
@@ -140,7 +140,7 @@ function FindRecipient({ value, onFind }: { value: string; onFind: (recipient: s
   const find = () => text.trim() !== value && onFind(text.trim());
   return (
     <form role="search" onSubmit={(e) => { e.preventDefault(); find(); }}>
-      <InputGroup className="h-10">
+      <InputGroup>
         <InputGroupAddon>
           <Search />
         </InputGroupAddon>
