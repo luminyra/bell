@@ -143,8 +143,8 @@ function Wechat({ content, onChange, id }: PartProps) {
         <span className="text-sm font-medium">{t("templates.keywords")}</span>
         {params.map(([k, v], i) => (
           <div key={i} className="flex items-center gap-2">
-            <Input aria-label={t("templates.keyword")} readOnly={!onChange} spellCheck={false} className="font-mono text-[13px]!" placeholder="thing1" value={k} onChange={(e) => !params.some(([x], j) => j !== i && x === e.target.value) && setParams(params.map((p, j) => (j === i ? [e.target.value, v] : p)))} />
-            <Input aria-label={t("templates.keywordData")} readOnly={!onChange} spellCheck={false} className="font-mono text-[13px]!" placeholder={t("templates.keywordData")} value={v} onChange={(e) => setParams(params.map((p, j) => (j === i ? [k, e.target.value] : p)))} />
+            <Input aria-label={t("templates.keyword")} readOnly={!onChange} spellCheck={false} className="font-mono" placeholder="thing1" value={k} onChange={(e) => !params.some(([x], j) => j !== i && x === e.target.value) && setParams(params.map((p, j) => (j === i ? [e.target.value, v] : p)))} />
+            <Input aria-label={t("templates.keywordData")} readOnly={!onChange} spellCheck={false} className="font-mono" placeholder={t("templates.keywordData")} value={v} onChange={(e) => setParams(params.map((p, j) => (j === i ? [k, e.target.value] : p)))} />
             {onChange && (
               <Button size="icon-sm" variant="ghost" aria-label={`${t("common.remove")} ${k}`} onClick={() => setParams(params.filter((_, j) => j !== i))}>
                 <X />
@@ -160,7 +160,7 @@ function Wechat({ content, onChange, id }: PartProps) {
       </div>
       <Field>
         <FieldLabel htmlFor={`${id}-url`}>{t("templates.wechatURL")}</FieldLabel>
-        <Input id={`${id}-url`} readOnly={!onChange} spellCheck={false} className="font-mono text-[13px]!" value={wechat.url ?? ""} onChange={(e) => set({ ...wechat, url: e.target.value })} />
+        <Input id={`${id}-url`} readOnly={!onChange} spellCheck={false} className="font-mono" value={wechat.url ?? ""} onChange={(e) => set({ ...wechat, url: e.target.value })} />
         <FieldDescription>{t("templates.wechatURLHint")}</FieldDescription>
       </Field>
     </Group>

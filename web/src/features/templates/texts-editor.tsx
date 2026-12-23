@@ -114,7 +114,7 @@ function AddLocale({ taken, onAdd, onCancel }: { taken: string[]; onAdd: (locale
   );
 }
 
-const tall: Partial<Record<Part, string>> = { text: "min-h-28", html: "min-h-40 font-mono text-[13px]!", body: "min-h-20" };
+const tall: Partial<Record<Part, string>> = { text: "min-h-28", html: "min-h-40 font-mono", body: "min-h-20" };
 
 function Words({ content, onChange, locale, channel, standard }: { content: TemplateContent; onChange?: (c: TemplateContent) => void; locale: string; channel: Channel; standard: string }) {
   const { t } = useTranslation();
