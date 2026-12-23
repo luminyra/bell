@@ -6,11 +6,16 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-23
+
+Released as `v0.11.0`. The schema is unchanged. Deploy the console again.
+
 ### Changed
 
 - The console has a new look, shared with ward's: white cards on a cool page, in place of tickets on paper. The overview shows, in place of a large drawing, the figures in a line, what went wrong, by channel and reason, and how each channel did. The sign-in at ward keeps the language and the scheme picked here, and brings back what is picked there.
 - The console's shell, tables, forms and dialogs come from `@luminyra/console`, the package Luminyra's consoles share, in place of its own copies. Pages, fields and permissions are the same.
 - Dates follow the browser's region, as in the other consoles.
+- Requires resil v0.8.1, whose `SharedLimiter` no longer races when a new key arrives as a window ends.
 
 ### Fixed
 
