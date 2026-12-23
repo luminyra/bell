@@ -82,7 +82,7 @@ export function FlowView({ ways, apps, from }: { ways: Way[]; apps: App[]; from:
   }));
   return (
     <FlowGraph
-      label={t("flow.summary", { value: count(total) })}
+      label={t("flow.summary", { count: total, value: count(total) })}
       columns={flowColumns.map((c) => ({ title: t(`flow.columns.${c}`), share: c === "template" ? 1.25 : 1 }))}
       nodes={nodes}
       links={links}
