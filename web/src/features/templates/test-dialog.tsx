@@ -1,4 +1,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
+import { FormField } from "@luminyra/console/form-field";
+import { useResetOn } from "@luminyra/console/lib/use-reset-on";
+import { SelectDropdown } from "@luminyra/console/select-dropdown";
+import { Alert, AlertDescription } from "@luminyra/console/ui/alert";
+import { Input } from "@luminyra/console/ui/input";
 import { CircleCheck, CircleHelp } from "lucide-react";
 import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -6,13 +11,8 @@ import { useTranslation } from "react-i18next";
 import { z } from "zod";
 
 import { FormDialog } from "@/components/form-dialog";
-import { FormField } from "@/components/form-field";
 import { useChannelName } from "@/components/labels";
-import { SelectDropdown } from "@/components/select-dropdown";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Input } from "@/components/ui/input";
 import { DataFields } from "@/features/templates/preview-pane";
-import { useResetOn } from "@/hooks/use-reset-on";
 import { api, type App, type Channel, type Template, templatePath, type TestOutcome } from "@/lib/api";
 import { languageName } from "@/lib/format";
 import { required } from "@/lib/schemas";

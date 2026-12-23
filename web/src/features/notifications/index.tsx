@@ -1,21 +1,20 @@
+import { ComboboxDropdown } from "@luminyra/console/combobox-dropdown";
+import { DataTable } from "@luminyra/console/data-table/data-table";
+import { columns } from "@luminyra/console/lib/table";
+import { PageHeader } from "@luminyra/console/page-header";
+import { Button } from "@luminyra/console/ui/button";
+import { Card } from "@luminyra/console/ui/card";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@luminyra/console/ui/input-group";
+import { Clip, When } from "@luminyra/console/when";
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { RefreshCw, Search } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { ComboboxDropdown } from "@/components/combobox-dropdown";
-import { DataTable } from "@/components/data-table/data-table";
-import { columns } from "@/components/data-table/features";
 import { DateRangePicker } from "@/components/date-picker";
-import { ErrorAlert } from "@/components/error-alert";
 import { ChannelIcon, DeliveryState, NotificationState, useChannelName, useRecipient } from "@/components/labels";
-import { PageHeader } from "@/components/page-header";
 import { Pick } from "@/components/pick";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
-import { Clip, When } from "@/components/when";
 import { channels, deliveryStates, type NotificationView, notificationStates } from "@/lib/api";
 import { active, type NotificationFilter } from "@/lib/filters";
 import { toDay } from "@/lib/format";
@@ -106,7 +105,6 @@ function List({ app }: { app: string }) {
           </Button>
         }
       />
-      <ErrorAlert error={list.error} className="mb-4" />
       <Card className="gap-0 py-0">
         <div className="grid gap-2 p-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-3">
           <FindRecipient key={recipient} value={recipient} onFind={find} />
@@ -128,7 +126,7 @@ function List({ app }: { app: string }) {
             </Button>
           </div>
         </div>
-        {!list.error && <DataTable key={JSON.stringify(filter)} columns={cols} rowId={(n) => n.notification.id} cursor={list.cursor} loading={list.loading} empty={active(filter) ? t("common.noMatches") : t("notifications.none")} />}
+        <DataTable error={list.error} key={JSON.stringify(filter)} columns={cols} rowId={(n) => n.notification.id} cursor={list.cursor} loading={list.loading} empty={active(filter) ? t("common.noMatches") : t("notifications.none")} />
       </Card>
     </>
   );

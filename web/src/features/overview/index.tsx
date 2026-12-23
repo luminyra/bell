@@ -1,18 +1,18 @@
+import { DocumentTitle } from "@luminyra/console/console";
+import { DataTable } from "@luminyra/console/data-table/data-table";
+import { ErrorAlert } from "@luminyra/console/error-alert";
+import { columns } from "@luminyra/console/lib/table";
+import { Section } from "@luminyra/console/section";
+import { Segmented } from "@luminyra/console/segmented";
+import { Skeleton } from "@luminyra/console/ui/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
+import { cn } from "cn";
 import { TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { cn } from "cn";
 
-import { DataTable } from "@/components/data-table/data-table";
-import { columns } from "@/components/data-table/features";
-import { ErrorAlert } from "@/components/error-alert";
 import { ChannelName, useReason } from "@/components/labels";
-import { PageHeader } from "@/components/page-header";
 import { Pick } from "@/components/pick";
-import { Section } from "@/components/section";
-import { Segmented } from "@/components/segmented";
-import { Skeleton } from "@/components/ui/skeleton";
 import type { ChannelCount, Overview as Counts } from "@/lib/api";
 import { count, int, toDay } from "@/lib/format";
 import { appsQuery, overviewQuery } from "@/lib/queries";
@@ -60,11 +60,13 @@ export function Overview() {
   ]);
   return (
     <>
-      <PageHeader
-        title={t("nav.pages.overview")}
-        description={t("overview.description")}
-        actions={
-          <>
+      <section className="ticket mb-6 grid overflow-hidden rounded-3xl bg-ticket [--notch:12px] [--stub:calc(100%-26rem)] max-lg:mask-none lg:grid-cols-[1fr_26rem]">
+        <DocumentTitle>{t("nav.pages.overview")}</DocumentTitle>
+        <div className="flex min-w-0 flex-col justify-between gap-8 p-5 sm:p-8">
+          <div>
+            <h1 className="text-title">{t("nav.pages.overview")}</h1>
+            <p className="mt-1 text-pretty text-muted-foreground">{t("overview.description")}</p>
+            <div className="mt-5 flex flex-wrap items-center gap-2">
             {apps.length > 1 && <Pick className="w-44" label={t("fields.app")} all={t("audit.anyApp")} items={apps.map((a) => ({ value: a.appId, label: a.name }))} value={app || undefined} onChange={(app) => void navigate({ to: "/", search: { ...search, app }, replace: true })} />}
             <Segmented
               label={t("overview.span")}
@@ -72,21 +74,25 @@ export function Overview() {
               onChange={(v) => void navigate({ to: "/", search: { ...search, hours: v === "24" ? undefined : spans[v] }, replace: true })}
               items={(Object.keys(spans) as (keyof typeof spans)[]).map((value) => ({ value, label: t(`overview.spans.${value}`) }))}
             />
-          </>
-        }
-      />
-      <ErrorAlert error={q.error} className="mb-4" />
-      <dl className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        {(["sent", "failed", "pending", "notSent"] as const).map((k) => (
-          <div key={k} className="rounded-2xl border bg-card p-5">
-            <dt className="flex items-center gap-2 text-sm text-muted-foreground">
-              <span className={cn("size-2 rounded-full", fills[k])} aria-hidden="true" />
-              {t(`counts.${k}`)}
-            </dt>
-            <dd className="mt-3 text-figure tabular-nums max-sm:text-3xl">{q.data ? count(sum((c) => c[k])) : <Skeleton className="h-10 w-20" />}</dd>
+            </div>
           </div>
-        ))}
-      </dl>
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-5 border-t border-ticket-line pt-5 sm:grid-cols-4">
+            {(["sent", "failed", "pending", "notSent"] as const).map((k) => (
+              <div key={k}>
+                <dt className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <span className={cn("size-2 rounded-full", fills[k])} aria-hidden="true" />
+                  {t(`counts.${k}`)}
+                </dt>
+                <dd className="mt-1.5 text-3xl font-semibold tabular-nums">{q.data ? count(sum((c) => c[k])) : q.error ? "—" : <Skeleton className="h-9 w-16 bg-ticket-line/60" />}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+        <div className="drawing hidden items-center border-l-2 border-dashed border-background lg:grid">
+          <img src={`${import.meta.env.BASE_URL}cover.webp`} alt="" width={640} height={480} className="w-full" />
+        </div>
+      </section>
+      <ErrorAlert error={q.error} className="mb-4" />
       {(accepted > 0 || unplanned > 0) && (
         <p className="mb-6 flex items-start gap-3 rounded-2xl border bg-card px-5 py-4 text-sm">
           <TriangleAlert className={cn("mt-0.5 size-4 shrink-0", unplanned ? "text-destructive" : "text-warning")} aria-hidden="true" />

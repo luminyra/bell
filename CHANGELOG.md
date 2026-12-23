@@ -6,6 +6,19 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- The console has the ticket look of ward's console: the way around it on a blue field, the page on a white sheet torn along the perforation, and tickets for the overview, its figures and a notification. The sign-in page is the same ticket, with bell's drawing on its stub. Its shell, tables, forms and dialogs come from `@luminyra/console`, the package Luminyra's consoles share. Pages, fields and permissions are the same.
+- Dates follow the browser's region, as in the other consoles.
+
+### Fixed
+
+- A list that could not be read says why in place of its rows, and no longer also says that it is empty.
+- In the user menu, the arrow keys reach the theme colors.
+- A detail page has its heading while it loads.
+- A quick second click on the button of a dialog or a form no longer sends it twice.
+- The word that marks the default language of a template has enough contrast.
+
 ## [0.10.0] - 2026-12-23
 
 Released as `v0.10.0`.

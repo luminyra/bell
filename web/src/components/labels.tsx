@@ -1,8 +1,8 @@
+import { StatusPill, type Tone } from "@luminyra/console/cells";
+import { cn } from "cn";
 import { Bell, Inbox, type LucideIcon, Mail, MessageCircle, MessageSquareText, MessagesSquare, Send, Smartphone, Webhook } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { cn } from "cn";
 
-import { StatusPill, type Tone } from "@/components/cells";
 import type { Channel, Delivery, NotificationView, Recipient } from "@/lib/api";
 
 // How the console names and marks what bell knows by a code.

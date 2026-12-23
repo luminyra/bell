@@ -1,14 +1,14 @@
+import { Section } from "@luminyra/console/section";
+import { SelectDropdown } from "@luminyra/console/select-dropdown";
+import { TagInput } from "@luminyra/console/tag-input";
+import { Button } from "@luminyra/console/ui/button";
+import { Field, FieldDescription, FieldLabel } from "@luminyra/console/ui/field";
+import { Input } from "@luminyra/console/ui/input";
 import { ArrowRight, X } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ChannelIcon, ChannelName, useChannelName } from "@/components/labels";
-import { Section } from "@/components/section";
-import { SelectDropdown } from "@/components/select-dropdown";
-import { TagInput } from "@/components/tag-input";
-import { Button } from "@/components/ui/button";
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { type App, type Channel, channels, type TemplateContent } from "@/lib/api";
 import { splitList } from "@/lib/lines";
 import { fallbackChoices, reachable, setChannels, setFallback } from "@/lib/template";

@@ -1,21 +1,21 @@
+import { DataTable } from "@luminyra/console/data-table/data-table";
+import { EmptyState } from "@luminyra/console/empty-state";
+import { ErrorAlert } from "@luminyra/console/error-alert";
+import { Copyable, Facts } from "@luminyra/console/facts";
+import { columns } from "@luminyra/console/lib/table";
+import { PageHeader } from "@luminyra/console/page-header";
+import { Section } from "@luminyra/console/section";
+import { Button } from "@luminyra/console/ui/button";
+import { Card } from "@luminyra/console/ui/card";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@luminyra/console/ui/input-group";
+import { Skeleton } from "@luminyra/console/ui/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi } from "@tanstack/react-router";
 import { Search, UserRound } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { DataTable } from "@/components/data-table/data-table";
-import { columns } from "@/components/data-table/features";
-import { EmptyState } from "@/components/empty-state";
-import { ErrorAlert } from "@/components/error-alert";
-import { Copyable, Facts } from "@/components/facts";
 import { ChannelName } from "@/components/labels";
-import { PageHeader } from "@/components/page-header";
-import { Section } from "@/components/section";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
-import { Skeleton } from "@/components/ui/skeleton";
 import type { Preferences as Shape } from "@/lib/api";
 import { languageName } from "@/lib/format";
 import { preferencesQuery, useApp } from "@/lib/queries";
@@ -83,6 +83,7 @@ function Shown({ app: id, user, preferences: p }: { app: string; user: string; p
     <div className="grid gap-6 lg:grid-cols-12">
       <Section className="self-start lg:col-span-5" title={t("preferences.delivery")}>
         <Facts
+          align="end"
           items={[
             [t("recipient.userId"), <Copyable key="user" value={user} />],
             [t("preferences.language"), p.locale ? languageName(p.locale) : app ? t("preferences.appDefault", { name: languageName(app.defaultLocale) }) : ""],

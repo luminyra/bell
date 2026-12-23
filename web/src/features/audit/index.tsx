@@ -1,21 +1,20 @@
+import { StatusPill, type Tone } from "@luminyra/console/cells";
+import { DataTable } from "@luminyra/console/data-table/data-table";
+import { columns } from "@luminyra/console/lib/table";
+import { PageHeader } from "@luminyra/console/page-header";
+import { Button } from "@luminyra/console/ui/button";
+import { Card } from "@luminyra/console/ui/card";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@luminyra/console/ui/input-group";
+import { Clip, When } from "@luminyra/console/when";
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { Search } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { StatusPill, type Tone } from "@/components/cells";
-import { DataTable } from "@/components/data-table/data-table";
-import { columns } from "@/components/data-table/features";
 import { DateRangePicker } from "@/components/date-picker";
-import { ErrorAlert } from "@/components/error-alert";
 import { ChannelName } from "@/components/labels";
-import { PageHeader } from "@/components/page-header";
 import { Pick } from "@/components/pick";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
-import { Clip, When } from "@/components/when";
 import { useSession } from "@/context/session";
 import type { AuditEvent, Channel } from "@/lib/api";
 import { active, type AuditFilter } from "@/lib/filters";
@@ -67,7 +66,6 @@ export function Audit() {
   return (
     <>
       <PageHeader title={t("nav.pages.audit")} description={t("audit.description")} />
-      <ErrorAlert error={list.error} className="mb-4" />
       <Card className="gap-0 py-0">
         <div className="grid gap-2 p-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-[1fr_1fr_1.4fr_1.4fr_auto]">
           <Pick label={t("fields.app")} all={t("audit.anyApp")} items={apps.map((a) => ({ value: a.appId, label: a.name }))} value={filter.app} onChange={(app) => set({ app })} />
@@ -79,7 +77,7 @@ export function Audit() {
           </Button>
         </div>
         {filter.resource && <p className="px-4 pb-4 text-sm text-muted-foreground sm:px-6">{t("audit.onlyResource", { name: filter.resource })}</p>}
-        {!list.error && <DataTable key={JSON.stringify(filter)} columns={cols} rowId={(e) => e.id} cursor={list.cursor} loading={list.loading} empty={active(filter) ? t("common.noMatches") : t("audit.none")} />}
+        <DataTable error={list.error} key={JSON.stringify(filter)} columns={cols} rowId={(e) => e.id} cursor={list.cursor} loading={list.loading} empty={active(filter) ? t("common.noMatches") : t("audit.none")} />
       </Card>
     </>
   );

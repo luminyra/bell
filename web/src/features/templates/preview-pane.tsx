@@ -1,15 +1,15 @@
+import { ErrorAlert } from "@luminyra/console/error-alert";
+import { Section } from "@luminyra/console/section";
+import { Segmented } from "@luminyra/console/segmented";
+import { Field, FieldLabel } from "@luminyra/console/ui/field";
+import { Input } from "@luminyra/console/ui/input";
+import { Skeleton } from "@luminyra/console/ui/skeleton";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { cn } from "cn";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { cn } from "cn";
 
-import { ErrorAlert } from "@/components/error-alert";
 import { ChannelName } from "@/components/labels";
-import { Section } from "@/components/section";
-import { Segmented } from "@/components/segmented";
-import { Field, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Problems } from "@/features/templates/template-detail";
 import { useDebounced } from "@/hooks/use-debounced";
 import { api, type Channel, type ChannelPreview, type Preview, type TemplateContent, templatePath } from "@/lib/api";

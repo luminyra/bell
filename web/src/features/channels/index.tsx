@@ -1,16 +1,16 @@
+import { StatusPill, type Tone } from "@luminyra/console/cells";
+import { ErrorAlert } from "@luminyra/console/error-alert";
+import { Facts } from "@luminyra/console/facts";
+import { PageHeader } from "@luminyra/console/page-header";
+import { Skeleton } from "@luminyra/console/ui/skeleton";
+import { When } from "@luminyra/console/when";
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
+import { cn } from "cn";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { cn } from "cn";
 
-import { StatusPill, type Tone } from "@/components/cells";
-import { ErrorAlert } from "@/components/error-alert";
-import { Facts } from "@/components/facts";
 import { ChannelName, useChannelName, useReason } from "@/components/labels";
-import { PageHeader } from "@/components/page-header";
-import { Skeleton } from "@/components/ui/skeleton";
-import { When } from "@/components/when";
 import type { ChannelStatus } from "@/lib/api";
 import { count, duration, int, toDay } from "@/lib/format";
 import { channelsQuery } from "@/lib/queries";
@@ -84,7 +84,7 @@ function Status({ app, status: c }: { app: string; status: ChannelStatus }) {
           );
         })}
       </dl>
-      <Facts items={facts} />
+      <Facts align="end" items={facts} />
     </li>
   );
 }

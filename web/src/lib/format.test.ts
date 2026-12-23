@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { count, duration, fromDay, int, languageName, relative, setLocale, time, toDay, when } from "./format.ts";
+import { count, duration, fromDay, int, languageName, relative, formatIn, time, toDay, when } from "./format.ts";
 
 test("moments are written briefly, and a missing one as a dash", () => {
   const now = new Date("2026-03-01T12:00:00Z");
@@ -24,7 +24,7 @@ test("days survive the trip through a date", () => {
 });
 
 test("numbers, spans and languages are written in the console's language", () => {
-  setLocale("en");
+  formatIn("en");
   assert.equal(int("42"), 42);
   assert.equal(int(undefined), 0);
   assert.equal(count(12345), "12,345");
@@ -32,7 +32,7 @@ test("numbers, spans and languages are written in the console's language", () =>
   assert.equal(duration(90), "90 seconds");
   assert.equal(languageName("ja"), "Japanese");
   assert.equal(languageName("not a tag"), "not a tag");
-  setLocale("zh-CN");
+  formatIn("zh-CN");
   assert.equal(languageName("ja"), "日语");
-  setLocale("en");
+  formatIn("en");
 });

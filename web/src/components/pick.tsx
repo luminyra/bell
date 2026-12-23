@@ -1,4 +1,4 @@
-import { type Option, SelectDropdown } from "@/components/select-dropdown";
+import { type Option, SelectDropdown } from "@luminyra/console/select-dropdown";
 
 const any = "any";
 

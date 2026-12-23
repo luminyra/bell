@@ -1,8 +1,9 @@
+import { serverURL } from "@luminyra/console/lib/server";
+import { SessionOver, type WardProvider } from "@luminyra/console/lib/ward";
 import i18next from "i18next";
 
 import { problem } from "./problem";
-import { serverURL } from "./server";
-import { bearer, SessionOver, type WardProvider } from "./ward";
+import { ward } from "./ward";
 
 // ApiError is a refusal of bell; reason is its BELL_ code, when it has one.
 export class ApiError extends Error {
@@ -43,7 +44,7 @@ type Query = Record<string, string | number | undefined>;
 async function request<T>(method: string, path: string, { body, query }: { body?: unknown; query?: Query } = {}): Promise<T> {
   let token: string;
   try {
-    token = await bearer();
+    token = await ward.bearer();
   } catch (e) {
     throw e instanceof SessionOver ? new ApiError(401, e.message) : e;
   }

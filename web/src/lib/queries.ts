@@ -1,6 +1,6 @@
+import type { Cursor } from "@luminyra/console/data-table/data-table";
 import { infiniteQueryOptions, queryOptions, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 
-import type { Cursor } from "@/components/data-table/data-table";
 import { api, type App, appPath, type AuditEvent, type ChannelStatus, type ConfiguredTemplate, enc, type NotificationView, type Overview, type Preferences, type Template, templatePath, type TemplateVersion } from "@/lib/api";
 import { type AuditFilter, auditSearch, type NotificationFilter, notificationSearch } from "@/lib/filters";
 import { qk } from "@/lib/query-keys";

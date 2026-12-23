@@ -1,15 +1,15 @@
+import { EmptyState } from "@luminyra/console/empty-state";
+import { Section } from "@luminyra/console/section";
+import { Button } from "@luminyra/console/ui/button";
+import { Field, FieldDescription, FieldLabel } from "@luminyra/console/ui/field";
+import { Input } from "@luminyra/console/ui/input";
+import { Textarea } from "@luminyra/console/ui/textarea";
+import { cn } from "cn";
 import { Plus, Trash2 } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { cn } from "cn";
 
-import { EmptyState } from "@/components/empty-state";
 import { ChannelIcon, useChannelName } from "@/components/labels";
-import { Section } from "@/components/section";
-import { Button } from "@/components/ui/button";
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import type { App, Channel, TemplateContent } from "@/lib/api";
 import { languageName } from "@/lib/format";
 import { localesOf, type Part, partsOf, reachable, removeLocale, setText, textOf } from "@/lib/template";
@@ -40,7 +40,7 @@ export function TextsEditor({ app, content, onChange, locale, onLocale, channel,
         {locales.map((l) => (
           <Chip key={l} on={l === locale} onClick={() => onLocale(l)} title={l}>
             {languageName(l)}
-            {l === app.defaultLocale && <span className="text-xs font-normal opacity-70">{t("templates.default")}</span>}
+            {l === app.defaultLocale && <span className="text-xs font-normal">{t("templates.default")}</span>}
           </Chip>
         ))}
         {onChange && !adding && (

@@ -1,3 +1,11 @@
+import { ConfirmDialog } from "@luminyra/console/confirm-dialog";
+import { ErrorAlert } from "@luminyra/console/error-alert";
+import { PageHeader } from "@luminyra/console/page-header";
+import { Segmented } from "@luminyra/console/segmented";
+import { Badge } from "@luminyra/console/ui/badge";
+import { Button } from "@luminyra/console/ui/button";
+import { Skeleton } from "@luminyra/console/ui/skeleton";
+import { Spinner } from "@luminyra/console/ui/spinner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, useBlocker } from "@tanstack/react-router";
 import { FlaskConical, Pencil, Rocket, Save, TriangleAlert } from "lucide-react";
@@ -5,15 +13,7 @@ import { type ReactNode, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
-import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DiffView } from "@/components/diff-view";
-import { ErrorAlert } from "@/components/error-alert";
-import { PageHeader } from "@/components/page-header";
-import { Segmented } from "@/components/segmented";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Spinner } from "@/components/ui/spinner";
 import { useSession } from "@/context/session";
 import { DeliveryEditor } from "@/features/templates/delivery-editor";
 import { PreviewPane } from "@/features/templates/preview-pane";
@@ -39,11 +39,27 @@ export function TemplateDetail() {
   const configured = useQuery(configuredQuery);
   const same = configured.data?.find((c) => c.name === name);
   const missing = own.error instanceof ApiError && own.error.status === 404;
-  if ((own.isError && !missing) || configured.isError) return <ErrorAlert error={own.isError && !missing ? own.error : configured.error} />;
-  if (own.isPending || configured.isPending || !app) return <Skeleton className="h-96 rounded-2xl" />;
+  if ((own.isError && !missing) || configured.isError) return <Failed name={name} error={own.isError && !missing ? own.error : configured.error} />;
+  if (own.isPending || configured.isPending || !app) {
+    return (
+      <div role="status">
+        <PageHeader title={name} />
+        <Skeleton className="h-96 rounded-2xl" />
+      </div>
+    );
+  }
   if (own.data) return <Own key={`${id} ${name}`} app={app} template={own.data} configured={same} />;
   if (same) return <Configured key={`${id} ${name}`} app={app} template={same} />;
-  return <ErrorAlert error={t("templates.missing", { name })} />;
+  return <Failed name={name} error={t("templates.missing", { name })} />;
+}
+
+function Failed({ name, error }: { name: string; error: Error | string | null }) {
+  return (
+    <>
+      <PageHeader title={name} />
+      <ErrorAlert error={error} />
+    </>
+  );
 }
 
 // Words shows the parts of a content beside what they look like. The

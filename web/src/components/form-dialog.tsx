@@ -1,15 +1,14 @@
+import { ErrorAlert } from "@luminyra/console/error-alert";
+import { Button } from "@luminyra/console/ui/button";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@luminyra/console/ui/dialog";
+import { FieldGroup } from "@luminyra/console/ui/field";
+import { Spinner } from "@luminyra/console/ui/spinner";
 import { useMutation } from "@tanstack/react-query";
+import { cn } from "cn";
 import { type ReactElement, type ReactNode, useId } from "react";
 import type { FieldValues, UseFormReturn } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { cn } from "cn";
-
-import { ErrorAlert } from "@/components/error-alert";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { FieldGroup } from "@/components/ui/field";
-import { Spinner } from "@/components/ui/spinner";
 
 // FormDialog is a react-hook-form form in a dialog. Submitting validates
 // the form, runs onSubmit and, when it succeeds, closes the dialog with a
