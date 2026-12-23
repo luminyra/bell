@@ -50,6 +50,8 @@ func TestAmount(t *testing.T) {
 	}{
 		{1999, "USD", "19.99"}, {5, "usd", "0.05"}, {0, "EUR", "0.00"}, {500, "JPY", "500"}, {1000, "krw", "1000"},
 		{1500, "KWD", "1.500"}, {7, "BHD", "0.007"}, {-250, "USD", "-2.50"}, {100000, "CNY", "1000.00"},
+		// 5 of each, where Stripe departs from ISO 4217.
+		{500, "UGX", "5.00"}, {500, "ugx", "5.00"}, {500, "ISK", "5.00"}, {5, "MGA", "5"},
 	} {
 		if got := till.Amount(c.minor, c.currency); got != c.want {
 			t.Errorf("Amount(%d, %s) = %s; want %s", c.minor, c.currency, got, c.want)

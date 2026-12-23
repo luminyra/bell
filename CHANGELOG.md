@@ -27,11 +27,12 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The logs of ward's texts name `source=ward` and the webhook's `id`, which was `webhook_id`. A malformed text is logged as `webhook dropped` at the error level, and one that could not be stored as `webhook failed`. The answers to ward are the same.
 - Housekeeping and the polls of SMS reports run on `tick`: they have spans and metrics, `bell.housekeeping` and `bell.sms-reports`, and a panic in one no longer ends bell. A failure is logged as `scheduled job failed` at the error level, where it was `old records not deleted` or `sms reports not polled`, a warning.
 - The logs of the consumer of till's events are dove's: `subscribed`, and its errors while the stream is missing.
-- The amounts in the notices of till's events are written by `coin`. They read the same for every currency and in every language, and a currency that Stripe does not list still has two decimals.
+- The amounts in the notices of till's events are written by `coin`. They read the same for every currency but UGX (see Fixed) and in every language, and a currency that Stripe does not list still has two decimals.
 - The poll of SMS reports finds the texts that wait for one by an index of their own: 0.5 ms in place of 15 ms with 100,000 of them among 500,000 deliveries.
 
 ### Fixed
 
+- The notices of till's events write amounts in Ugandan shillings a hundred times smaller, which is what was paid: Stripe counts [UGX in hundredths](https://docs.stripe.com/currencies#special-cases), and a payment of 5 UGX, an amount of 500, was written as `500` and is now `5.00`. Receipts, refunds and failed payments were affected; the amounts charged were right. Notifications already sent keep their text.
 - Quiet hours hold on the nights on which the clocks change, computed by `dial`. In New York, 22:00 to 02:30 ended at 01:30 on the night that skips 02:00, and an end in the hour that is repeated in autumn was found in the first pass during the second, so that the notification went out at once. In zones that change at midnight, such as Havana's, quiet hours of the whole day after the change in spring were taken to have ended the day before. On all other days nothing changes, and neither do the hours that users have saved or the times that are accepted.
 - `Send` with an idempotency key that was used before returns the first notification also when its template, or a channel or group robot that the call names, is gone since. It was refused.
 - A text that a template and its data would make larger than 1 MiB is refused, not worded in memory.

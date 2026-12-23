@@ -11,12 +11,14 @@ import (
 	"github.com/luminyra/coin"
 )
 
-// previous is how bell wrote amounts before it used coin. Customers' mail
-// must not change with the implementation.
-func previous(minor int64, currency string) string {
+// written is what an amount reads, worked out without coin. Its lists are
+// those of Stripe's page, less UGX, and the same as in till's console, in
+// till's web/src/lib/money.ts: a customer's mail and an operator's screen
+// must not differ by a hundred.
+func written(minor int64, currency string) string {
 	digits := 2
 	switch strings.ToUpper(currency) {
-	case "BIF", "CLP", "DJF", "GNF", "JPY", "KMF", "KRW", "MGA", "PYG", "RWF", "UGX", "VND", "VUV", "XAF", "XOF", "XPF":
+	case "BIF", "CLP", "DJF", "GNF", "JPY", "KMF", "KRW", "MGA", "PYG", "RWF", "VND", "VUV", "XAF", "XOF", "XPF":
 		digits = 0
 	case "BHD", "JOD", "KWD", "OMR", "TND":
 		digits = 3
@@ -49,14 +51,14 @@ func currencies() []string {
 	return out
 }
 
-func TestAmountIsUnchanged(t *testing.T) {
+func TestAmountOfEveryCurrency(t *testing.T) {
 	amounts := []int64{math.MinInt64, math.MaxInt64, 1 << 53, -(1 << 53), 0}
 	for n := int64(1); n < math.MaxInt64/10; n *= 10 {
 		amounts = append(amounts, n-1, n, n+1, 5*n, 1-n, -n, -n-1, -5*n)
 	}
 	for _, currency := range currencies() {
 		for _, minor := range amounts {
-			if got, want := till.Amount(minor, currency), previous(minor, currency); got != want {
+			if got, want := till.Amount(minor, currency), written(minor, currency); got != want {
 				t.Errorf("Amount(%d, %q) = %s; want %s", minor, currency, got, want)
 			}
 		}
@@ -64,7 +66,7 @@ func TestAmountIsUnchanged(t *testing.T) {
 }
 
 // The built-in texts take the amount as it is, in every language.
-func TestAmountIsUnchangedInEveryLanguage(t *testing.T) {
+func TestAmountInEveryLanguage(t *testing.T) {
 	set, err := templates.Load(templates.Options{})
 	if err != nil {
 		t.Fatal(err)
@@ -80,7 +82,7 @@ func TestAmountIsUnchangedInEveryLanguage(t *testing.T) {
 						if err != nil {
 							t.Fatal(err)
 						}
-						data["amount"] = previous(minor, currency)
+						data["amount"] = written(minor, currency)
 						want, err := set.Render(locale, tmpl, channel, data)
 						if err != nil {
 							t.Fatal(err)

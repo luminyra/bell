@@ -161,8 +161,8 @@ func Amount(minor int64, currency string) string {
 
 // The units that Stripe counts amounts in. They are units of bell's own and
 // not ISO 4217's, which coin holds to the standard's decimals: Stripe has
-// none for MGA, where the standard has two, and two for ISK, where the
-// standard has none.
+// none for MGA, where the standard has two, and two for ISK and UGX, where
+// the standard has none.
 var (
 	whole       = coin.MustCurrency("STRIPE_0", 0)
 	hundredths  = coin.MustCurrency("STRIPE_2", 2)
@@ -171,9 +171,16 @@ var (
 
 // unit returns the unit of a currency's amounts at Stripe:
 // https://docs.stripe.com/currencies#zero-decimal
+//
+// UGX is on that page's list of currencies without decimals, and also under
+// its special cases, which say that 5 UGX is an amount of 500. The special
+// case holds: https://docs.stripe.com/currencies#special-cases
+//
+// till's console has the same lists, in till's web/src/lib/money.ts. Change
+// both.
 func unit(currency string) coin.Currency {
 	switch currency {
-	case "BIF", "CLP", "DJF", "GNF", "JPY", "KMF", "KRW", "MGA", "PYG", "RWF", "UGX", "VND", "VUV", "XAF", "XOF", "XPF":
+	case "BIF", "CLP", "DJF", "GNF", "JPY", "KMF", "KRW", "MGA", "PYG", "RWF", "VND", "VUV", "XAF", "XOF", "XPF":
 		return whole
 	case "BHD", "JOD", "KWD", "OMR", "TND":
 		return thousandths
