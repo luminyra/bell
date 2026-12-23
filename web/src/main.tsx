@@ -3,6 +3,7 @@ import { renderConsole } from "@luminyra/console/console";
 import { type ConsoleMutationMeta, createQueryClient } from "@luminyra/console/lib/query";
 import { startTheme } from "@luminyra/console/theme-provider";
 
+import { productArt } from "./product-art";
 import { App, expireSession } from "@/app";
 import { ready } from "@/i18n";
 import "sonner/dist/styles.css";
@@ -19,6 +20,6 @@ startTheme("bell");
 // show while its chunk arrives.
 await ready;
 renderConsole(<App />, {
-  product: { name: "bell" },
+  product: { name: "bell", ...productArt },
   queryClient: createQueryClient({ onExpired: expireSession }),
 });
