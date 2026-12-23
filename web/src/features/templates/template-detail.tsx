@@ -8,7 +8,7 @@ import { Skeleton } from "@luminyra/console/ui/skeleton";
 import { Spinner } from "@luminyra/console/ui/spinner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, useBlocker } from "@tanstack/react-router";
-import { FlaskConical, Pencil, Rocket, Save, TriangleAlert } from "lucide-react";
+import { FlaskConical, Pencil, Rocket, Save } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -17,9 +17,11 @@ import { DiffView } from "@/components/diff-view";
 import { useSession } from "@/context/session";
 import { DeliveryEditor } from "@/features/templates/delivery-editor";
 import { PreviewPane } from "@/features/templates/preview-pane";
+import { Problems } from "@/features/templates/problems";
 import { TestDialog } from "@/features/templates/test-dialog";
 import { TextsEditor } from "@/features/templates/texts-editor";
 import { Versions } from "@/features/templates/versions";
+import { Way } from "@/features/templates/way";
 import { useDebounced } from "@/hooks/use-debounced";
 import { api, ApiError, type App, appPath, type Channel, type ConfiguredTemplate, type Template, type TemplateContent, templatePath } from "@/lib/api";
 import { configuredQuery, templateQuery, useApp, versionQuery } from "@/lib/queries";
@@ -169,6 +171,7 @@ function Own({ app, template, configured }: { app: App; template: Template; conf
         </div>
       )}
       {!dirty && problems.length > 0 && <Problems title={t("templates.problems")} items={problems} />}
+      <Way app={app} name={name} content={content} />
       {tab === "versions" ? <Versions app={app} template={saved} live={live} configured={configured} /> : <Words app={app} name={name} content={content} onChange={me.admin ? setContent : undefined} known={dirty ? undefined : problems} {...words} />}
       {me.admin && <TestDialog app={app} template={saved} live={live} dirty={dirty} channels={tests} channel={words.channel} locale={words.locale} data={words.data} open={testing} onOpenChange={setTesting} />}
       <ConfirmDialog
@@ -222,22 +225,6 @@ function Publish({ app, template, live, configured, disabled }: { app: App; temp
   );
 }
 
-export function Problems({ title, items }: { title: string; items: string[] }) {
-  return (
-    <div className="mb-6 flex items-start gap-3 rounded-xl border bg-card px-5 py-4 text-sm" role="note">
-      <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
-      <div className="min-w-0">
-        <p className="font-medium">{title}</p>
-        <ul className="mt-1 list-disc pl-4 text-muted-foreground">
-          {items.map((p) => (
-            <li key={p} className="break-words">{p}</li>
-          ))}
-        </ul>
-      </div>
-    </div>
-  );
-}
-
 function Configured({ app, template }: { app: App; template: ConfiguredTemplate }) {
   const { t } = useTranslation();
   const { me } = useSession();
@@ -260,6 +247,7 @@ function Configured({ app, template }: { app: App; template: ConfiguredTemplate 
   return (
     <>
       <PageHeader title={template.name} description={t("templates.configuredHint", { app: app.name })} actions={action} />
+      <Way app={app} name={template.name} content={template.content} />
       <Words app={app} name={template.name} content={template.content} {...words} />
     </>
   );

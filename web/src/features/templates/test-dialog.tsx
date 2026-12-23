@@ -13,7 +13,7 @@ import { z } from "zod";
 import { FormDialog } from "@/components/form-dialog";
 import { useChannelName } from "@/components/labels";
 import { DataFields } from "@/features/templates/preview-pane";
-import { api, type App, type Channel, type Template, templatePath, type TestOutcome } from "@/lib/api";
+import { api, ApiError, type App, type Channel, type Template, templatePath, type TestOutcome } from "@/lib/api";
 import { languageName } from "@/lib/format";
 import { required } from "@/lib/schemas";
 import { localesOf } from "@/lib/template";
@@ -49,7 +49,7 @@ export function TestDialog({ app, template, live, dirty, channels, channel, loca
     const got = await api.post<TestOutcome>(templatePath(app.appId, template.name, ":sendTest"), { requestId: attempt.current.id, ...body });
     if (got.state === "TEST_STATE_FAILED") {
       attempt.current = null;
-      throw new Error(t("test.failed", { reason: got.error || "—" }));
+      throw new ApiError(0, t("test.failed"), "", got.error);
     }
     // An unknown outcome keeps its ID: asking again tells, and sends nothing.
     if (got.state === "TEST_STATE_SENT") attempt.current = null;

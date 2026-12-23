@@ -1,7 +1,9 @@
 {
   "common": {
     "listComma": "、",
-    "refresh": "刷新"
+    "refresh": "刷新",
+    "raw": "原始信息",
+    "again": "重试"
   },
   "nav": {
     "tagline": "通知服务",
@@ -116,7 +118,12 @@
     "BELL_TEMPLATE_EXISTS": "这个应用已有同名模板。",
     "BELL_TEMPLATE_CHANGED": "打开模板后，其他人修改了它，因此本次没有保存或发布。重新载入后可在最新草稿上继续编辑，但会丢失你在此处输入的内容。",
     "BELL_RATE_LIMITED": "这个地址或应用已超出频率限制，请稍后再试。",
-    "BELL_NOT_RESENDABLE": "没有发送。{{detail}}"
+    "BELL_NOT_RESENDABLE": "没有发送：这条投递现在不能重新发送，可能已经重新发送过，或通知已过期。",
+    "unreachable": "无法连接 bell。请检查网络和 bell 是否在运行，然后重试。",
+    "server": "bell 内部出错，请重试。如果一直这样，请查看 bell 的日志。",
+    "busy": "请求过多，请稍后重试。",
+    "expired": "登录已失效，请重新登录。",
+    "request": "bell 没有接受这次请求，请检查填写的内容，具体原因见原始信息。"
   },
   "diff": {
     "same": "没有差异。",
@@ -136,22 +143,33 @@
     "byChannelHint": "「未发送」包括已跳过、已限流和已过期的。",
     "none": "这段时间没有发送记录。",
     "noReason": "没有给出原因",
-    "wrong": "需要留意",
     "nothingWrong": "这段时间没有失败。",
     "acceptedTitle_other": "{{count}} 条通知等待安排",
     "accepted": "已收到，还没有生成发送任务。",
     "unplannedTitle_other": "{{count}} 条通知未能安排",
     "unplanned": "多次尝试后放弃，例如一直无法连接 ward。",
-    "failedOf_other": "{{value}} 次失败",
     "appsHint": "选择一个应用，查看它的通知、模板和渠道。",
     "acceptedTitle_one": "{{count}} 条通知等待安排",
     "unplannedTitle_one": "{{count}} 条通知未能安排",
-    "failedOf_one": "{{value}} 次失败"
+    "description": "通知的发送情况和待处理事项。",
+    "since": "统计自 {{time}}",
+    "rate": "成功率",
+    "trend": "发送趋势",
+    "trendHint": {
+      "24": "按投递创建时间，每格 3 小时，从现在往前数。",
+      "168": "按投递创建时间，每格 24 小时，从现在往前数。",
+      "720": "按投递创建时间，每格 3 天，从现在往前数。"
+    },
+    "failures": "失败原因",
+    "failuresHint": "点击查看对应的通知。",
+    "channelOf": "{{channel}}，{{name}}",
+    "todo": "待处理",
+    "todoNone": "邮件渠道已配置，通知都已正常安排。",
+    "emailless": "{{name}} 的邮件不会发出，其他渠道不受影响。"
   },
   "notifications": {
     "description": "这个应用请求发送的通知，最新的在前。",
     "deliveries": "投递",
-    "deliveriesHint": "每个渠道一条，按安排的先后排列。",
     "find": "用户 ID、邮箱、手机号…",
     "findHint": "完整的用户 ID、邮箱、手机号或聊天平台 ID，或 group: 加群名称。",
     "anyTemplate": "所有模板",
@@ -168,10 +186,8 @@
     "noData": "没有附带数据。",
     "unplanned": "bell 放弃了安排这条通知，因此没有发送。",
     "unplannedYet": "bell 还没有为它选择渠道。",
-    "attempts": "尝试次数",
     "due": "计划发送",
     "providerId": "服务商消息 ID",
-    "updated": "更新时间",
     "sentAgain": "重新发送",
     "resendOf": "{{channel}}投递失败后重新发送",
     "fallbackOf": "{{channel}}的后备",
@@ -180,7 +196,22 @@
     "resendTitle": "确认重新发送？",
     "resendConfirm": "bell 会通过{{channel}}再次发送这条通知，使用接收者当前的地址和偏好设置。每条投递只会重新发送一次，重复点击也不会多发。",
     "resent": "已安排新的投递",
-    "resentBefore": "之前已经重新发送过，这次没有再发"
+    "resentBefore": "之前已经重新发送过，这次没有再发",
+    "timeline": "时间线",
+    "timelineHint": "从收到请求到每个渠道的投递结果。",
+    "received": "收到请求",
+    "fromTill": "till 触发：{{event}}。",
+    "fromWard": "ward 触发：{{event}}。",
+    "fromApp": "由 {{name}} 的后端请求发送。",
+    "sentTo": "发往 {{address}}",
+    "tried_one": "尝试 {{count}} 次",
+    "tried_other": "尝试 {{count}} 次",
+    "quick": {
+      "label": "快速筛选",
+      "all": "全部",
+      "FAILED": "发送失败",
+      "PENDING": "等待中"
+    }
   },
   "preferences": {
     "description": "用户对通知的选择，只有用户自己和应用可以修改。",
@@ -190,13 +221,21 @@
     "language": "语言",
     "appDefault": "{{name}}（应用默认）",
     "quiet": "免打扰时段",
-    "none": "无",
     "timeZone": "时区",
-    "optOuts": "已退订",
-    "optOutsHint": "没有做过选择或 bell 未见过的用户没有退订记录。",
     "noOptOuts": "用户接收所有通知。",
-    "everyChannel": "所有渠道",
-    "required": "必要分类，仍会发送"
+    "required": "必要分类，仍会发送",
+    "noQuiet": "未设置，任何时间都会收到通知。",
+    "quietHint": "每天生效，按用户所在时区。",
+    "quietNow": "正在免打扰",
+    "quietNotNow": "当前不在时段内",
+    "quietZone": "{{zone}}，当前 {{now}}",
+    "quietWhat": "推送、短信和聊天消息会等到时段结束再发。站内信、邮件和 Webhook 照常发送，必要分类也不受影响。",
+    "choices": "接收情况",
+    "choicesHint": "按分类和已配置的渠道列出，退订的不会发送。",
+    "always": "始终发送",
+    "outButSent": "已退订，仍发送",
+    "out": "已退订",
+    "in": "接收"
   },
   "channels": {
     "description": "各渠道在 bell 配置中的设置，以及最近 7 天的情况。",
@@ -205,7 +244,6 @@
       "CHANNEL_SETUP_DISABLED": "已关闭",
       "CHANNEL_SETUP_ABSENT": "未配置"
     },
-    "absent": "这个应用未配置：{{names}}。",
     "providers": "服务商",
     "sender": "发送方",
     "endpoint": "接收端",
@@ -217,7 +255,33 @@
     "limitRecipient": "每个接收者的频率限制",
     "limit": "{{window}}内 {{count}} 条",
     "lastSent": "最近发送",
-    "lastFailed": "最近失败"
+    "lastFailed": "最近失败",
+    "off": "未配置的渠道",
+    "offHint": "用不到可以不管。模板用到时会跳过。",
+    "how": "配置方法",
+    "howHint": "在 bell 配置中这个应用下添加以下内容，换成自己的值，然后重启 bell。",
+    "quiet": "最近 7 天没有发送。",
+    "disabledHint": "已在配置中关闭，不会发送。改为 enabled = true 即可开启。",
+    "lastWeek": "最近 7 天",
+    "email": {
+      "title": "邮件渠道未配置",
+      "disabled": "邮件渠道已关闭",
+      "means": "这个应用不会发出邮件：付款收据等邮件会被跳过，之后也不会补发。其他渠道不受影响。",
+      "server": "准备一个 SMTP 服务器的地址；如果需要登录，还要准备账号。",
+      "write": "在 bell 配置中这个应用下添加以下内容，换成自己的值：",
+      "restart": "重启 bell，这里就会显示邮件「已开启」。"
+    },
+    "about": {
+      "CHANNEL_EMAIL": "收据、账单等较长内容。需要 SMTP 服务器。",
+      "CHANNEL_SMS": "验证码和紧急提醒，通过阿里云、腾讯云或 Twilio 发送。",
+      "CHANNEL_PUSH": "推送到用户在 ward 登记的设备。",
+      "CHANNEL_INBOX": "应用内的消息，无需配置。",
+      "CHANNEL_WEBHOOK": "把通知交给应用自己的接口处理。",
+      "CHANNEL_WECOM": "发给企业微信的成员和群。",
+      "CHANNEL_DINGTALK": "发给钉钉的成员和群。",
+      "CHANNEL_FEISHU": "发给飞书或 Lark 的成员和群。",
+      "CHANNEL_WECHAT": "给服务号关注者发送模板消息。"
+    }
   },
   "audit": {
     "description": "谁通过控制台或应用的管理密钥做了哪些更改。记录不可修改。",
@@ -275,7 +339,8 @@
     "problems": "发布前需要解决",
     "part": "部分",
     "frame": "邮件的 HTML 内容",
-    "foreign": "此处不显示外部图片和样式表，邮件客户端可能会显示。"
+    "foreign": "此处不显示外部图片和样式表，邮件客户端可能会显示。",
+    "failed": "示例数据无法生成这个渠道的内容。"
   },
   "test": {
     "hint": "这会向下方地址发送一条真实消息，并计入频率限制。不会产生通知记录，但审计日志会记录（地址已打码）。",
@@ -289,7 +354,7 @@
     "toFollower": "关注者的 openid。",
     "send": "发送测试",
     "sent": "已发送。",
-    "failed": "没有发送：{{reason}}",
+    "failed": "没有发送。请检查地址和渠道配置。",
     "unknown": "bell 无法确定结果，消息可能已经发出。内容不变时再次点击只会查询结果，不会重复发送。",
     "sentAs": "已发送，服务商消息 ID：{{id}}。"
   },
@@ -383,6 +448,96 @@
     "addKeyword": "添加关键词",
     "wechatURL": "链接对应的数据",
     "wechatURLHint": "存放跳转链接的数据名称，可选。",
-    "unpublished": "有未发布的更改"
+    "unpublished": "有未发布的更改",
+    "byApp": "由应用后端发送",
+    "way": "发送路径",
+    "ready": "可发送",
+    "unready": "未配置",
+    "unreadyHint": "{{names}}未配置，对应的投递会被跳过。",
+    "offTitle": "{{channel}}，未配置",
+    "partly": "有渠道未配置"
+  },
+  "event": {
+    "till_payment_receipt": "收到付款",
+    "till_refund_succeeded": "退款成功",
+    "till_invoice_payment_failed": "订阅扣款失败",
+    "till_subscription_trial_ending": "试用即将结束",
+    "till_subscription_canceled": "订阅已取消",
+    "ward_sms_code": "短信验证码",
+    "ward_sms_notice": "安全提醒"
+  },
+  "flow": {
+    "title": "通知流转",
+    "hint": "从触发事件到每次投递的结果。",
+    "newest_one": "这段时间最新的 {{value}} 条通知，按投递次数。",
+    "newest_other": "这段时间最新的 {{value}} 条通知，按投递次数；更早的没有画出。",
+    "whole_one": "这段时间全部 {{value}} 条通知，按投递次数。",
+    "whole_other": "这段时间全部 {{value}} 条通知，按投递次数。",
+    "columns": {
+      "event": "事件",
+      "template": "模板",
+      "channel": "渠道",
+      "result": "结果"
+    },
+    "fromApp": "应用后端请求",
+    "rest": "其他模板",
+    "noChannel": "尚未选择渠道",
+    "deliveries_one": "{{value}} 次投递",
+    "deliveries_other": "{{value}} 次投递",
+    "failedShare": "失败 {{share}}",
+    "summary": "{{value}} 次投递，从事件经模板和渠道到结果",
+    "search": "查找模板、渠道或结果",
+    "problems": "只看失败",
+    "width": "粗细表示投递次数",
+    "broken": "失败达到 10%（至少 2 次）",
+    "ofAll": "占全部",
+    "fromTo": "{{from}} → {{to}}",
+    "way": "流向",
+    "to": "到",
+    "showAll_one": "显示全部 {{count}} 条",
+    "showAll_other": "显示全部 {{count}} 条",
+    "see": "查看通知",
+    "seeOf": "{{name}}：{{value}} 次",
+    "setUp": "配置渠道",
+    "next": {
+      "sent": "服务商已接收或已送达。",
+      "pending": "正在发送、重试，或等免打扰时段结束。",
+      "failed": "打开通知可查看具体错误并重新发送。",
+      "unplanned": "选择渠道前就已放弃，例如一直无法连接 ward。",
+      "notSent": "不是故障：bell 按规则没有发送。",
+      "notConfigured": "模板用到了这个应用没有配置的渠道。"
+    },
+    "empty": {
+      "text": "这段时间没有通知。应用后端、till 或 ward 请求发送后，这里会画出它的去向。",
+      "channels": "检查渠道配置",
+      "templates": "查看模板"
+    }
+  },
+  "fix": {
+    "refused": "请核对地址和服务商的提示，再重新发送。",
+    "error": "请确认服务商可以连接，再重新发送。",
+    "no_address": "请让用户在账号中补充联系方式。",
+    "no_devices": "用户在设备上登录应用后即可收到。",
+    "opted_out": "这是用户的选择，只有用户自己能改。",
+    "rate_limited": "请等限制解除后重新发送。",
+    "not_configured": "请先配置渠道。",
+    "unknown_user": "请核对后端传来的用户 ID。",
+    "country_not_allowed": "如需发送，请把它加入 sms_countries。",
+    "undelivered": "请确认号码可用，再重新发送。",
+    "expired": "内容已过时，不再发送。"
+  },
+  "problem": {
+    "name": "名称为空或包含空格。",
+    "category": "配置中没有「{{name}}」分类，请改选其他分类或在配置中添加。",
+    "channels": "请至少选择一个渠道。",
+    "channel": "bell 不支持渠道「{{name}}」。",
+    "fallbackSame": "{{channel}}的后备是它自己，请改选其他渠道。",
+    "fallbackLoop": "后备渠道形成了循环，请移除其中一个。",
+    "wechatTemplate": "请在「投递方式」中填写微信模板的 ID。",
+    "wechatKeyword": "「{{name}}」不是 thing1 这样的微信关键词，或没有填写对应的数据。",
+    "lacks": "默认语言缺少{{channel}}的{{part}}，请在「文本」中填写。",
+    "language": "「{{name}}」不是有效的语言标签，例如 zh-CN。",
+    "twice": "{{name}} 的文本重复，请移除一份。",
+    "other": "bell 发现了其他问题，详见原始信息。"
   }
 }

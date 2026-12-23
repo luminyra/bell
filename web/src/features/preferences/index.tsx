@@ -1,24 +1,26 @@
-import { DataTable } from "@luminyra/console/data-table/data-table";
+import { StatusPill } from "@luminyra/console/cells";
 import { EmptyState } from "@luminyra/console/empty-state";
 import { ErrorAlert } from "@luminyra/console/error-alert";
 import { Copyable, Facts } from "@luminyra/console/facts";
-import { columns } from "@luminyra/console/lib/table";
 import { PageHeader } from "@luminyra/console/page-header";
 import { Section } from "@luminyra/console/section";
 import { Button } from "@luminyra/console/ui/button";
 import { Card } from "@luminyra/console/ui/card";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@luminyra/console/ui/input-group";
 import { Skeleton } from "@luminyra/console/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@luminyra/console/ui/table";
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi } from "@tanstack/react-router";
-import { Search, UserRound } from "lucide-react";
-import { useState } from "react";
+import { cn } from "cn";
+import { BellOff, Check, Lock, Moon, Search, Sun, UserRound } from "lucide-react";
+import { type CSSProperties, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { ChannelName } from "@/components/labels";
-import type { Preferences as Shape } from "@/lib/api";
+import { ChannelTile, useChannelName } from "@/components/labels";
+import { type App, type Channel, channels, type Preferences as Shape } from "@/lib/api";
 import { languageName } from "@/lib/format";
-import { preferencesQuery, useApp } from "@/lib/queries";
+import { channelsQuery, preferencesQuery, useApp } from "@/lib/queries";
+import { isQuiet, minute, nowIn, spansOf } from "@/lib/quiet";
 
 const page = getRouteApi("/apps/$app/preferences");
 
@@ -67,18 +69,6 @@ function FindUser({ value, onFind }: { value: string; onFind: (user: string) => 
 function Shown({ app: id, user, preferences: p }: { app: string; user: string; preferences: Shape }) {
   const { t } = useTranslation();
   const app = useApp(id);
-  const quiet = p.quietHours?.start && p.quietHours.end;
-  const required = new Set(app?.categories?.filter((c) => c.required).map((c) => c.name));
-  type OptOut = NonNullable<Shape["optOuts"]>[number];
-  const col = columns<OptOut>();
-  const cols = col.columns([
-    col.accessor("category", { header: t("fields.category"), cell: ({ getValue }) => <span className="flex flex-wrap items-center gap-2 font-medium">{getValue()}{required.has(getValue()) && <span className="text-xs font-normal text-muted-foreground">{t("preferences.required")}</span>}</span> }),
-    col.accessor((o) => o.channel ?? "", {
-      id: "channel",
-      header: t("fields.channel"),
-      cell: ({ row: { original: o } }) => (o.channel && o.channel !== "CHANNEL_UNSPECIFIED" ? <ChannelName channel={o.channel} /> : t("preferences.everyChannel")),
-    }),
-  ]);
   return (
     <div className="grid gap-5 lg:grid-cols-12">
       <Section className="self-start lg:col-span-5" title={t("preferences.delivery")}>
@@ -87,14 +77,115 @@ function Shown({ app: id, user, preferences: p }: { app: string; user: string; p
           items={[
             [t("recipient.userId"), <Copyable key="user" value={user} />],
             [t("preferences.language"), p.locale ? languageName(p.locale) : app ? t("preferences.appDefault", { name: languageName(app.defaultLocale) }) : ""],
-            [t("preferences.quiet"), quiet ? `${p.quietHours?.start} – ${p.quietHours?.end}` : t("preferences.none")],
             [t("preferences.timeZone"), p.timeZone || "UTC"],
           ]}
         />
       </Section>
-      <Section flush className="self-start lg:col-span-7" title={t("preferences.optOuts")} description={t("preferences.optOutsHint")}>
-        <DataTable columns={cols} rowId={(o) => `${o.category} ${o.channel}`} data={p.optOuts ?? []} empty={t("preferences.noOptOuts")} />
-      </Section>
+      <Quiet preferences={p} />
+      {app && <Choices app={app} preferences={p} />}
     </div>
+  );
+}
+
+// Quiet draws the user's quiet hours over a day of theirs, and says whether
+// they run now and what waits for their end.
+function Quiet({ preferences: { quietHours: q, timeZone = "" } }: { preferences: Shape }) {
+  const { t } = useTranslation();
+  const now = nowIn(timeZone);
+  const at = `${(minute(now) / 1440) * 100}%`;
+  if (!q?.start || !q.end) {
+    return (
+      <Section className="self-start lg:col-span-7" title={t("preferences.quiet")}>
+        <p className="flex items-center gap-2.5 text-sm text-muted-foreground"><Sun className="size-4.5 shrink-0" aria-hidden="true" />{t("preferences.noQuiet")}</p>
+      </Section>
+    );
+  }
+  const quiet = isQuiet(q.start, q.end, now);
+  return (
+    <Section className="self-start lg:col-span-7" title={t("preferences.quiet")} description={t("preferences.quietHint")} action={<StatusPill tone={quiet ? "info" : "off"}>{t(quiet ? "preferences.quietNow" : "preferences.quietNotNow")}</StatusPill>}>
+      <p className="flex items-center gap-2 text-sm font-medium tabular-nums">
+        <Moon className="size-4 text-brand-ink" aria-hidden="true" />
+        {q.start} – {q.end}
+        <span className="font-normal text-muted-foreground">{t("preferences.quietZone", { zone: timeZone || "UTC", now })}</span>
+      </p>
+      <div aria-hidden="true">
+        <div className="relative h-7 rounded-md bg-muted">
+          {spansOf(q.start, q.end).map(([a, b]) => (
+            <span key={a} className="absolute inset-y-0 left-(--from) w-(--part) rounded-md bg-primary/75" style={{ "--from": `${(a / 1440) * 100}%`, "--part": `${((b - a) / 1440) * 100}%` } as CSSProperties} />
+          ))}
+          <span className="absolute -inset-y-1 left-(--now) w-0.5 -translate-x-1/2 rounded-full bg-foreground ring-2 ring-card" style={{ "--now": at } as CSSProperties} />
+        </div>
+        <div className="mt-2 flex justify-between text-xs text-muted-foreground tabular-nums">
+          {["00:00", "06:00", "12:00", "18:00", "24:00"].map((h) => <span key={h}>{h}</span>)}
+        </div>
+      </div>
+      <p className="text-sm text-pretty text-muted-foreground">{t("preferences.quietWhat")}</p>
+    </Section>
+  );
+}
+
+// Choices is what the user takes: every category of the app by the channels
+// that are set up or were opted out of, so that what is off shows among what
+// is on.
+function Choices({ app, preferences: p }: { app: App; preferences: Shape }) {
+  const { t } = useTranslation();
+  const channelName = useChannelName();
+  const setups = useQuery({ ...channelsQuery(app.appId), staleTime: 60_000 });
+  const out = p.optOuts ?? [];
+  const isOut = (category: string, channel: Channel) => out.some((o) => o.category === category && (!o.channel || o.channel === "CHANNEL_UNSPECIFIED" || o.channel === channel));
+  const on = setups.data?.filter((c) => c.setup === "CHANNEL_SETUP_ON").map((c) => c.channel) ?? [];
+  const shown = channels.filter((c) => on.includes(c) || out.some((o) => o.channel === c));
+  // A category that the configuration has no more may still be opted out of.
+  const names = [...new Set([...(app.categories ?? []).map((c) => c.name), ...out.map((o) => o.category)])];
+  const required = new Set(app.categories?.filter((c) => c.required).map((c) => c.name));
+  return (
+    <Section flush className="lg:col-span-12" title={t("preferences.choices")} description={t(out.length ? "preferences.choicesHint" : "preferences.noOptOuts")}>
+      <ErrorAlert error={setups.error} className="m-4 w-auto sm:m-5" />
+      {setups.isPending ? (
+        <Skeleton className="m-5 h-40" />
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow className="hover:bg-transparent">
+              <TableHead className="pl-4 sm:pl-5">{t("fields.category")}</TableHead>
+              {shown.map((c) => (
+                <TableHead key={c} className="px-1 text-center sm:px-3">
+                  <span className="inline-flex flex-col items-center gap-1 py-2">
+                    <ChannelTile channel={c} />
+                    {channelName(c)}
+                  </span>
+                </TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {names.map((name) => (
+              <TableRow key={name}>
+                <TableCell className="pl-4 sm:pl-5">
+                  <span className="font-medium max-sm:text-xs [overflow-wrap:anywhere] whitespace-normal">{name}</span>
+                  {required.has(name) && <span className="block text-xs whitespace-normal text-muted-foreground">{t("preferences.required")}</span>}
+                </TableCell>
+                {shown.map((c) => (
+                  <TableCell key={c} className="px-1 text-center sm:px-3">
+                    <Choice out={isOut(name, c)} required={required.has(name)} />
+                  </TableCell>
+                ))}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+    </Section>
+  );
+}
+
+function Choice({ out, required }: { out: boolean; required: boolean }) {
+  const { t } = useTranslation();
+  const [Icon, look, words] = required ? ([Lock, "text-success", out ? "preferences.outButSent" : "preferences.always"] as const) : out ? ([BellOff, "text-muted-foreground", "preferences.out"] as const) : ([Check, "text-success", "preferences.in"] as const);
+  return (
+    <span className="inline-flex items-center gap-1.5 text-xs whitespace-normal text-muted-foreground max-sm:flex-col max-sm:gap-1">
+      <Icon className={cn("size-4", look)} aria-hidden="true" />
+      {t(words)}
+    </span>
   );
 }
