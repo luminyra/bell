@@ -19,7 +19,6 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- sdk: `Webhook` answers 204 to a signed event that does not decode and logs `webhook dropped`; it answered 500, and bell sent the event again for a day. Its logs name `source=bell`, a function's failure as `webhook failed`, and at the debug level why a request did not verify.
 - The logs of ward's texts name `source=ward` and the webhook's `id`, which was `webhook_id`. A malformed text is logged as `webhook dropped` at the error level, and one that could not be stored as `webhook failed`. The answers to ward are the same.
 - Housekeeping and the polls of SMS reports run on `tick`: they have spans and metrics, `bell.housekeeping` and `bell.sms-reports`, and a panic in one no longer ends bell. A failure is logged as `scheduled job failed` at the error level, where it was `old records not deleted` or `sms reports not polled`, a warning.
 - The logs of the consumer of till's events are dove's: `subscribed`, and its errors while the stream is missing.
@@ -32,7 +31,6 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Quiet hours hold on the nights on which the clocks change, computed by `dial`. In New York, 22:00 to 02:30 ended at 01:30 on the night that skips 02:00, and an end in the hour that is repeated in autumn was found in the first pass during the second, so that the notification went out at once. In zones that change at midnight, such as Havana's, quiet hours of the whole day after the change in spring were taken to have ended the day before. On all other days nothing changes, and neither do the hours that users have saved or the times that are accepted.
 - `Send` with an idempotency key that was used before returns the first notification also when its template, or a channel or group robot that the call names, is gone since. It was refused.
 - A text that a template and its data would make larger than 1 MiB is refused, not worded in memory.
-- sdk: a call whose context already carries an authorization, such as a user's ward token, sends the app's key in its place and acts for the user its arguments name. It sent both, which bell refuses. The caller's context is unchanged.
 - `bell check` reports an `auth.issuer` that ward's keys are read from and that is plain http on another machine without `auth.jwks.allow_http`. It passed, and bell then refused to start.
 
 ### Database
@@ -149,6 +147,23 @@ CREATE OR REPLACE TRIGGER bell_audit_append_only BEFORE UPDATE ON bell_audit
 -- 0001_init.sql changed in place; without its new checksum bell does not start.
 UPDATE cask_migrations SET checksum = '89e5b0825e3455d071151f11e31ed02e3db6d7e260cd3eca231ed61afa5fbd89' WHERE version = 1;
 ```
+
+## [sdk 0.4.0] - 2026-12-23
+
+Released as `sdk/v0.4.0`.
+
+### Added
+
+- sdk: `Client.Templates`, and the chat channels and recipients of api v0.2.0.
+
+### Changed
+
+- sdk: `Webhook` answers 204 to a signed event that does not decode and logs `webhook dropped`; it answered 500, and bell sent the event again for a day. Its logs name `source=bell`, a function's failure as `webhook failed`, and at the debug level why a request did not verify.
+- **Breaking:** sdk: the events are those of the module `github.com/luminyra/bell/event`; change the import path of handlers written with `bell/api/event`. The names are the same.
+
+### Fixed
+
+- sdk: a call whose context already carries an authorization, such as a user's ward token, sends the app's key in its place and acts for the user its arguments name. It sent both, which bell refuses. The caller's context is unchanged.
 
 ## [event 0.1.0, api 0.2.0] - 2026-12-23
 

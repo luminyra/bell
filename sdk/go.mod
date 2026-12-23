@@ -3,8 +3,8 @@ module github.com/luminyra/bell/sdk
 go 1.27
 
 require (
-	github.com/luminyra/bell/api v0.1.3-0.20261223052011-eada576d09e4
-	github.com/luminyra/bell/event v0.0.0-20261223052011-eada576d09e4
+	github.com/luminyra/bell/api v0.2.0
+	github.com/luminyra/bell/event v0.1.0
 	github.com/luminyra/disc v0.6.0
 	github.com/luminyra/dove v0.6.0
 	github.com/luminyra/dove/envelope v0.1.0
@@ -24,7 +24,7 @@ require (
 	github.com/luminyra/rx v0.3.1 // indirect
 	github.com/luminyra/trans v0.8.0 // indirect
 	github.com/luminyra/trans/proto v0.3.4 // indirect
-	github.com/luminyra/trans/rest v0.6.1 // indirect
+	github.com/luminyra/trans/rest v0.7.0 // indirect
 	github.com/luminyra/veto v0.4.0 // indirect
 	golang.org/x/net v0.64.0 // indirect
 	golang.org/x/sys v0.51.0 // indirect
