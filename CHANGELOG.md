@@ -8,7 +8,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- The console has the ticket look of ward's console: the way around it on a blue field, the page on a white sheet torn along the perforation, and tickets for the overview, its figures and a notification. The sign-in page is the same ticket, with bell's drawing on its stub. Its shell, tables, forms and dialogs come from `@luminyra/console`, the package Luminyra's consoles share. Pages, fields and permissions are the same.
+- The console has a new look, shared with ward's: white cards on a cool page, in place of tickets on paper. The overview shows, in place of a large drawing, the figures in a line, what went wrong, by channel and reason, and how each channel did. The sign-in at ward keeps the language and the scheme picked here, and brings back what is picked there.
+- The console's shell, tables, forms and dialogs come from `@luminyra/console`, the package Luminyra's consoles share, in place of its own copies. Pages, fields and permissions are the same.
 - Dates follow the browser's region, as in the other consoles.
 
 ### Fixed

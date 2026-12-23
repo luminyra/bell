@@ -33,7 +33,7 @@ export function PreviewPane({ app, name, content, locale, channel, data, onData,
   const shown = q.data?.channels?.find((c) => c.channel === channel);
   const problems = q.data?.problems ?? [];
   return (
-    <div className={cn("flex min-w-0 flex-col gap-6", className)}>
+    <div className={cn("flex min-w-0 flex-col gap-5", className)}>
       <Section title={t("preview.title")} description={q.data?.locale && q.data.locale !== locale ? t("preview.otherLocale", { name: languageName(q.data.locale) }) : t("preview.hint")}>
         <ErrorAlert error={q.error} />
         {channel && !q.data && !q.error && <Skeleton className="h-40 rounded-xl" />}

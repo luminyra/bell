@@ -62,7 +62,7 @@ export function Versions({ app, template, live, configured }: { app: App; templa
     }),
   ]);
   return (
-    <div className="grid items-start gap-6 xl:grid-cols-2">
+    <div className="grid items-start gap-5 2xl:grid-cols-2">
       <Section
         flush
         title={t("templates.versions")}

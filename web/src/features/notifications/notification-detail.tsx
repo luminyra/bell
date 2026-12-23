@@ -2,7 +2,7 @@ import { ConfirmDialog } from "@luminyra/console/confirm-dialog";
 import { EmptyState } from "@luminyra/console/empty-state";
 import { ErrorAlert } from "@luminyra/console/error-alert";
 import { Copyable, Facts } from "@luminyra/console/facts";
-import { IdTicket, IdTicketSkeleton } from "@luminyra/console/id-ticket";
+import { DetailHeader, DetailHeaderSkeleton } from "@luminyra/console/detail-header";
 import { PageHeader } from "@luminyra/console/page-header";
 import { Section } from "@luminyra/console/section";
 import { Badge } from "@luminyra/console/ui/badge";
@@ -43,13 +43,13 @@ export function NotificationDetail() {
       </>
     );
   }
-  if (!q.data) return <IdTicketSkeleton name={id} />;
+  if (!q.data) return <DetailHeaderSkeleton name={id} />;
   if (q.data.appId !== app) return <Navigate to="/apps/$app/notifications/$id" params={{ app: q.data.appId, id }} replace />;
   const n = q.data.notification;
   const data = Object.entries(n.data ?? {});
   return (
     <>
-      <IdTicket
+      <DetailHeader
         name={n.template}
         icon={Bell}
         status={<NotificationState state={n.state} />}
@@ -65,13 +65,13 @@ export function NotificationDetail() {
                 ["ID", <Copyable key="id" value={n.id} />],
               ]}
       />
-      <div className="grid gap-6 lg:grid-cols-12">
-        <div className="flex min-w-0 flex-col gap-6 lg:col-span-7">
+      <div className="grid gap-5 lg:grid-cols-12">
+        <div className="flex min-w-0 flex-col gap-5 lg:col-span-7">
           <Section title={t("notifications.deliveries")} description={t("notifications.deliveriesHint")}>
             <Deliveries view={q.data} />
           </Section>
         </div>
-        <div className="flex min-w-0 flex-col gap-6 lg:col-span-5">
+        <div className="flex min-w-0 flex-col gap-5 lg:col-span-5">
           <Section title={t("fields.recipient")}>
             <Facts
               align="end"

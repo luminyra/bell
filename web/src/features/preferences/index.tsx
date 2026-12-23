@@ -40,7 +40,7 @@ export function Preferences() {
           <EmptyState icon={UserRound}>{t("preferences.start")}</EmptyState>
         </Card>
       ) : q.isPending ? (
-        <Skeleton className="h-64 rounded-2xl" />
+        <Skeleton className="h-64 rounded-xl" />
       ) : (
         q.data && <Shown app={app} user={user} preferences={q.data} />
       )}
@@ -80,7 +80,7 @@ function Shown({ app: id, user, preferences: p }: { app: string; user: string; p
     }),
   ]);
   return (
-    <div className="grid gap-6 lg:grid-cols-12">
+    <div className="grid gap-5 lg:grid-cols-12">
       <Section className="self-start lg:col-span-5" title={t("preferences.delivery")}>
         <Facts
           align="end"

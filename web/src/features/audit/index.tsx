@@ -47,13 +47,13 @@ export function Audit() {
         </span>
       ),
     }),
-    col.accessor("appId", { header: t("fields.app"), meta: { className: "max-lg:hidden" }, cell: ({ getValue }) => <span className="text-muted-foreground">{nameOf(getValue())}</span> }),
+    col.accessor("appId", { header: t("fields.app"), meta: { className: "max-xl:hidden" }, cell: ({ getValue }) => <span className="whitespace-nowrap text-muted-foreground">{nameOf(getValue())}</span> }),
     col.accessor("actorId", {
       header: t("audit.who"),
       cell: ({ row: { original: e } }) => (
         <span className="flex min-w-0 flex-col gap-0.5">
           <button type="button" className="text-link min-w-0 text-left" title={t("audit.onlyActor")} onClick={() => set({ actor: e.actorId })}>
-            <Clip max="max-w-44" className="font-mono text-xs">{e.actorId}</Clip>
+            <Clip max="max-w-28 2xl:max-w-44" className="font-mono text-xs">{e.actorId}</Clip>
           </button>
           <span className="text-xs text-muted-foreground">{e.actorKind === "user" ? (e.actorId === me.userId ? t("audit.you") : t("audit.operator")) : t("audit.service")}</span>
         </span>
@@ -117,7 +117,7 @@ function Resource({ event: e }: { event: AuditEvent }) {
   }
   return (
     <Link to="/apps/$app/notifications/$id" params={{ app: e.appId, id: e.resourceId }} className="text-link min-w-0 text-muted-foreground">
-      <Clip className="font-mono text-xs">{e.resourceId}</Clip>
+      <Clip max="max-w-32 2xl:max-w-56" className="font-mono text-xs">{e.resourceId}</Clip>
     </Link>
   );
 }
@@ -132,7 +132,7 @@ function Details({ event: e }: { event: AuditEvent }) {
         <span className="flex flex-wrap gap-x-3 gap-y-0.5">
           {known.map(([k, v]) => (
             <span key={k} className="inline-flex max-w-full items-center gap-1">
-              {i18n.exists(`audit.attributes.${k}`) ? t(`audit.attributes.${k}` as "audit.attributes.version") : k}
+              <span className="shrink-0">{i18n.exists(`audit.attributes.${k}`) ? t(`audit.attributes.${k}` as "audit.attributes.version") : k}</span>
               <span className="truncate text-foreground">{k === "channel" ? <ChannelName channel={`CHANNEL_${v.toUpperCase()}` as Channel} /> : v}</span>
             </span>
           ))}

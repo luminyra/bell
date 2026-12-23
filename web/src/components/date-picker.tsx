@@ -42,7 +42,7 @@ export function DateRangePicker({ from = "", to = "", onChange, last, placeholde
           <CalendarDays />
           <span className="truncate tabular-nums">{picked ? `${from ? label(from, locale) : ""} – ${to ? label(to, locale) : ""}` : placeholder}</span>
         </PopoverTrigger>
-        <PopoverContent className="w-auto p-0" align="start">
+        <PopoverContent className="w-auto p-0" align="start" aria-label={name}>
           <Calendar
             mode="range"
             locale={locale}

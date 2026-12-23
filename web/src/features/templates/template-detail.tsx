@@ -44,7 +44,7 @@ export function TemplateDetail() {
     return (
       <div role="status">
         <PageHeader title={name} />
-        <Skeleton className="h-96 rounded-2xl" />
+        <Skeleton className="h-96 rounded-xl" />
       </div>
     );
   }
@@ -66,7 +66,7 @@ function Failed({ name, error }: { name: string; error: Error | string | null })
 // channel and locale picked over the texts are those of the preview.
 function Words({ app, name, content, onChange, locale, setLocale, channel, setChannel, data, setData, known }: { app: App; name: string; content: TemplateContent; onChange?: (c: TemplateContent) => void; locale: string; setLocale: (l: string) => void; channel?: Channel; setChannel: (c: Channel) => void; data: Record<string, string>; setData: (d: Record<string, string>) => void; known?: string[] }) {
   return (
-    <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] xl:grid-rows-[auto_1fr]">
+    <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] xl:grid-rows-[auto_1fr]">
       <TextsEditor app={app} content={content} onChange={onChange} locale={locale} onLocale={setLocale} channel={channel} onChannel={setChannel} />
       <PreviewPane app={app.appId} name={name} content={useDebounced(content)} locale={locale} channel={channel} data={data} onData={setData} known={known} className="xl:sticky xl:top-20 xl:row-span-2" />
       <DeliveryEditor app={app} content={content} onChange={onChange} />
@@ -224,7 +224,7 @@ function Publish({ app, template, live, configured, disabled }: { app: App; temp
 
 export function Problems({ title, items }: { title: string; items: string[] }) {
   return (
-    <div className="mb-6 flex items-start gap-3 rounded-2xl border bg-card px-5 py-4 text-sm" role="note">
+    <div className="mb-6 flex items-start gap-3 rounded-xl border bg-card px-5 py-4 text-sm" role="note">
       <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
       <div className="min-w-0">
         <p className="font-medium">{title}</p>

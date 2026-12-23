@@ -67,7 +67,7 @@ function List({ app }: { app: string }) {
         return (
           <span className="flex min-w-0 flex-col">
             <Clip max="max-w-56">{first[1]}</Clip>
-            <span className="truncate text-xs text-muted-foreground">{[first[0], ...more.map((m) => m[1])].join(" · ")}</span>
+            <span className="max-w-56 truncate text-xs text-muted-foreground xl:max-w-96">{[first[0], ...more.map((m) => m[1])].join(" · ")}</span>
           </span>
         );
       },
@@ -88,7 +88,9 @@ function List({ app }: { app: string }) {
             ))}
           </ul>
         ) : (
-          <NotificationState state={n.notification.state} />
+          <span className="inline-flex">
+            <NotificationState state={n.notification.state} />
+          </span>
         ),
     }),
     col.display({ id: "time", header: t("common.created"), meta: { align: "right" }, cell: ({ row: { original: n } }) => <When value={n.notification.createTime} /> }),

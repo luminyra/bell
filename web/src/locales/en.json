@@ -125,7 +125,6 @@
     "removed": "Removed:"
   },
   "overview": {
-    "description": "How deliveries went, across every app or for one.",
     "span": "Time span",
     "spans": {
       "24": "24 hours",
@@ -136,14 +135,18 @@
     "byChannel": "By channel",
     "byChannelHint": "Not sent counts what was skipped, throttled or expired.",
     "none": "Nothing was sent in this time.",
-    "failures": "What failed most",
-    "failuresHint": "Open one to see its notifications.",
-    "noFailures": "Nothing failed in this time.",
     "noReason": "No reason given",
-    "accepted_one": "{{count}} notification waits to be planned.",
-    "accepted_other": "{{count}} notifications wait to be planned.",
-    "unplanned_one": "{{count}} notification could not be planned, such as when ward was out of reach, and was given up.",
-    "unplanned_other": "{{count}} notifications could not be planned, such as when ward was out of reach, and were given up."
+    "wrong": "Needs a look",
+    "nothingWrong": "Nothing failed in this time.",
+    "acceptedTitle_one": "{{count}} notification waits to be planned",
+    "acceptedTitle_other": "{{count}} notifications wait to be planned",
+    "accepted": "Received, with no delivery made yet.",
+    "unplannedTitle_one": "{{count}} notification could not be planned",
+    "unplannedTitle_other": "{{count}} notifications could not be planned",
+    "unplanned": "Given up after several tries, such as when ward was out of reach.",
+    "failedOf_one": "{{value}} failure",
+    "failedOf_other": "{{value}} failures",
+    "appsHint": "Pick an app to see its notifications, templates and channels."
   },
   "notifications": {
     "description": "What this app asked bell to send, the newest first.",

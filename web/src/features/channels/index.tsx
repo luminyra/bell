@@ -33,12 +33,18 @@ export function Channels() {
     <>
       <PageHeader title={t("nav.pages.channels")} description={t("channels.description")} />
       <ErrorAlert error={q.error} className="mb-4" />
-      <ul className="grid items-start gap-6 lg:grid-cols-2">
-        {q.isPending && Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-56 rounded-2xl" />)}
-        {on.map((c) => (
-          <Status key={c.channel} app={app} status={c} />
-        ))}
-      </ul>
+      {q.isPending && (
+        <div className="grid gap-5 lg:grid-cols-2" role="status" aria-label={t("common.loading")}>
+          {Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-56 rounded-xl" />)}
+        </div>
+      )}
+      {on.length > 0 && (
+        <ul className="grid items-start gap-5 lg:grid-cols-2">
+          {on.map((c) => (
+            <Status key={c.channel} app={app} status={c} />
+          ))}
+        </ul>
+      )}
       {off.length > 0 && <p className="mt-6 text-sm text-pretty text-muted-foreground">{t("channels.absent", { names: off.map((c) => name(c.channel)).join(t("common.listComma")) })}</p>}
     </>
   );
@@ -58,7 +64,7 @@ function Status({ app, status: c }: { app: string; status: ChannelStatus }) {
   if (c.lastFailedTime) facts.push([t("channels.lastFailed"), <span key="failed" className="flex flex-wrap justify-end gap-x-2">{c.lastFailure && <span>{reason(c.lastFailure)}</span>}<When value={c.lastFailedTime} ago /></span>]);
   const from = toDay(new Date(Date.now() - 7 * 86_400_000));
   return (
-    <li className="min-w-0 rounded-2xl border bg-card p-6">
+    <li className="min-w-0 rounded-xl border bg-card p-5">
       <div className="mb-5 flex items-center justify-between gap-3">
         <h2 className="text-section">
           <ChannelName channel={c.channel} />

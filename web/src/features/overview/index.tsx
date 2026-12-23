@@ -1,114 +1,114 @@
-import { DocumentTitle } from "@luminyra/console/console";
 import { DataTable } from "@luminyra/console/data-table/data-table";
-import { ErrorAlert } from "@luminyra/console/error-alert";
 import { columns } from "@luminyra/console/lib/table";
-import { Section } from "@luminyra/console/section";
+import { Count, Counts, moreLink, overviewColumns, Picture, Todo, Todos } from "@luminyra/console/overview";
+import { PageHeader } from "@luminyra/console/page-header";
+import { List, ListItem, Section } from "@luminyra/console/section";
 import { Segmented } from "@luminyra/console/segmented";
-import { Skeleton } from "@luminyra/console/ui/skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { cn } from "cn";
-import { TriangleAlert } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import { ChannelName, useReason } from "@/components/labels";
+import { AppMark } from "@/components/app-mark";
+import { ChannelIcon, ChannelName, useChannelName, useReason } from "@/components/labels";
 import { Pick } from "@/components/pick";
-import type { ChannelCount, Overview as Counts } from "@/lib/api";
+import type { ChannelCount } from "@/lib/api";
 import { count, int, toDay } from "@/lib/format";
 import { appsQuery, overviewQuery } from "@/lib/queries";
 
 const page = getRouteApi("/");
 
 const spans = { "24": 24, "168": 168, "720": 720 } as const;
+const ends = ["sent", "failed", "pending", "notSent"] as const;
 
-// Overview is how deliveries went lately, for every app or one.
+// Overview is how deliveries went lately, for every app or one: the figures
+// in a line, what went wrong, and how each channel did.
 export function Overview() {
   const { t } = useTranslation();
   const search = page.useSearch();
   const { app = "", hours = 24 } = search;
   const navigate = page.useNavigate();
-  const apps = useQuery(appsQuery).data ?? [];
+  const apps = useQuery(appsQuery);
   const q = useQuery({ ...overviewQuery(app, hours), refetchInterval: 60_000 });
   const reason = useReason();
-  const nameOf = (id: string) => apps.find((a) => a.appId === id)?.name ?? id;
+  const channelName = useChannelName();
+  const nameOf = (id: string) => apps.data?.find((a) => a.appId === id)?.name ?? id;
   const channels = q.data?.channels ?? [];
-  const sum = (pick: (c: ChannelCount) => string | undefined) => channels.reduce((n, c) => n + int(pick(c)), 0);
+  const failures = q.data?.failures ?? [];
   const accepted = int(q.data?.accepted);
   const unplanned = int(q.data?.unplanned);
+  const sum = (k: (typeof ends)[number]) => channels.reduce((n, c) => n + int(c[k]), 0);
 
   const col = columns<ChannelCount>();
   const cols = col.columns([
     col.accessor("channel", { header: t("fields.channel"), cell: ({ getValue }) => <ChannelName channel={getValue()} className="font-medium" /> }),
-    col.display({ id: "bar", header: () => <span className="sr-only">{t("overview.share")}</span>, meta: { className: "max-sm:hidden sm:w-2/5" }, cell: ({ row }) => <Shares counts={row.original} /> }),
-    ...(["sent", "failed", "pending", "notSent"] as const).map((k) =>
+    col.display({ id: "bar", header: () => <span className="sr-only">{t("overview.share")}</span>, meta: { className: "max-sm:hidden sm:w-1/3" }, cell: ({ row }) => <Shares counts={row.original} /> }),
+    ...ends.map((k) =>
       col.accessor((c) => int(c[k]), { id: k, header: t(`counts.${k}`), meta: { align: "right" }, cell: ({ getValue }) => <span className={cn(!getValue() && "text-muted-foreground", k === "failed" && getValue() > 0 && "font-medium text-destructive")}>{count(getValue())}</span> }),
     ),
   ]);
-  const failed = columns<NonNullable<Counts["failures"]>[number]>();
-  const failures = failed.columns([
-    failed.accessor("reason", {
-      header: t("fields.reason"),
-      cell: ({ row: { original: f } }) => (
-        <Link to="/apps/$app/notifications" params={{ app: f.appId }} search={{ channel: f.channel, delivery: "FAILED", from: q.data ? toDay(new Date(q.data.since)) : undefined }} className="text-link font-medium">
-          {f.reason ? reason(f.reason) : t("overview.noReason")}
-        </Link>
-      ),
-    }),
-    failed.accessor("channel", { header: t("fields.channel"), cell: ({ getValue }) => <ChannelName channel={getValue()} /> }),
-    ...(app ? [] : [failed.accessor("appId", { header: t("fields.app"), cell: ({ getValue }) => <span className="text-muted-foreground">{nameOf(getValue())}</span> })]),
-    failed.accessor((f) => int(f.count), { id: "count", header: t("counts.failed"), meta: { align: "right" }, cell: ({ getValue }) => count(getValue()) }),
-  ]);
   return (
     <>
-      <section className="ticket mb-6 grid overflow-hidden rounded-3xl bg-ticket [--notch:12px] [--stub:calc(100%-26rem)] max-lg:mask-none lg:grid-cols-[1fr_26rem]">
-        <DocumentTitle>{t("nav.pages.overview")}</DocumentTitle>
-        <div className="flex min-w-0 flex-col justify-between gap-8 p-5 sm:p-8">
-          <div>
-            <h1 className="text-title">{t("nav.pages.overview")}</h1>
-            <p className="mt-1 text-pretty text-muted-foreground">{t("overview.description")}</p>
-            <div className="mt-5 flex flex-wrap items-center gap-2">
-            {apps.length > 1 && <Pick className="w-44" label={t("fields.app")} all={t("audit.anyApp")} items={apps.map((a) => ({ value: a.appId, label: a.name }))} value={app || undefined} onChange={(app) => void navigate({ to: "/", search: { ...search, app }, replace: true })} />}
+      <PageHeader
+        title={t("nav.pages.overview")}
+        description={<Counts>{q.data && ends.map((k) => <Count key={k} label={t(`counts.${k}`)} tone={k === "failed" && sum(k) > 0 ? "bad" : undefined}>{count(sum(k))}</Count>)}</Counts>}
+        actions={
+          <>
+            {(apps.data?.length ?? 0) > 1 && <Pick className="w-44" label={t("fields.app")} all={t("audit.anyApp")} items={apps.data!.map((a) => ({ value: a.appId, label: a.name }))} value={app || undefined} onChange={(app) => void navigate({ to: "/", search: { ...search, app }, replace: true })} />}
             <Segmented
               label={t("overview.span")}
               value={String(hours) as keyof typeof spans}
               onChange={(v) => void navigate({ to: "/", search: { ...search, hours: v === "24" ? undefined : spans[v] }, replace: true })}
               items={(Object.keys(spans) as (keyof typeof spans)[]).map((value) => ({ value, label: t(`overview.spans.${value}`) }))}
             />
-            </div>
-          </div>
-          <dl className="grid grid-cols-2 gap-x-6 gap-y-5 border-t border-ticket-line pt-5 sm:grid-cols-4">
-            {(["sent", "failed", "pending", "notSent"] as const).map((k) => (
-              <div key={k}>
-                <dt className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <span className={cn("size-2 rounded-full", fills[k])} aria-hidden="true" />
-                  {t(`counts.${k}`)}
-                </dt>
-                <dd className="mt-1.5 text-3xl font-semibold tabular-nums">{q.data ? count(sum((c) => c[k])) : q.error ? "—" : <Skeleton className="h-9 w-16 bg-ticket-line/60" />}</dd>
-              </div>
+          </>
+        }
+      />
+      <div className={overviewColumns}>
+        <div>
+          <Todos title={t("overview.wrong")} count={failures.length + Number(accepted > 0) + Number(unplanned > 0)} done={t("overview.nothingWrong")} loading={q.isPending} error={q.error}>
+            {unplanned > 0 && <Todo tone="bad" title={t("overview.unplannedTitle", { count: unplanned })}>{t("overview.unplanned")}</Todo>}
+            {accepted > 0 && <Todo title={t("overview.acceptedTitle", { count: accepted })}>{t("overview.accepted")}</Todo>}
+            {failures.map((f) => (
+              <Todo
+                key={`${f.appId} ${f.channel} ${f.reason}`}
+                tone="bad"
+                icon={<ChannelIcon channel={f.channel} className="text-inherit" />}
+                title={f.reason ? reason(f.reason) : t("overview.noReason")}
+                action={
+                  <Link to="/apps/$app/notifications" params={{ app: f.appId }} search={{ channel: f.channel, delivery: "FAILED", from: q.data && toDay(new Date(q.data.since)) }} className={moreLink}>
+                    {t("overview.failedOf", { count: int(f.count), value: count(int(f.count)) })}
+                  </Link>
+                }
+              >
+                {app ? channelName(f.channel) : `${channelName(f.channel)} · ${nameOf(f.appId)}`}
+              </Todo>
             ))}
-          </dl>
+          </Todos>
+          {!q.error && (
+            <Section flush title={t("overview.byChannel")} description={t("overview.byChannelHint")}>
+              <DataTable columns={cols} rowId={(c) => c.channel} data={channels} loading={q.isPending} empty={t("overview.none")} />
+            </Section>
+          )}
         </div>
-        <div className="drawing hidden items-center border-l-2 border-dashed border-background lg:grid">
-          <img src={`${import.meta.env.BASE_URL}cover.webp`} alt="" width={640} height={480} className="w-full" />
+        <div>
+          <Section flush title={t("nav.apps")}>
+            <div>
+              <div className="flex items-center gap-4 border-b px-4 py-4 sm:px-5">
+                <Picture />
+                <p className="text-xs text-pretty text-muted-foreground">{t("overview.appsHint")}</p>
+              </div>
+              <List loading={apps.isPending}>
+                {apps.data?.map((a) => (
+                  <ListItem key={a.appId} className="justify-start">
+                    <AppMark app={a} size="sm" />
+                    <Link to="/apps/$app/notifications" params={{ app: a.appId }} className="text-link truncate font-medium">{a.name}</Link>
+                  </ListItem>
+                ))}
+              </List>
+            </div>
+          </Section>
         </div>
-      </section>
-      <ErrorAlert error={q.error} className="mb-4" />
-      {(accepted > 0 || unplanned > 0) && (
-        <p className="mb-6 flex items-start gap-3 rounded-2xl border bg-card px-5 py-4 text-sm">
-          <TriangleAlert className={cn("mt-0.5 size-4 shrink-0", unplanned ? "text-destructive" : "text-warning")} aria-hidden="true" />
-          <span className="flex flex-col gap-1">
-            {accepted > 0 && <span>{t("overview.accepted", { count: accepted })}</span>}
-            {unplanned > 0 && <span>{t("overview.unplanned", { count: unplanned })}</span>}
-          </span>
-        </p>
-      )}
-      <div className="flex flex-col gap-6">
-        <Section flush title={t("overview.byChannel")} description={t("overview.byChannelHint")}>
-          {!q.error && <DataTable columns={cols} rowId={(c) => c.channel} data={channels} loading={q.isPending} empty={t("overview.none")} />}
-        </Section>
-        <Section flush title={t("overview.failures")} description={t("overview.failuresHint")}>
-          {!q.error && <DataTable columns={failures} rowId={(f) => `${f.appId} ${f.channel} ${f.reason}`} data={q.data?.failures ?? []} loading={q.isPending} empty={t("overview.noFailures")} />}
-        </Section>
       </div>
     </>
   );

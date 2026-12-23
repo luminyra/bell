@@ -125,7 +125,6 @@
     "removed": "删除："
   },
   "overview": {
-    "description": "所有应用或单个应用的发送情况。",
     "span": "时间范围",
     "spans": {
       "24": "24 小时",
@@ -136,14 +135,18 @@
     "byChannel": "按渠道",
     "byChannelHint": "「未发送」包括已跳过、已限流和已过期的。",
     "none": "这段时间没有发送记录。",
-    "failures": "最常见的失败",
-    "failuresHint": "点击可查看对应的通知。",
-    "noFailures": "这段时间没有失败。",
     "noReason": "没有给出原因",
-    "accepted_one": "{{count}} 条通知等待安排。",
-    "accepted_other": "{{count}} 条通知等待安排。",
-    "unplanned_one": "{{count}} 条通知因无法安排（例如无法连接 ward）而放弃。",
-    "unplanned_other": "{{count}} 条通知因无法安排（例如无法连接 ward）而放弃。"
+    "wrong": "需要留意",
+    "nothingWrong": "这段时间没有失败。",
+    "acceptedTitle_other": "{{count}} 条通知等待安排",
+    "accepted": "已收到，还没有生成发送任务。",
+    "unplannedTitle_other": "{{count}} 条通知未能安排",
+    "unplanned": "多次尝试后放弃，例如一直无法连接 ward。",
+    "failedOf_other": "{{value}} 次失败",
+    "appsHint": "选择一个应用，查看它的通知、模板和渠道。",
+    "acceptedTitle_one": "{{count}} 条通知等待安排",
+    "unplannedTitle_one": "{{count}} 条通知未能安排",
+    "failedOf_one": "{{value}} 次失败"
   },
   "notifications": {
     "description": "这个应用请求发送的通知，最新的在前。",
