@@ -6,6 +6,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-23
+
+Released as `v0.10.0`.
+
 ### Added
 
 - Chat channels: `wecom`, `dingtalk` and `feishu` send text messages to a person, by the ID that the recipient names, or to a group through a robot in the app's configuration, signed where the platform signs; `wechat` sends the template messages of a WeChat Official Account to an openid, named or known to ward. They are configured in `apps[].wecom`, `apps[].dingtalk`, `apps[].feishu` and `apps[].wechat`, off until `enabled = true`, and take part in fallbacks, preferences, quiet hours and `limits` as push does. The platforms' own rate limits are kept across replicas.

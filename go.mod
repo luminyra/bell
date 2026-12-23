@@ -7,7 +7,7 @@ require (
 	github.com/luminyra/beam v0.4.0
 	github.com/luminyra/bell/api v0.2.0
 	github.com/luminyra/bell/event v0.1.0
-	github.com/luminyra/bell/sdk v0.3.4-0.20261223052011-eada576d09e4
+	github.com/luminyra/bell/sdk v0.4.0
 	github.com/luminyra/cask v0.8.0
 	github.com/luminyra/cask/casktest v0.1.0
 	github.com/luminyra/codec v0.7.0
@@ -38,14 +38,14 @@ require (
 	github.com/luminyra/srv v0.9.0
 	github.com/luminyra/tick v0.4.0
 	github.com/luminyra/till/event v0.1.0
-	github.com/luminyra/till/sdk v0.6.3-0.20261223054510-8b47b20e7ff2
+	github.com/luminyra/till/sdk v0.7.0
 	github.com/luminyra/trans v0.8.0
 	github.com/luminyra/trans/rest v0.7.0
 	github.com/luminyra/trans/rpc v0.8.0
 	github.com/luminyra/veto v0.4.0
 	github.com/luminyra/wake v0.3.0
-	github.com/luminyra/ward/api v0.6.1-0.20261222214827-5d0e32ce7d93
-	github.com/luminyra/ward/sdk v0.8.4-0.20261222214827-5d0e32ce7d93
+	github.com/luminyra/ward/api v0.7.0
+	github.com/luminyra/ward/sdk v0.9.0
 	github.com/luminyra/writ v0.5.0
 	github.com/luminyra/writ/otelwrit v0.3.0
 	github.com/luminyra/writ/writsql v0.6.0
@@ -80,7 +80,7 @@ require (
 	github.com/luminyra/rx v0.3.2 // indirect
 	github.com/luminyra/till/api v0.5.0 // indirect
 	github.com/luminyra/trans/proto v0.3.4 // indirect
-	github.com/luminyra/ward/event v0.2.1-0.20261222214827-5d0e32ce7d93 // indirect
+	github.com/luminyra/ward/event v0.3.0 // indirect
 	github.com/minio/highwayhash v1.0.4 // indirect
 	github.com/nats-io/jwt/v2 v2.9.1 // indirect
 	github.com/nats-io/nkeys v0.5.1 // indirect
