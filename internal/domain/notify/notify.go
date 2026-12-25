@@ -96,6 +96,9 @@ const (
 	ReasonRateLimited   = "rate_limited"
 	ReasonExpired       = "expired"
 	ReasonCountry       = "country_not_allowed"
+	// ReasonNotAllowed is a notification whose recipient may no longer see
+	// what it says: see Notification.Organization.
+	ReasonNotAllowed = "not_allowed"
 	// ReasonUndelivered is a text the provider took but could not deliver.
 	ReasonUndelivered = "undelivered"
 )
@@ -162,8 +165,11 @@ type Notification struct {
 	ExpireTime time.Time
 	// Thread is what the notification asks for, when that is settled at some
 	// time; zero for one that only tells something.
-	Thread     Thread
-	Deliveries []Delivery
+	Thread Thread
+	// Organization, when set, says that only those who manage the credentials
+	// of this organization may see it, which is checked before each delivery.
+	Organization string
+	Deliveries   []Delivery
 }
 
 // Thread is something that is asked for, perhaps in several rounds and of
@@ -192,6 +198,10 @@ const (
 	Denied     Outcome = "denied"
 	Lapsed     Outcome = "expired"
 	Superseded Outcome = "superseded"
+	// Canceled is a request that went before anybody decided.
+	Canceled Outcome = "canceled"
+	// Withdrawn is what a user may no longer decide, while others may.
+	Withdrawn Outcome = "withdrawn"
 )
 
 // Expired reports whether n can no longer be sent at now.
@@ -255,9 +265,10 @@ type InboxItem struct {
 
 // Close closes the item at at with outcome o, and reports whether that
 // changed it: what closed it first stands, but that an approval may still be
-// taken back.
+// taken back, and that a decision made in time may become known after it.
 func (i *InboxItem) Close(o Outcome, at time.Time) bool {
-	if !i.CloseTime.IsZero() && (i.Outcome != Approved || o != Denied) {
+	late := i.Outcome == Approved && o == Denied || i.Outcome == Lapsed && (o == Approved || o == Denied)
+	if !i.CloseTime.IsZero() && !late {
 		return false
 	}
 	i.Outcome, i.CloseTime = o, at

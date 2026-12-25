@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"time"
 
+	"github.com/luminyra/bell/internal/application/notifications"
 	"github.com/luminyra/bell/internal/domain/notify"
 	"github.com/luminyra/cask"
 	"github.com/luminyra/writ"
@@ -22,18 +23,24 @@ func (s *Store) ThreadClosed(ctx context.Context, app string, t notify.Thread) (
 
 // CloseThread records that the round of t and those before it are closed at
 // at, ends the time of their notifications, so that nothing more of them is
-// sent, and returns those with their inbox items.
-func (s *Store) CloseThread(ctx context.Context, app string, t notify.Thread, at time.Time) ([]notify.Notification, []notify.InboxItem, error) {
+// sent, and returns those with their inbox items. With a user it closes the
+// round for them alone.
+func (s *Store) CloseThread(ctx context.Context, app string, t notify.Thread, user string, at time.Time) ([]notify.Notification, []notify.InboxItem, error) {
 	if err := s.lock(ctx, "pg_advisory_xact_lock", "thread", app+"\x00"+t.Key); err != nil {
 		return nil, nil, err
 	}
-	args := cask.Args{"app": app, "thread": t.Key, "through": t.Time, "at": at}
-	if _, err := s.db.Exec(ctx, `
+	args := cask.Args{"app": app, "thread": t.Key, "through": t.Time, "at": at, "user": user}
+	if user == "" {
+		if _, err := s.db.Exec(ctx, `
 		INSERT INTO closed_threads (app_id, thread, through, closed_at) VALUES (@app, @thread, @through, @at)
 		ON CONFLICT (app_id, thread) DO UPDATE SET through = GREATEST(closed_threads.through, EXCLUDED.through), closed_at = EXCLUDED.closed_at`, args); err != nil {
-		return nil, nil, err
+			return nil, nil, err
+		}
 	}
-	const round = "app_id = @app AND thread = @thread AND thread_at <= @through"
+	round := "app_id = @app AND thread = @thread AND thread_at <= @through"
+	if user != "" {
+		round += " AND user_id = @user"
+	}
 	// This waits for the items being added to inboxes, and those added later
 	// find the time over: see OpenDelivery.
 	if _, err := s.db.Exec(ctx, "UPDATE notifications SET expires_at = @at WHERE "+round+" AND (expires_at IS NULL OR expires_at > @at)", args); err != nil {
@@ -60,6 +67,40 @@ func (s *Store) CloseThread(ctx context.Context, app string, t notify.Thread, at
 		}
 	}
 	return ns, items, nil
+}
+
+// OverdueThreads returns up to limit rounds whose time was over at at and that
+// inboxes still show as open.
+func (s *Store) OverdueThreads(ctx context.Context, at time.Time, limit int) ([]notifications.Ask, error) {
+	return s.asks(ctx, `
+		SELECT n.app_id, n.thread, max(n.thread_at) AS thread_at, '' AS organization_id, '' AS user_id
+		FROM inbox_items i JOIN notifications n ON n.id = i.notification_id
+		WHERE i.expires_at <= @at AND i.closed_at IS NULL AND n.thread <> '' GROUP BY n.app_id, n.thread LIMIT @limit`,
+		cask.Args{"at": at, "limit": limit})
+}
+
+// RestrictedAsks returns whom the notifications ask that are open at at and
+// that only the credential managers of an organization may see.
+func (s *Store) RestrictedAsks(ctx context.Context, at time.Time) ([]notifications.Ask, error) {
+	return s.asks(ctx, `
+		SELECT app_id, thread, max(thread_at) AS thread_at, organization_id, user_id FROM notifications
+		WHERE organization_id <> '' AND expires_at > @at AND thread <> '' GROUP BY app_id, organization_id, user_id, thread
+		ORDER BY app_id, organization_id, user_id, thread`, cask.Args{"at": at})
+}
+
+func (s *Store) asks(ctx context.Context, query string, args cask.Args) ([]notifications.Ask, error) {
+	rows, err := s.db.List[struct {
+		App          string    `db:"app_id"`
+		Thread       string    `db:"thread"`
+		ThreadAt     time.Time `db:"thread_at"`
+		Organization string    `db:"organization_id"`
+		User         string    `db:"user_id"`
+	}](ctx, query, args)
+	out := make([]notifications.Ask, len(rows))
+	for i, r := range rows {
+		out[i] = notifications.Ask{App: r.App, User: r.User, Organization: r.Organization, Thread: notify.Thread{Key: r.Thread, Time: r.ThreadAt.UTC()}}
+	}
+	return out, err
 }
 
 // CloseInboxItem saves the words and the outcome of a closed item.

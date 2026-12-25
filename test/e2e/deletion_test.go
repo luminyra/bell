@@ -3,10 +3,12 @@
 package e2e
 
 import (
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -107,6 +109,81 @@ func (e *env) mentions(words ...string) map[string]int {
 	return out
 }
 
+// gate holds back whoever has done op, such as "AFTER UPDATE", to a row of
+// table, before they commit, until it is opened.
+func (e *env) gate(op, table string) (open func()) {
+	e.t.Helper()
+	conn, err := e.db.Conn(e.t.Context())
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	for _, q := range []string{
+		"CREATE FUNCTION gate() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN PERFORM pg_advisory_xact_lock(hashtext(current_schema())); RETURN NEW; END'",
+		"CREATE TRIGGER gate " + op + " ON " + table + " FOR EACH ROW EXECUTE FUNCTION gate()",
+		"SELECT pg_advisory_lock(hashtext(current_schema()))",
+	} {
+		if _, err := conn.ExecContext(e.t.Context(), q); err != nil {
+			e.t.Fatal(err)
+		}
+	}
+	return func() {
+		e.t.Helper()
+		if _, err := conn.ExecContext(e.t.Context(), "SELECT pg_advisory_unlock(hashtext(current_schema()))"); err != nil {
+			e.t.Fatal(err)
+		}
+		if err := conn.Close(); err != nil {
+			e.t.Fatal(err)
+		}
+	}
+}
+
+// waiting waits until a statement with words waits for a lock.
+func (e *env) waiting(words string) {
+	e.t.Helper()
+	eventually(e.t, words+" waits", func() bool {
+		return e.count("pg_stat_activity WHERE wait_event_type = 'Lock' AND pid <> pg_backend_pid() AND strpos(query, $1) > 0", words) > 0
+	})
+}
+
+// TestDeletedWhileReading deletes a user while they mark an item read: the
+// webhook about that goes, too.
+func TestDeletedWhileReading(t *testing.T) {
+	secret := hail.NewSecret()
+	e := startWith(t, `[ward.webhook]
+secrets = ["`+secret.Encode()+`"]
+`)
+	e.user("usr-gone", wardtest.User{})
+	n, _, err := e.client.Send(t.Context(), bellsdk.Message{UserID: "usr-gone", Template: "order.shipped", Data: map[string]string{"order": "A"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e.settled(n.GetId())
+	e.hook.mu.Lock()
+	e.hook.fail = true
+	e.hook.mu.Unlock()
+
+	open := e.gate("AFTER UPDATE", "inbox_items")
+	var wg sync.WaitGroup
+	wg.Go(func() {
+		if _, err := e.client.MarkAllRead(t.Context(), "usr-gone", time.Time{}); err != nil {
+			t.Errorf("marking read: %v", err)
+		}
+	})
+	e.waiting("UPDATE inbox_items SET read_at")
+	wg.Go(func() {
+		data := wardevent.UserData{AppID: appID, UserID: "usr-gone", User: wardevent.User{UserID: "usr-gone"}}
+		if code := e.postHook("/hooks/ward", "evt_1", map[string]any{"type": "user.deleted", "timestamp": time.Now(), "data": data}, secret); code != http.StatusNoContent {
+			t.Errorf("deletion: %d", code)
+		}
+	})
+	e.waiting("DELETE FROM inbox_items")
+	open()
+	wg.Wait()
+	if left := e.mentions("usr-gone"); len(left) != 0 {
+		t.Errorf("left of the user: %v", left)
+	}
+}
+
 // TestDeletedUser deletes a user in ward, and checks that bell keeps nothing
 // that names them, sends nothing more to them and takes nothing new.
 func TestDeletedUser(t *testing.T) {
@@ -151,6 +228,22 @@ app_secrets = { blog = ["`+blog.Encode()+`"] }
 		// webhook waits at an endpoint that is down.
 		e.mail.fail(u.email, resil.Stop(errors.New("no mailbox "+u.email)))
 		e.settled(send(bellsdk.Message{UserID: u.id, Template: "order.shipped", Channels: email}))
+		// One that is sent at the second attempt, whose first the outbox
+		// still tells of.
+		e.mail.fail(u.email, errors.New("later "+u.email))
+		e.settled(send(bellsdk.Message{UserID: u.id, Template: "order.shipped", Channels: email}))
+		for _, address := range []string{strings.ToUpper(u.email), u.phone} {
+			if _, err := e.db.ExecContext(ctx, "INSERT INTO test_sends (app_id, request_id, digest, state, error, created_at) VALUES ($1, $2, 'd', 'failed', $3, now())",
+				appID, rand.Text(), "no mailbox "+address); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if n := e.count("bell_outbox WHERE last_error <> ''"); n < 2 {
+		t.Errorf("%d errors in the outbox", n)
+	}
+	if n := e.count("bell_outbox WHERE strpos(last_error, 'example.com') > 0"); n != 0 {
+		t.Errorf("%d addresses in the outbox", n)
 	}
 	e.hook.mu.Lock()
 	e.hook.fail = true
@@ -160,7 +253,7 @@ app_secrets = { blog = ["`+blog.Encode()+`"] }
 	}
 	words := []string{"usr-gone", "gone@example.com", "+15550007777"}
 	before := e.mentions(words...)
-	for _, table := range []string{"notifications", "deliveries", "inbox_items", "preferences", "bell_webhooks", "bell_events"} {
+	for _, table := range []string{"notifications", "deliveries", "inbox_items", "preferences", "bell_webhooks", "bell_events", "test_sends"} {
 		if before[table] == 0 {
 			t.Errorf("nothing of the user in %s to begin with: %v", table, before)
 		}
@@ -194,7 +287,8 @@ app_secrets = { blog = ["`+blog.Encode()+`"] }
 		t.Errorf("left of the user: %v", left)
 	}
 	if after := e.mentions("usr-stays", "stays@example.com"); after["notifications"] != stays["notifications"] || after["inbox_items"] != stays["inbox_items"] ||
-		after["preferences"] != stays["preferences"] || after["deliveries"] != stays["deliveries"] || after["bell_webhooks"] != stays["bell_webhooks"] {
+		after["preferences"] != stays["preferences"] || after["deliveries"] != stays["deliveries"] || after["bell_webhooks"] != stays["bell_webhooks"] ||
+		after["test_sends"] != stays["test_sends"] || stays["test_sends"] != 1 {
 		t.Errorf("left of another user: %v, was %v", after, stays)
 	}
 	if code := e.postHook("/hooks/ward", "evt_1", map[string]any{"type": "user.deleted", "timestamp": time.Now(), "data": gone}, secret); code != http.StatusNoContent {

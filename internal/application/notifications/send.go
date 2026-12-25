@@ -37,6 +37,9 @@ type Draft struct {
 	ExpireTime     time.Time
 	// Thread is what the notification asks for, until CloseThread closes it.
 	Thread notify.Thread
+	// Organization limits it to those who manage the credentials of one: see
+	// notify.Notification.
+	Organization string
 }
 
 // SendNotification accepts a notification of App. A draft whose
@@ -154,7 +157,7 @@ func (h sendNotification) Handle(ctx context.Context, c SendNotification) (Sent,
 	n := notify.Notification{
 		ID: newID(), App: c.App, Recipient: d.Recipient, Template: t.Name, TemplateVersion: live.Version, Category: t.Category, Data: d.Data,
 		Channels: distinct(d.Channels), Locale: d.Locale, IdempotencyKey: d.IdempotencyKey,
-		State: notify.NotificationAccepted, CreateTime: s.now(), ExpireTime: d.ExpireTime.UTC(), Thread: d.Thread,
+		State: notify.NotificationAccepted, CreateTime: s.now(), ExpireTime: d.ExpireTime.UTC(), Thread: d.Thread, Organization: d.Organization,
 	}
 	n, duplicate, err := s.Store.CreateNotification(ctx, n)
 	if err != nil || duplicate {

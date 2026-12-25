@@ -45,6 +45,10 @@ func (contactHook) WeChatOpenID(context.Context, string, string, string) (string
 	return "", nil
 }
 
+func (contactHook) ManagesCredentials(context.Context, string, string, string) (bool, error) {
+	return true, nil
+}
+
 func (h contactHook) Contact(context.Context, string, string) (notifications.Contact, error) {
 	h.do()
 	return notifications.Contact{Found: true, Email: "u@example.com"}, nil
@@ -304,7 +308,7 @@ func TestCloseThread(t *testing.T) {
 		}
 		// An approval may be taken back; nothing else changes any more.
 		for _, x := range []struct{ outcome, want notify.Outcome }{
-			{notify.Lapsed, notify.Approved}, {notify.Denied, notify.Denied}, {notify.Approved, notify.Denied},
+			{notify.Lapsed, notify.Approved}, {notify.Canceled, notify.Approved}, {notify.Denied, notify.Denied}, {notify.Approved, notify.Denied},
 		} {
 			if err := s.CloseThread(ctx, closing(at.Add(time.Second), x.outcome)); err != nil {
 				t.Fatal(err)

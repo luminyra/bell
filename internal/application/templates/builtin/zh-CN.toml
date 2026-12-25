@@ -98,6 +98,14 @@ body = "使用凭据「{credential}」。逾期无人处理，申请已作废。
 title = "已重新申请：{action}"
 body = "使用凭据「{credential}」。这条申请已被新的申请取代。"
 
+[coffer.todo.canceled.inbox]
+title = "已取消：{action}"
+body = "使用凭据「{credential}」。申请已撤销，无需再处理。"
+
+[coffer.todo.withdrawn.inbox]
+title = "不再由你审批：{action}"
+body = "使用凭据「{credential}」。你已不再管理该组织的凭据。"
+
 # coffer 的审批结果，发给申请人。
 
 [coffer.approval.approved.email]

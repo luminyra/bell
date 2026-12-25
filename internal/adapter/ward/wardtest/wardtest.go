@@ -8,6 +8,7 @@ import (
 	"net"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 
@@ -188,7 +189,7 @@ func (s *Server) ListMembers(ctx context.Context, r *accessv1.ListMembersRequest
 	return out, nil
 }
 
-// GetAccess serves the roles of a user in the app.
+// GetAccess serves the roles of a user in the app and its organizations.
 func (s *Server) GetAccess(ctx context.Context, r *accessv1.GetAccessRequest) (*accessv1.Access, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -196,7 +197,16 @@ func (s *Server) GetAccess(ctx context.Context, r *accessv1.GetAccessRequest) (*
 	if err != nil {
 		return nil, err
 	}
-	return &accessv1.Access{Roles: s.users[app+"/"+r.GetUserId()].Roles}, nil
+	out := &accessv1.Access{Roles: s.users[app+"/"+r.GetUserId()].Roles}
+	for key, members := range s.members {
+		organization, ok := strings.CutPrefix(key, app+"/")
+		for _, m := range members {
+			if ok && m.UserID == r.GetUserId() {
+				out.Organizations = append(out.Organizations, &accessv1.Membership{Organization: &accessv1.Organization{OrganizationId: organization}, Roles: m.Roles})
+			}
+		}
+	}
+	return out, nil
 }
 
 // ListPushTargets serves the targets of a user.

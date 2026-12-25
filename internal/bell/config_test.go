@@ -49,7 +49,7 @@ func TestLoad(t *testing.T) {
 	if tl := cfg.Till; tl.Enabled || tl.Stream != "TILL_EVENTS" || tl.SubjectPrefix != "till.events" || tl.Group != "bell" || tl.Concurrency != 4 {
 		t.Errorf("till defaults: %+v", tl)
 	}
-	if k := cfg.Coffer; k.Enabled || k.Stream != "COFFER_EVENTS" || k.SubjectPrefix != "coffer.events" || k.Group != "bell" || k.Concurrency != 4 {
+	if k := cfg.Coffer; k.Enabled || k.Stream != "COFFER_EVENTS" || k.SubjectPrefix != "coffer.events" || k.Group != "bell" || k.Concurrency != 4 || k.CheckEvery != time.Minute {
 		t.Errorf("coffer defaults: %+v", k)
 	}
 	if w := cfg.Ward; w.Events != (WardEvents{Stream: "WARD_EVENTS", SubjectPrefix: "ward.events", Group: "bell"}) || w.Webhook.Path != "/hooks/ward" || cfg.hearsDeletions() {
@@ -261,6 +261,7 @@ events = { enabled = true }
 		"coffer stream":     {minimal + `coffer = { enabled = true, stream = "a.b" }` + "\n", "coffer.stream"},
 		"coffer group":      {minimal + `coffer = { enabled = true, group = "*" }` + "\n", "coffer.group"},
 		"coffer at once":    {minimal + `coffer = { enabled = true, concurrency = 0 }` + "\n", "coffer.concurrency"},
+		"coffer checks":     {minimal + `coffer = { check_every = "0s" }` + "\n", "coffer.check_every"},
 		"ward stream":       {minimal + `ward = { events = { enabled = true, stream = "a b" } }` + "\n", "ward.events.stream"},
 		"ward group":        {minimal + `ward = { events = { enabled = true, group = "" } }` + "\n", "ward.events.group"},
 		"ward path":         {minimal + `ward = { webhook = { path = "hooks" } }` + "\n", "ward.webhook.path"},

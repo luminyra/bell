@@ -51,6 +51,11 @@ func TestDeletions(t *testing.T) {
 	if !slices.Equal(e.got, want) {
 		t.Errorf("deleted: %+v", e.got)
 	}
+	// Nor may the address be theirs: someone else's notifications would go.
+	user.User.EmailVerified, user.User.PhoneVerified = false, true
+	if err := handle(event.UserDeleted, user); err != nil || e.got[2] != (notifications.DeletedUser{App: "shop", ID: "u", Phone: "+15550001111", Time: at}) {
+		t.Errorf("deleted: %+v %v", e.got[2], err)
+	}
 	e.err = errors.New("the database is away")
 	if err := handle(event.UserDeleted, user); !errors.Is(err, e.err) {
 		t.Errorf("a failure: %v", err)

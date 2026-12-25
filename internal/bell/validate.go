@@ -349,10 +349,13 @@ func (t Till) validate() error {
 }
 
 func (k Coffer) validate() error {
-	if !k.Enabled {
-		return nil
-	}
 	var p veto.Collector
+	if k.CheckEvery <= 0 {
+		p.Addf("check_every", "must be positive")
+	}
+	if !k.Enabled {
+		return p.Err()
+	}
 	consumer(&p, "", k.SubjectPrefix, k.Stream, k.Group)
 	if k.Concurrency < 1 {
 		p.Addf("concurrency", "must be positive")

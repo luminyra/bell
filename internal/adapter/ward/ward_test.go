@@ -67,8 +67,24 @@ func TestCredentialAdmins(t *testing.T) {
 			t.Errorf("%+v: %v %v %v", x, got, known, err)
 		}
 	}
+	// Each of them alone, as before a delivery.
+	for _, x := range []struct {
+		app, organization, user string
+		want                    bool
+	}{
+		{"shop", "org", "ann", true}, {"shop", "org", "bob", false}, {"shop", "org", "bot", false}, {"shop", "org", "cat", false}, {"shop", "org", "dan", true},
+		{"shop", "empty", "ann", false}, {"shop", "gone", "ann", false}, {"shop", "org", "nobody", false},
+		{"blog", "org", "bob", true}, // no secret key
+	} {
+		if got, err := c.ManagesCredentials(t.Context(), x.app, x.organization, x.user); err != nil || got != x.want {
+			t.Errorf("%+v: %v %v", x, got, err)
+		}
+	}
 	fake.Break(true)
 	if _, _, err := c.CredentialAdmins(t.Context(), "shop", "org"); err == nil {
 		t.Error("an answer without ward")
+	}
+	if _, err := c.ManagesCredentials(t.Context(), "shop", "org", "ann"); err == nil {
+		t.Error("an answer about one without ward")
 	}
 }

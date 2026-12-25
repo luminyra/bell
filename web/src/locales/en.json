@@ -102,6 +102,7 @@
     "rate_limited": "Over a rate limit",
     "expired": "Expired before it was sent",
     "country_not_allowed": "Country not allowed",
+    "not_allowed": "The recipient may no longer see it",
     "undelivered": "Reported as not delivered"
   },
   "recipient": {
@@ -480,6 +481,8 @@
     "coffer_todo_denied": "Request in the inbox, once denied",
     "coffer_todo_expired": "Request in the inbox, once expired",
     "coffer_todo_superseded": "Request in the inbox, once asked again",
+    "coffer_todo_canceled": "Request in the inbox, once canceled",
+    "coffer_todo_withdrawn": "Request in the inbox of someone who may no longer decide",
     "ward_sms_code": "Sign-in code",
     "ward_sms_notice": "Security notice"
   },
@@ -540,6 +543,7 @@
     "rate_limited": "Wait for the limit to pass, then send it again.",
     "not_configured": "Set up the channel first.",
     "unknown_user": "Check the user ID that the backend sent.",
+    "not_allowed": "Nothing to do: they left the organization, or no longer manage its credentials.",
     "country_not_allowed": "Add the country to sms_countries if it should be.",
     "undelivered": "Check that the number is in use, then send it again.",
     "expired": "It came too late to be of use."

@@ -49,7 +49,11 @@ func (h giveUp) Handle(ctx context.Context, c GiveUp) (struct{}, error) {
 		if err != nil {
 			return struct{}{}, err
 		}
-		return struct{}{}, s.finish(ctx, n, &d, notify.Failed, notify.ReasonError, c.Cause, c.who)
+		cause := c.Cause
+		if cause == (notSent{Channel: d.Channel}).Error() {
+			cause = "" // the delivery has the error itself.
+		}
+		return struct{}{}, s.finish(ctx, n, &d, notify.Failed, notify.ReasonError, cause, c.who)
 	}
 	return struct{}{}, nil
 }

@@ -76,6 +76,7 @@ func (n *Notices) Handlers() coffersdk.Events {
 			}
 			return n.decided(ctx, log, m, notify.Lapsed, templates.CofferExpired)
 		}),
+		ApprovalCanceled: n.served(n.canceled),
 	}
 }
 
@@ -114,7 +115,7 @@ func (n *Notices) requested(ctx context.Context, log *slog.Logger, m message) er
 		return err
 	}
 	if len(approvers) == 0 {
-		log.WarnContext(ctx, "coffer event dropped: nobody to ask")
+		log.WarnContext(ctx, "coffer event dropped: nobody to ask", slog.String("organization", m.Data.OrganizationID))
 	}
 	for _, user := range approvers {
 		if err := n.send(ctx, log, m, user, templates.CofferRequested, round); err != nil {
@@ -126,21 +127,20 @@ func (n *Notices) requested(ctx context.Context, log *slog.Logger, m message) er
 
 // approvers returns whom to ask. The event names only the grantor, whose
 // grant lets the caller ask; coffer lets every credential manager of the
-// organization decide, so ward is asked for them. A credential of a person's
-// own is theirs to decide about, and they are the grantor.
+// organization decide, so ward is asked for them, and its answer is all that
+// counts: a grantor who is none of them may not see what is asked. Only when
+// ward cannot be asked is it the grantor. A credential of a person's own is
+// theirs to decide about, and they are the grantor.
 func (n *Notices) approvers(ctx context.Context, log *slog.Logger, d event.ApprovalData) ([]string, error) {
 	if d.OrganizationID != "" {
 		admins, known, err := n.Approvers.CredentialAdmins(ctx, d.AppID, d.OrganizationID)
 		switch {
 		case err != nil:
 			return nil, fmt.Errorf("who may approve: %w", err)
-		case len(admins) > 0:
-			return admins, nil
 		case known:
-			log.WarnContext(ctx, "ward knows no credential manager of the organization; only the grantor is asked", slog.String("organization", d.OrganizationID))
-		default:
-			log.DebugContext(ctx, "the app has no secret_key to ask ward with; only the grantor is asked")
+			return admins, nil
 		}
+		log.DebugContext(ctx, "the app has no secret_key to ask ward with; only the grantor is asked")
 	}
 	if d.GrantorID == "" {
 		return nil, nil
@@ -161,6 +161,16 @@ func (n *Notices) decided(ctx context.Context, log *slog.Logger, m message, outc
 	return n.send(ctx, log, m, user, t, notify.Thread{})
 }
 
+// canceled closes what those who could decide were asked. The request went
+// with whom it was for, so there is nobody to tell.
+func (n *Notices) canceled(ctx context.Context, _ *slog.Logger, m message) error {
+	outcome := notify.Canceled
+	if m.Data.DeciderID != "" {
+		outcome = notify.Approved // whichever event comes first.
+	}
+	return n.close(ctx, m.Data.AppID, thread(m.Data), outcome)
+}
+
 // asker returns the person whom a request is for: the owner of the machine
 // that asked, or the account that did. A machine that an organization owns
 // has nobody.
@@ -176,8 +186,8 @@ func thread(d event.ApprovalData) notify.Thread {
 	return notify.Thread{Key: "coffer:" + d.InvocationID, Time: d.RequestTime}
 }
 
-// todo names the template that words an inbox item once it is settled.
-func todo(o notify.Outcome) string {
+// Todo names the template that words an inbox item once it is settled.
+func Todo(o notify.Outcome) string {
 	switch o {
 	case notify.Approved:
 		return templates.CofferTodoApproved.Name
@@ -185,12 +195,16 @@ func todo(o notify.Outcome) string {
 		return templates.CofferTodoDenied.Name
 	case notify.Superseded:
 		return templates.CofferTodoSuperseded.Name
+	case notify.Canceled:
+		return templates.CofferTodoCanceled.Name
+	case notify.Withdrawn:
+		return templates.CofferTodoWithdrawn.Name
 	}
 	return templates.CofferTodoExpired.Name
 }
 
 func (n *Notices) close(ctx context.Context, app string, t notify.Thread, o notify.Outcome) error {
-	return n.Service.CloseThread(ctx, notifications.CloseThread{App: app, Thread: t, Outcome: o, Words: todo})
+	return n.Service.CloseThread(ctx, notifications.CloseThread{App: app, Thread: t, Outcome: o, Words: Todo})
 }
 
 // send accepts the notification of one event to one user, once. What can
@@ -206,7 +220,7 @@ func (n *Notices) send(ctx context.Context, log *slog.Logger, m message, user st
 		},
 	}
 	if round.Key != "" {
-		draft.ExpireTime = d.ExpireTime
+		draft.ExpireTime, draft.Organization = d.ExpireTime, d.OrganizationID
 	}
 	_, _, err := n.Service.Send(ctx, d.AppID, draft)
 	switch {

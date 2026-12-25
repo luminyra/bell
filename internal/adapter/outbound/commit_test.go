@@ -27,6 +27,10 @@ import (
 
 type directory struct{}
 
+func (directory) ManagesCredentials(context.Context, string, string, string) (bool, error) {
+	return true, nil
+}
+
 func (directory) WeChatOpenID(context.Context, string, string, string) (string, error) {
 	return "", nil
 }

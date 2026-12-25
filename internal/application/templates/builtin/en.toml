@@ -101,6 +101,14 @@ body = "With the credential {credential}. Nobody decided in time, and the reques
 title = "Asked again: {action}"
 body = "With the credential {credential}. A newer request takes the place of this one."
 
+[coffer.todo.canceled.inbox]
+title = "Canceled: {action}"
+body = "With the credential {credential}. The request is gone, and nothing is left to do here."
+
+[coffer.todo.withdrawn.inbox]
+title = "No longer yours to decide: {action}"
+body = "With the credential {credential}. You no longer manage the credentials of this organization."
+
 # coffer's approvals, to whom the request is for.
 
 [coffer.approval.approved.email]
