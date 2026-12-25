@@ -51,8 +51,15 @@ type Store interface {
 	ThreadClosed(ctx context.Context, app string, t notify.Thread) (bool, error)
 	// CloseThread closes the round of t and those before it at at, in the
 	// transaction of ctx: their notifications expire. It returns those, and
-	// their inbox items as they were.
-	CloseThread(ctx context.Context, app string, t notify.Thread, at time.Time) ([]notify.Notification, []notify.InboxItem, error)
+	// their inbox items as they were. With a user it closes the round for
+	// them alone.
+	CloseThread(ctx context.Context, app string, t notify.Thread, user string, at time.Time) ([]notify.Notification, []notify.InboxItem, error)
+	// OverdueThreads returns up to limit rounds whose time was over at at
+	// and that inboxes still show as open, each up to its latest.
+	OverdueThreads(ctx context.Context, at time.Time, limit int) ([]Ask, error)
+	// RestrictedAsks returns the open rounds at at, by user, that only the
+	// credential managers of an organization may see.
+	RestrictedAsks(ctx context.Context, at time.Time) ([]Ask, error)
 	// CloseInboxItem saves the words and the outcome of a closed item.
 	CloseInboxItem(ctx context.Context, item notify.InboxItem) error
 	// ByIdempotencyKey returns the notification of app that key names, with
@@ -153,6 +160,10 @@ type Directory interface {
 	// WeChatOpenID returns the openid of user for the Official Account whose
 	// AppID is account, or "" when ward has none.
 	WeChatOpenID(ctx context.Context, app, user, account string) (string, error)
+	// ManagesCredentials reports whether user manages the credentials of an
+	// organization of app. It takes everyone to when bell may not ask ward
+	// about app.
+	ManagesCredentials(ctx context.Context, app, organization, user string) (bool, error)
 }
 
 // Senders send on each channel but the inbox. Their errors match ErrRefused

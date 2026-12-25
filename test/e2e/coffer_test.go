@@ -47,31 +47,132 @@ func (e *env) titled(user string, titles ...string) []inboxItem {
 	return items
 }
 
+// cofferEvents returns a function that publishes as coffer does.
+func (e *env) cofferEvents() func(id string, typ event.Type, d event.ApprovalData) {
+	e.t.Helper()
+	js, err := jetstream.New(e.nc)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	if _, err := js.CreateStream(e.t.Context(), jetstream.StreamConfig{Name: "COFFER_EVENTS", Subjects: []string{"coffer.events.>"}}); err != nil {
+		e.t.Fatal(err)
+	}
+	pub := dovenats.NewPublisher(js)
+	return func(id string, typ event.Type, d event.ApprovalData) {
+		e.t.Helper()
+		body, err := json.Marshal(event.Message[event.ApprovalData]{Type: typ, Timestamp: time.Now(), Data: d})
+		if err != nil {
+			e.t.Fatal(err)
+		}
+		if err := pub.Publish(e.t.Context(), dove.Message{ID: id, Key: d.InvocationID, Topic: event.Subject("", d.AppID, typ), Payload: body}); err != nil {
+			e.t.Fatal(err)
+		}
+	}
+}
+
+// TestCofferTodosClose follows what closes a request in an inbox besides a
+// decision: it is canceled, its time is over and no event says so, or who was
+// asked may no longer decide.
+func TestCofferTodosClose(t *testing.T) {
+	e := startWith(t, `[coffer]
+enabled = true
+check_every = "100ms"
+`)
+	publish := e.cofferEvents()
+	admin := []string{"credential_admin"}
+	e.user("ann", wardtest.User{Email: "ann@example.com", EmailVerified: true})
+	e.user("liu", wardtest.User{Email: "liu@example.com", EmailVerified: true}, "tok-liu")
+	e.user("grantor", wardtest.User{Email: "grantor@example.com", EmailVerified: true})
+	e.ward.SetOrganization(appID, "org_1", wardtest.Member{UserID: "ann", Roles: admin}, wardtest.Member{UserID: "liu", Roles: admin}, wardtest.Member{UserID: "grantor"})
+	now := time.Now().UTC()
+	d := event.ApprovalData{
+		AppID: appID, UserID: "machine_7", OwnerID: "owner", OrganizationID: "org_1", InvocationID: "inv-1", Action: "x.y",
+		Effect: event.Write, CredentialID: "cred-1", CredentialName: "Release bot", GrantorID: "grantor", RequestTime: now, ExpireTime: now.Add(time.Hour),
+	}
+
+	publish("req-1", event.ApprovalRequested, d)
+	e.titled("ann", "Approval needed: x.y")
+	e.titled("liu", "Approval needed: x.y")
+	e.mail.next(t)
+	e.mail.next(t)
+	publish("gone-1", event.ApprovalCanceled, d)
+	if it := e.titled("ann", "Canceled: x.y")[0]; it.Outcome != "canceled" || it.CloseTime == nil {
+		t.Errorf("canceled: %+v", it)
+	}
+	e.titled("liu", "Canceled: x.y")
+	e.mail.none(t)
+
+	// liu has quiet hours and leaves the organization: the push that waited
+	// for the end of those does not go, and the request closes for them.
+	if code := e.call(http.MethodPut, "/v1/preferences", e.token("liu"), map[string]any{
+		"timeZone": "UTC", "quietHours": map[string]string{"start": now.Add(-time.Hour).Format("15:04"), "end": now.Add(2 * time.Hour).Format("15:04")},
+	}, nil); code != http.StatusOK {
+		t.Fatalf("preferences: %d", code)
+	}
+	d.InvocationID, d.ExpireTime = "inv-2", now.Add(4*time.Hour)
+	e.push.drain()
+	publish("req-2", event.ApprovalRequested, d)
+	e.titled("liu", "Approval needed: x.y", "Canceled: x.y")
+	e.titled("ann", "Approval needed: x.y", "Canceled: x.y")
+	e.ward.SetOrganization(appID, "org_1", wardtest.Member{UserID: "ann", Roles: admin}, wardtest.Member{UserID: "liu"}, wardtest.Member{UserID: "grantor"})
+	if it := e.titled("liu", "No longer yours to decide: x.y", "Canceled: x.y")[0]; it.Outcome != "withdrawn" {
+		t.Errorf("withdrawn: %+v", it)
+	}
+	e.titled("ann", "Approval needed: x.y", "Canceled: x.y")
+	if n := e.count("deliveries d JOIN notifications n ON n.id = d.notification_id WHERE n.user_id = 'liu' AND n.thread = 'coffer:inv-2' AND d.channel = 'push' AND d.state = 'pending' AND n.expires_at <= now()"); n != 1 {
+		t.Errorf("%d pushes wait for the end of the quiet hours without being void", n)
+	}
+	e.push.none(t)
+
+	// Nobody is left who may decide: the grantor is not told instead.
+	e.mail.drain()
+	e.ward.SetOrganization(appID, "org_1", wardtest.Member{UserID: "grantor"})
+	d.InvocationID = "inv-3"
+	publish("req-3", event.ApprovalRequested, d)
+	eventually(t, "nobody to ask", func() bool { return strings.Contains(e.log.String(), "nobody to ask") })
+	e.titled("ann", "No longer yours to decide: x.y", "Canceled: x.y")
+	e.mail.none(t)
+	e.titled("grantor")
+
+	// The time is over, and coffer never says so.
+	e.ward.SetOrganization(appID, "org_1", wardtest.Member{UserID: "ann", Roles: admin})
+	d.InvocationID, d.ExpireTime = "inv-4", time.Now().Add(3*time.Second)
+	publish("req-4", event.ApprovalRequested, d)
+	e.titled("ann", "Approval needed: x.y", "No longer yours to decide: x.y", "Canceled: x.y")
+	if it := e.titled("ann", "Expired: x.y", "No longer yours to decide: x.y", "Canceled: x.y")[0]; it.Outcome != "expired" {
+		t.Errorf("overdue: %+v", it)
+	}
+}
+
+// TestCofferDecidedWhileDelivered has a request denied while it is being put
+// in an inbox: the item must not stay open.
+func TestCofferDecidedWhileDelivered(t *testing.T) {
+	e := startWith(t, `[coffer]
+enabled = true
+`)
+	publish := e.cofferEvents()
+	e.user("ann", wardtest.User{})
+	e.ward.SetOrganization(appID, "org_1", wardtest.Member{UserID: "ann", Roles: []string{"credential_admin"}})
+	now := time.Now().UTC()
+	d := event.ApprovalData{AppID: appID, UserID: "machine_7", OrganizationID: "org_1", InvocationID: "inv-1", Action: "x.y", Effect: event.Read,
+		CredentialID: "cred-1", CredentialName: "Bot", GrantorID: "ann", RequestTime: now, ExpireTime: now.Add(time.Hour)}
+	open := e.gate("BEFORE INSERT", "inbox_items")
+	publish("req-1", event.ApprovalRequested, d)
+	e.waiting("INSERT INTO inbox_items")
+	d.DeciderID = "ann"
+	publish("no-1", event.ApprovalDenied, d)
+	e.waiting("UPDATE notifications SET expires_at")
+	open()
+	e.titled("ann", "Denied: x.y")
+}
+
 // TestCoffer publishes coffer's events as coffer does, and follows what
 // those who may approve and the owner of the agent are told.
 func TestCoffer(t *testing.T) {
 	e := startWith(t, `[coffer]
 enabled = true
 `)
-	ctx := t.Context()
-	js, err := jetstream.New(e.nc)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := js.CreateStream(ctx, jetstream.StreamConfig{Name: "COFFER_EVENTS", Subjects: []string{"coffer.events.>"}}); err != nil {
-		t.Fatal(err)
-	}
-	pub := dovenats.NewPublisher(js)
-	publish := func(id string, typ event.Type, d event.ApprovalData) {
-		t.Helper()
-		body, err := json.Marshal(event.Message[event.ApprovalData]{Type: typ, Timestamp: time.Now(), Data: d})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := pub.Publish(ctx, dove.Message{ID: id, Key: d.InvocationID, Topic: event.Subject("", d.AppID, typ), Payload: body}); err != nil {
-			t.Fatal(err)
-		}
-	}
+	publish := e.cofferEvents()
 
 	e.user("ann", wardtest.User{Email: "ann@example.com", EmailVerified: true}, "tok-ann")
 	e.user("liu", wardtest.User{})

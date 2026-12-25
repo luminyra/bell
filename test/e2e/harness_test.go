@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -78,19 +79,26 @@ type natsServer struct {
 	s    *server.Server
 }
 
-// newNATS returns a server for the test that has not started.
+// newNATS returns a server for the test that has not started. Its port is
+// below those that systems give to clients and to listeners on port 0: while
+// nothing listens on it, one of those might take it.
 func newNATS(t testing.TB) *natsServer {
 	t.Helper()
-	l, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
+	for range 100 {
+		port := 20000 + rand.IntN(10000)
+		l, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
+		if err != nil {
+			continue
+		}
+		if err := l.Close(); err != nil {
+			t.Fatal(err)
+		}
+		n := &natsServer{port: port, dir: t.TempDir()}
+		t.Cleanup(n.stop)
+		return n
 	}
-	n := &natsServer{port: l.Addr().(*net.TCPAddr).Port, dir: t.TempDir()}
-	if err := l.Close(); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(n.stop)
-	return n
+	t.Fatal("no free port")
+	return nil
 }
 
 func (n *natsServer) url() string { return "nats://127.0.0.1:" + strconv.Itoa(n.port) }
@@ -413,7 +421,7 @@ sms_countries = ["+1", "+86"]
 enabled = true
 url = "%[4]s"
 secrets = ["%[5]s"]
-events = ["inbox.created", "delivery.*"]
+events = ["inbox.*", "delivery.*"]
 
 [apps.wecom]
 enabled = true
@@ -707,7 +715,8 @@ func states(n *bellv1.Notification) []string {
 
 func eventually(t testing.TB, what string, ok func() bool) {
 	t.Helper()
-	deadline := time.Now().Add(15 * time.Second)
+	// bell subscribes and publishes again within half a minute of an outage.
+	deadline := time.Now().Add(45 * time.Second)
 	for !ok() {
 		if time.Now().After(deadline) {
 			t.Fatalf("timed out: %s", what)

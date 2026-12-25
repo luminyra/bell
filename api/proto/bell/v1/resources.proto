@@ -133,8 +133,8 @@ message Delivery {
   string address = 4;
   // Why it was skipped or failed, as a lower-case word: opted_out,
   // no_address, no_devices, not_configured, unknown_user,
-  // country_not_allowed, undelivered, rate_limited, expired, refused or
-  // error.
+  // country_not_allowed, not_allowed, undelivered, rate_limited, expired,
+  // refused or error.
   string reason = 5;
   // The last error, when it failed.
   string error = 6;
@@ -172,8 +172,9 @@ message InboxItem {
   // When what the item asked for was settled; unset while it is open. bell
   // has then reworded title and body to say so.
   google.protobuf.Timestamp close_time = 11;
-  // What came of it, once closed: approved, denied, expired, or superseded
-  // by a newer item. Others may follow.
+  // What came of it, once closed: approved, denied, expired, canceled,
+  // superseded by a newer item, or withdrawn from this user, who may no longer
+  // decide. Others may follow.
   string outcome = 12;
 }
 

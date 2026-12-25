@@ -55,6 +55,8 @@ const eventIcons: Record<BuiltIn, LucideIcon> = {
   "coffer.todo.denied": CircleX,
   "coffer.todo.expired": ClockAlert,
   "coffer.todo.superseded": Undo2,
+  "coffer.todo.canceled": CircleX,
+  "coffer.todo.withdrawn": Undo2,
   "ward.sms.code": ShieldCheck,
   "ward.sms.notice": ShieldCheck,
 };

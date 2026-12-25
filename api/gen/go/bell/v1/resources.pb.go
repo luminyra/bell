@@ -525,8 +525,8 @@ type Delivery struct {
 	Address string `protobuf:"bytes,4,opt,name=address,proto3" json:"address,omitempty"`
 	// Why it was skipped or failed, as a lower-case word: opted_out,
 	// no_address, no_devices, not_configured, unknown_user,
-	// country_not_allowed, undelivered, rate_limited, expired, refused or
-	// error.
+	// country_not_allowed, not_allowed, undelivered, rate_limited, expired,
+	// refused or error.
 	Reason string `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
 	// The last error, when it failed.
 	Error string `protobuf:"bytes,6,opt,name=error,proto3" json:"error,omitempty"`
@@ -688,8 +688,9 @@ type InboxItem struct {
 	// When what the item asked for was settled; unset while it is open. bell
 	// has then reworded title and body to say so.
 	CloseTime *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=close_time,json=closeTime,proto3" json:"close_time,omitempty"`
-	// What came of it, once closed: approved, denied, expired, or superseded
-	// by a newer item. Others may follow.
+	// What came of it, once closed: approved, denied, expired, canceled,
+	// superseded by a newer item, or withdrawn from this user, who may no longer
+	// decide. Others may follow.
 	Outcome       string `protobuf:"bytes,12,opt,name=outcome,proto3" json:"outcome,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

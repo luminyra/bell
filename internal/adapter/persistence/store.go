@@ -47,16 +47,17 @@ type notificationPO struct {
 	ExpiresAt      sql.NullTime   `db:"expires_at"`
 	Thread         string         `db:"thread"`
 	ThreadAt       sql.NullTime   `db:"thread_at"`
+	Organization   string         `db:"organization_id"`
 }
 
-const notificationColumns = "id, app_id, user_id, email, phone, chats, template, template_version, category, data, channels, locale, idempotency_key, state, created_at, expires_at, thread, thread_at"
+const notificationColumns = "id, app_id, user_id, email, phone, chats, template, template_version, category, data, channels, locale, idempotency_key, state, created_at, expires_at, thread, thread_at, organization_id"
 
 func (po notificationPO) domain() (notify.Notification, error) {
 	n := notify.Notification{
 		ID: po.ID, App: po.App, Recipient: notify.Recipient{UserID: po.UserID, Email: po.Email, Phone: po.Phone},
 		Template: po.Template, TemplateVersion: po.Version, Category: po.Category, Locale: po.Locale, IdempotencyKey: po.IdempotencyKey.String,
 		State: notify.State(po.State), CreateTime: po.CreatedAt.UTC(), ExpireTime: utc(po.ExpiresAt),
-		Thread: notify.Thread{Key: po.Thread, Time: utc(po.ThreadAt)},
+		Thread: notify.Thread{Key: po.Thread, Time: utc(po.ThreadAt)}, Organization: po.Organization,
 	}
 	if po.Channels != "" {
 		for c := range strings.SplitSeq(po.Channels, ",") {
@@ -87,7 +88,7 @@ func (s *Store) CreateNotification(ctx context.Context, n notify.Notification) (
 	}
 	result, err := s.db.Exec(ctx, `
 		INSERT INTO notifications (`+notificationColumns+`)
-		VALUES (@id, @app, @user, @email, @phone, @chats::jsonb, @template, @version, @category, @data::jsonb, @channels, @locale, @key, @state, @created, @expires, @thread, @thread_at)
+		VALUES (@id, @app, @user, @email, @phone, @chats::jsonb, @template, @version, @category, @data::jsonb, @channels, @locale, @key, @state, @created, @expires, @thread, @thread_at, @organization)
 		ON CONFLICT (app_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING`,
 		cask.Args{
 			"id": n.ID, "app": n.App, "user": n.Recipient.UserID, "email": n.Recipient.Email, "phone": n.Recipient.Phone,
@@ -95,7 +96,7 @@ func (s *Store) CreateNotification(ctx context.Context, n notify.Notification) (
 			"template": n.Template, "version": n.TemplateVersion, "category": n.Category, "data": string(data), "channels": strings.Join(channels, ","),
 			"locale": n.Locale, "key": sql.NullString{String: n.IdempotencyKey, Valid: n.IdempotencyKey != ""},
 			"state": string(n.State), "created": n.CreateTime, "expires": nullTime(n.ExpireTime),
-			"thread": n.Thread.Key, "thread_at": nullTime(n.Thread.Time),
+			"thread": n.Thread.Key, "thread_at": nullTime(n.Thread.Time), "organization": n.Organization,
 		})
 	if err != nil {
 		return n, false, err

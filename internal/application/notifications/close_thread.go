@@ -12,10 +12,12 @@ import (
 // CloseThread closes the round of Thread, which ended in Outcome, and those
 // before it, which it supersedes. Nothing more of their notifications is
 // sent, one that comes late is refused, and their inbox items say what came
-// of them, in the words that Words names a template of for each outcome.
+// of them, in the words that Words names a template of for each outcome. With
+// User it closes the round for them alone, and it stays open for others.
 type CloseThread struct {
 	App     string
 	Thread  notify.Thread
+	User    string
 	Outcome notify.Outcome
 	Words   func(notify.Outcome) string
 }
@@ -32,7 +34,7 @@ type closeThread struct{ s *Service }
 
 func (h closeThread) Handle(ctx context.Context, c CloseThread) (struct{}, error) {
 	s, now, thread := h.s, h.s.now(), c.Thread.Round()
-	ns, items, err := s.Store.CloseThread(ctx, c.App, thread, now)
+	ns, items, err := s.Store.CloseThread(ctx, c.App, thread, c.User, now)
 	if err != nil {
 		return struct{}{}, err
 	}

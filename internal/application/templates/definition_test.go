@@ -87,7 +87,7 @@ func TestDefinitions(t *testing.T) {
 		t.Fatal(err)
 	}
 	all := s.Definitions()
-	if len(all) != 17 {
+	if len(all) != 19 {
 		t.Errorf("%d templates", len(all))
 	}
 	d := all["order.shipped"]

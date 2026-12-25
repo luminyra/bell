@@ -62,6 +62,17 @@ func (h deliverNotification) deliver(ctx context.Context, id string) error {
 	if n.Expired(s.now()) {
 		return finish(notify.Expired, notify.ReasonExpired, "")
 	}
+	if n.Organization != "" {
+		// Quiet hours, or attempts that failed, may have held it back while
+		// its recipient lost the right to see it.
+		may, err := s.Directory.ManagesCredentials(ctx, n.App, n.Organization, n.Recipient.UserID)
+		if err != nil {
+			return err
+		}
+		if !may {
+			return finish(notify.Skipped, notify.ReasonNotAllowed, "")
+		}
+	}
 	recipientKey := d.Address
 	if d.Channel.NeedsUser() || recipientKey == "" {
 		recipientKey = n.Recipient.UserID
@@ -99,10 +110,22 @@ func (h deliverNotification) deliver(ctx context.Context, id string) error {
 		return finish(notify.Failed, notify.ReasonRefused, err.Error())
 	}
 	if _, saveErr := s.useCases().recordAttempt.Handle(ctx, RecordAttempt{Delivery: d, Cause: err.Error()}); saveErr != nil {
-		return errors.Join(err, saveErr)
+		return errors.Join(notSent{d.Channel, err}, saveErr)
 	}
-	return err
+	return notSent{d.Channel, err}
 }
+
+// notSent is a failure to send on a channel that may pass, whose delivery has
+// the error Err. Its own text leaves that out: the relay writes it to its
+// outbox and to the log, and a provider's words may repeat the address, or
+// the token of a device.
+type notSent struct {
+	Channel notify.Channel
+	Err     error
+}
+
+func (e notSent) Error() string { return string(e.Channel) + ": not sent; the delivery has the error" }
+func (e notSent) Unwrap() error { return e.Err }
 
 // send sends d on its channel and sets its provider ID.
 func (h deliverNotification) send(ctx context.Context, n notify.Notification, t templates.Template, d *notify.Delivery, c templates.Content) error {

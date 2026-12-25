@@ -95,8 +95,9 @@ type InboxItemData struct {
 	// decision; zero for one that asks for nothing.
 	ExpireTime time.Time `json:"expireTime,omitzero"`
 	// CloseTime is when what it asked for was settled, and Outcome what came
-	// of it: approved, denied, expired or superseded, by a newer item. Both
-	// are empty while the item is open.
+	// of it: approved, denied, expired, canceled, superseded, by a newer item,
+	// or withdrawn, from a user who may no longer decide. Both are empty while
+	// the item is open.
 	CloseTime time.Time `json:"closeTime,omitzero"`
 	Outcome   string    `json:"outcome,omitempty"`
 	// ReadTime is when the user read it; zero while unread.
@@ -137,7 +138,7 @@ type DeliveryData struct {
 	State string `json:"state"`
 	// Reason says why it failed or was skipped: opted_out, no_address,
 	// no_devices, not_configured, unknown_user, country_not_allowed,
-	// refused, error, rate_limited or expired.
+	// not_allowed, refused, error, rate_limited or expired.
 	Reason string `json:"reason,omitempty"`
 	// FallbackOf is the delivery this one stands in for.
 	FallbackOf string `json:"fallbackOf,omitempty"`

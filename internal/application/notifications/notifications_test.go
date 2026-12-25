@@ -69,6 +69,15 @@ type directory struct {
 	t       *testing.T
 	err     error
 	contact *notifications.Contact
+	// left are the users who no longer manage credentials.
+	left []string
+}
+
+func (d directory) ManagesCredentials(ctx context.Context, _, organization, user string) (bool, error) {
+	if d.t != nil && ctx.Value(inTx{}) != nil {
+		d.t.Error("ward called inside a transaction")
+	}
+	return organization == "org" && !slices.Contains(d.left, user), d.err
 }
 
 func (directory) WeChatOpenID(context.Context, string, string, string) (string, error) {
