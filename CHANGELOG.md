@@ -12,7 +12,6 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The overview of the web console draws how notifications go, from the event through the template and the channel to the result, with what goes wrong marked, and a press leads to the notifications. It has the success rate, what waits, how the figures went over the range, and why deliveries failed.
 - The console says where email has no channel, on the overview and the channel's page, with the steps to set it up.
 - A notification has a timeline, from which a failed delivery is sent again. Preferences show the quiet hours on a day, with the time it is for the user, and every category by channel. The notifications are a press away from those that failed or wait.
-- The web console leads to the other consoles of the deployment, from a menu beside its name and from the search, where its `config.json` names them in `consoles` (`CONSOLES` in the image).
 
 ### Changed
 

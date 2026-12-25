@@ -36,7 +36,6 @@ The console has the [look](https://github.com/luminyra/theme#console-look) of [w
 - `client_id` is the ID of the console's app in ward, the same as bell's `console.app`.
 - `server` is where bell's API is: an address, whose bell lists the console's origin in `console.cors_origins`, or `/` for the console's own origin behind one reverse proxy.
 - `look_domain`, optional, is the domain above ward and the consoles of a deployment, such as `example.com`, and the same in all of them and in ward's configuration. What is picked in one console, the language, the theme color and the light or dark scheme, and the language or the scheme picked on ward's login page, are then [those of all](https://github.com/luminyra/theme/tree/main/console#one-look-in-all-of-a-deployments-consoles). Without it each console keeps its own.
-- `consoles`, optional, says where the consoles of the deployment are, by name, such as `{ "ward": "https://ward.example.com", "till": "https://till.example.com" }`, this one among them: `ward`, `weir`, `quay`, `mast`, `coffer`, `bell` and `till` are known. The menu beside the product's name and the search then lead from one to another. Without it there is no menu.
 
 The app in ward is a public client, without a secret. It needs:
 
@@ -59,7 +58,7 @@ docker run -p 8080:80 \
   bell-console
 ```
 
-The image writes `config.json` from the three variables, all required, and the optional `LOOK_DOMAIN` and `CONSOLES`, the latter as JSON, at start and serves the console with the headers below. On another host, set them yourself:
+The image writes `config.json` from the three variables, all required, and the optional `LOOK_DOMAIN` at start and serves the console with the headers below. On another host, set them yourself:
 
 - `Content-Security-Policy: default-src 'self'; img-src 'self' data: https://images.luminyra.dev; style-src 'self'; style-src-attr 'unsafe-inline'; script-src 'self'; connect-src 'self' https://auth.example.com https://bell.example.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`, with the origins of ward and bell in `connect-src`. `style-src-attr` is for the preview of an email, whose frame inherits this policy;
 - `Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff` and `X-Frame-Options: DENY`;
