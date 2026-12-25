@@ -368,21 +368,21 @@ In one transaction bell deletes what is in the first rows of the table and marks
 
 | Where | What it has of a user | When ward deletes them |
 |---|---|---|
-| `notifications`, `deliveries` | User ID, addresses, the data of the text, provider errors | Deleted, whatever their state; also those to a bare address that was the user's verified email or phone, up to the deletion |
+| `notifications`, `deliveries` | User ID, addresses, the data of the text, provider errors | Deleted, whatever their state, when they name the user. Those to a bare address name nobody, and are kept for `retention.notifications` |
 | `inbox_items` | User ID, title, body, data | Deleted |
 | `preferences` | User ID, language, time zone, opt-outs | Deleted |
 | `bell_webhooks` | Events and messages that wait for the app's endpoint | Deleted |
 | `bell_events` | Events that wait for NATS, or were published | Deleted |
 | `bell_outbox` | IDs of notifications and deliveries, and of errors the channel alone: a provider's words are in `deliveries` | Kept until done, then for `delivery.retention`; work without its notification does nothing |
 | `bell_limits` | A digest of the address | Kept until the limit's window ends |
-| `test_sends` | A digest of the address; a provider's error | The error is emptied when it repeats the address; the rest is kept for `retention.notifications` |
+| `test_sends` | A digest of the address; a provider's error | Kept for `retention.notifications` |
 | `closed_threads` | IDs of coffer's invocations, no user | Kept for `retention.notifications` |
 | `bell_audit` | IDs of operators, and of the notification sent again; masked addresses; the operator's IP address | Kept for `retention.audit`: nothing in it can be changed |
 | `deleted_users` | The SHA-256 of the app and the user ID | Kept for good: it is what refuses them |
 | NATS, the `BELL_EVENTS` stream | User ID, the title and body of inbox items | Kept for the stream's age, `events.max_age` when bell made it, 7 days by default: titles and bodies stay for up to that long after the deletion. bell cannot delete by user from it; set a shorter age if that is too long |
 | The log | IDs; a provider's error may repeat an address | Kept as long as you keep logs |
 
-Push tokens are ward's; bell reads them for each delivery and stores none. What bell cannot tell to be about the user stays: their name in the data of a notification to somebody else, or in a template. So do backups of the database, for as long as you keep them.
+Push tokens are ward's; bell reads them for each delivery and stores none. ward's event has the user's ID and no address, so what bell cannot tell to be about the user stays: a notification sent to their email address or number without their user ID, until `retention.notifications` ends, 30 days by default; their name in the data of a notification to somebody else, or in a template. So do backups of the database, for as long as you keep them.
 
 **Deletions that bell never heard of**, from before you turned either on or during an outage longer than ward keeps its events, leave what bell has. Find them with
 

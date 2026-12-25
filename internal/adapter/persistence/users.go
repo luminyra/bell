@@ -36,17 +36,8 @@ func (s *Store) lock(ctx context.Context, how, kind, key string) error {
 	return err
 }
 
-// ofUser picks the notifications n for a user: those that name them, and
-// those to their bare address, as long as it was theirs.
-//
-// It is a union, not a condition with OR, so that each branch goes by an
-// index of its own and none reads the whole table.
-const ofUser = `n.id IN (
-	SELECT id FROM notifications WHERE app_id = @app AND user_id = @user AND user_id <> ''
-	UNION ALL
-	SELECT id FROM notifications WHERE app_id = @app AND user_id = '' AND created_at <= @at AND lower(email) = lower(@email::text) AND email <> ''
-	UNION ALL
-	SELECT id FROM notifications WHERE app_id = @app AND user_id = '' AND created_at <= @at AND phone = @phone::text AND phone <> '')`
+// ofUser picks the notifications n that name a user.
+const ofUser = `n.app_id = @app AND n.user_id = @user AND n.user_id <> ''`
 
 // DeleteUser deletes what bell has of a user, in the transaction of ctx, and
 // marks them as deleted for good.
@@ -59,7 +50,7 @@ func (s *Store) DeleteUser(ctx context.Context, u notifications.DeletedUser) (no
 	if err := s.lock(ctx, "pg_advisory_xact_lock", "user", userKey(u.App, u.ID)); err != nil {
 		return out, err
 	}
-	args := cask.Args{"app": u.App, "user": u.ID, "email": u.Email, "phone": u.Phone, "at": u.Time, "digest": digest(u.App, u.ID)}
+	args := cask.Args{"app": u.App, "user": u.ID, "digest": digest(u.App, u.ID)}
 	for _, q := range []struct {
 		query string
 		count *int64
@@ -77,9 +68,6 @@ func (s *Store) DeleteUser(ctx context.Context, u notifications.DeletedUser) (no
 		{"DELETE FROM bell_webhooks WHERE tenant = @app AND order_key = @user", &out.Webhooks},
 		{"DELETE FROM preferences WHERE app_id = @app AND user_id = @user", &out.Preferences},
 		{"DELETE FROM bell_events WHERE key_hash = @digest", &out.Events},
-		// A provider's error may repeat the address.
-		{`UPDATE test_sends SET error = '' WHERE app_id = @app AND (
-			@email::text <> '' AND strpos(lower(error), lower(@email::text)) > 0 OR @phone::text <> '' AND strpos(error, @phone::text) > 0)`, nil},
 	} {
 		r, err := s.db.Exec(ctx, q.query, args)
 		if err != nil {

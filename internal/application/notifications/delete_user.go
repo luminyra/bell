@@ -3,7 +3,6 @@ package notifications
 import (
 	"context"
 	"log/slog"
-	"time"
 
 	"github.com/luminyra/bell/internal/domain/notify"
 )
@@ -12,12 +11,6 @@ import (
 type DeletedUser struct {
 	App string
 	ID  string
-	// Email and Phone are the addresses that they had verified, if any:
-	// notifications sent to these alone were theirs too, up to Time.
-	Email string
-	Phone string
-	// Time is when they were deleted.
-	Time time.Time
 }
 
 // Validate checks that there is a user.
@@ -47,7 +40,8 @@ func (h deleteUser) Handle(ctx context.Context, u DeletedUser) (Erased, error) {
 // DeleteUser deletes what bell keeps of a user that ward deleted, with what
 // was still to be sent to them, and refuses anything new for them from then
 // on. Repeating it deletes nothing more. An app that bell does not serve
-// has nobody to delete.
+// has nobody to delete. A notification to an address alone names no user: it
+// goes when its retention ends.
 func (s *Service) DeleteUser(ctx context.Context, u DeletedUser) error {
 	_, err := s.EraseUser(ctx, u)
 	return err
