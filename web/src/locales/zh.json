@@ -1035,5 +1035,15 @@
     "repairTitle": "重新保存设置？",
     "repairKept": "数据库里的内容会替换成下面这份正在使用的设置。",
     "repairEmpty": "数据库里的内容会替换成：默认语言为英语，没有自建分类和发送上限。保存后请重新设置。"
+  },
+  "embedded": {
+    "sent": "24 小时内发出",
+    "allNotifications": "全部通知",
+    "noNotifications": "bell 没有给这位用户发过通知。",
+    "preferences": "通知偏好",
+    "choices": "按渠道查看",
+    "noQuiet": "未设置",
+    "everyChannel": "所有渠道",
+    "nothingOut": "无"
   }
 }

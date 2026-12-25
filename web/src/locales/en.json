@@ -1036,5 +1036,15 @@
     "repairTitle": "Save the settings anew?",
     "repairKept": "What the database has is replaced with the settings below, which are in use now.",
     "repairEmpty": "What the database has is replaced with the default language English, no categories and no limits. Set those of this app again after."
+  },
+  "embedded": {
+    "sent": "Sent in 24 hours",
+    "allNotifications": "All notifications",
+    "noNotifications": "bell sent this user nothing.",
+    "preferences": "Preferences for notifications",
+    "choices": "By channel",
+    "noQuiet": "None",
+    "everyChannel": "on every channel",
+    "nothingOut": "Nothing"
   }
 }

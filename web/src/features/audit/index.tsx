@@ -1,5 +1,6 @@
 import { StatusPill, type Tone } from "@luminyra/console/cells";
 import { DataTable } from "@luminyra/console/data-table/data-table";
+import { useHost } from "@luminyra/console/embed";
 import { EntityIcon } from "@luminyra/console/entity-icon";
 import { FilterField, Filters, PickFilter, RangeFilter } from "@luminyra/console/filters";
 import { columns } from "@luminyra/console/lib/table";
@@ -32,6 +33,9 @@ export function Audit() {
   const { t } = useTranslation();
   const { me } = useSession();
   const filter = page.useSearch();
+  // In a unified console the app is picked there, and is no filter of the page's.
+  const hosted = !!useHost();
+  const own = hosted ? { ...filter, app: undefined } : filter;
   const navigate = page.useNavigate();
   const apps = useApps().data ?? [];
   const list = usePages(auditQuery(filter));
@@ -71,13 +75,13 @@ export function Audit() {
     <>
       <PageHeader title={t("nav.pages.audit")} description={t("audit.description")} />
       <Card className="gap-0 py-0">
-        <Filters active={active(filter)} onClear={() => void navigate({ to: "/audit", search: {}, replace: true })} search={<Actor key={filter.actor ?? ""} value={filter.actor ?? ""} onFind={(actor) => set({ actor: actor || undefined })} />}>
-          <PickFilter label={t("fields.app")} items={apps.map((a) => ({ value: a.appId, label: a.name }))} value={filter.app} onChange={(app) => set({ app })} />
+        <Filters active={active(own)} onClear={() => void navigate({ to: "/audit", search: hosted ? { app: filter.app } : {}, replace: true })} search={<Actor key={filter.actor ?? ""} value={filter.actor ?? ""} onFind={(actor) => set({ actor: actor || undefined })} />}>
+          {!hosted && <PickFilter label={t("fields.app")} items={apps.map((a) => ({ value: a.appId, label: a.name }))} value={filter.app} onChange={(app) => set({ app })} />}
           <PickFilter label={t("audit.action")} items={actions.map((value) => ({ value, label: actionName(value, t) }))} value={actions.find((a) => a === filter.action)} onChange={(action) => set({ action })} />
           <RangeFilter label={t("filters.dates")} max={toDay(new Date())} from={filter.from} to={filter.to} onChange={(from, to) => set({ from, to })} />
         </Filters>
         {filter.resource && <p className="border-b px-4 py-3 text-sm text-muted-foreground sm:px-5">{t("audit.onlyResource", { name: filter.resource })}</p>}
-        <DataTable error={list.error} key={JSON.stringify(filter)} columns={cols} rowId={(e) => e.id} cursor={list.cursor} loading={list.loading} empty={active(filter) ? t("common.noMatches") : t("audit.none")} />
+        <DataTable error={list.error} key={JSON.stringify(filter)} columns={cols} rowId={(e) => e.id} cursor={list.cursor} loading={list.loading} empty={active(own) ? t("common.noMatches") : t("audit.none")} />
       </Card>
     </>
   );

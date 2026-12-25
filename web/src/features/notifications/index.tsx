@@ -14,12 +14,14 @@ import { RefreshCw, Search } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { ChannelIcon, DeliveryState, NotificationState, TemplateTile, useChannelName, useEvent, useRecipient } from "@/components/labels";
+import { TemplateTile, useChannelName, useEvent, useRecipient } from "@/components/labels";
 import { channels, deliveryStates, type NotificationView, notificationStates } from "@/lib/api";
 import { active, type NotificationFilter } from "@/lib/filters";
 import { toDay } from "@/lib/format";
 import { configuredQuery, notificationsQuery, templatesQuery, usePages } from "@/lib/queries";
 import { lastRecipient, searchRecipient } from "@/lib/recipient";
+
+import { Ends } from "./ends";
 
 const page = getRouteApi("/apps/$app/notifications");
 
@@ -85,22 +87,7 @@ function List({ app }: { app: string }) {
       id: "deliveries",
       header: t("notifications.deliveries"),
       meta: { wide: true },
-      cell: ({ row: { original: n } }) =>
-        n.notification.deliveries?.length ? (
-          <ul className="flex flex-wrap gap-x-4 gap-y-1.5">
-            {n.notification.deliveries.map((d) => (
-              <li key={d.id} className="inline-flex items-center gap-1.5" title={channelName(d.channel)}>
-                <ChannelIcon channel={d.channel} />
-                <span className="sr-only">{channelName(d.channel)}</span>
-                <DeliveryState state={d.state} />
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <span className="inline-flex">
-            <NotificationState state={n.notification.state} />
-          </span>
-        ),
+      cell: ({ row: { original: n } }) => <Ends of={n} />,
     }),
     col.display({ id: "time", header: t("common.created"), meta: { align: "right" }, cell: ({ row: { original: n } }) => <When value={n.notification.createTime} /> }),
   ]);

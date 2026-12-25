@@ -15,12 +15,13 @@ import { required } from "@/lib/schemas";
 
 import { Language } from "./language";
 
-// AddApp has bell serve another app of ward, and goes on to its channels.
-export function AddApp({ onClose }: { onClose: () => void }) {
+// AddApp has bell serve another app of ward, appId if it is known, and goes on
+// to its channels.
+export function AddApp({ appId = "", onClose }: { appId?: string; onClose: () => void }) {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const queries = useQueryClient();
-  const form = useForm({ resolver: zodResolver(z.object({ appId: required, defaultLocale: required })), defaultValues: { appId: "", defaultLocale: i18n.language.startsWith("zh") ? "zh-CN" : "en" } });
+  const form = useForm({ resolver: zodResolver(z.object({ appId: required, defaultLocale: required })), defaultValues: { appId, defaultLocale: i18n.language.startsWith("zh") ? "zh-CN" : "en" } });
   return (
     <FormDialog
       form={form}

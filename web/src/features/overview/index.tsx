@@ -2,10 +2,11 @@ import { AppMark } from "@luminyra/console/app-mark";
 import { BarList } from "@luminyra/console/charts/bar-list";
 import { Metric } from "@luminyra/console/charts/metric";
 import { DataTable } from "@luminyra/console/data-table/data-table";
+import { useHost } from "@luminyra/console/embed";
 import { ErrorAlert } from "@luminyra/console/error-alert";
 import { FlowEmpty } from "@luminyra/console/flow-empty";
 import { columns } from "@luminyra/console/lib/table";
-import { moreLink, overviewColumns, Picture, Todo, Todos } from "@luminyra/console/overview";
+import { overviewColumns, Picture, Todos } from "@luminyra/console/overview";
 import { PageHeader } from "@luminyra/console/page-header";
 import { Figures, List, ListItem, Section } from "@luminyra/console/section";
 import { Segmented } from "@luminyra/console/segmented";
@@ -14,7 +15,7 @@ import { Skeleton } from "@luminyra/console/ui/skeleton";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { cn } from "cn";
-import { ArrowRight, BellPlus, CircleAlert, CircleCheckBig, Clock, Mail, Plus, Send } from "lucide-react";
+import { ArrowRight, BellPlus, CircleAlert, CircleCheckBig, Clock, Plus, Send } from "lucide-react";
 import { lazy, Suspense, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -25,10 +26,11 @@ import { markOf, useApps } from "@/hooks/use-apps";
 import type { ChannelCount } from "@/lib/api";
 import { ways } from "@/lib/flow";
 import { count, int, share, slotTime, time, toDay } from "@/lib/format";
-import { channelsQuery, overviewQuery, recentQuery } from "@/lib/queries";
+import { overviewQuery, recentQuery } from "@/lib/queries";
 import { minus, rate, type Slot, slots, slotsOf, sums } from "@/lib/spans";
 
 import { FlowView } from "./flow-view";
+import { useWaiting, Waiting } from "./waiting";
 
 const Trend = lazy(() => import("./trend").then((m) => ({ default: m.Trend })));
 
@@ -53,6 +55,7 @@ export function Overview() {
   const { app = "", hours = 24 } = search;
   const navigate = page.useNavigate();
   const apps = useApps();
+  const hosted = !!useHost();
   const q = useQuery({ ...overviewQuery(app, hours), refetchInterval: 60_000 });
   const past = useQueries({ queries: slotsOf(hours).slice(0, -1).map((h) => ({ ...overviewQuery(app, h), ...slow })) });
   const series = q.data && past.every((p) => p.data) ? slots([...past.map((p) => p.data!), q.data]) : undefined;
@@ -65,7 +68,7 @@ export function Overview() {
         description={q.data ? t("overview.since", { time: time(q.data.since) }) : t("overview.description")}
         actions={
           <>
-            {(apps.data?.length ?? 0) > 1 && <Pick className="w-44" label={t("fields.app")} all={t("audit.anyApp")} items={apps.data!.map((a) => ({ value: a.appId, label: a.name }))} value={app || undefined} onChange={(app) => void navigate({ to: "/", search: { ...search, app }, replace: true })} />}
+            {(apps.data?.length ?? 0) > 1 && !hosted && <Pick className="w-44" label={t("fields.app")} all={t("audit.anyApp")} items={apps.data!.map((a) => ({ value: a.appId, label: a.name }))} value={app || undefined} onChange={(app) => void navigate({ to: "/", search: { ...search, app }, replace: true })} />}
             <Segmented
               label={t("overview.span")}
               value={String(hours) as keyof typeof spans}
@@ -141,39 +144,14 @@ function Headline({ app, hours, series, label }: { app: string; hours: number; s
   );
 }
 
-// useEmailless are the apps, of those shown, whose email is not set up.
-function useEmailless(app: string) {
-  const apps = (useApps().data ?? []).filter((a) => !app || a.appId === app);
-  const setups = useQueries({ queries: apps.map((a) => ({ ...channelsQuery(a.appId), ...slow })) });
-  return apps.filter((_, i) => setups[i].data?.some((c) => c.channel === "CHANNEL_EMAIL" && c.setup !== "CHANNEL_SETUP_ON"));
-}
-
-// Pending is what needs doing: a channel that is not set up, and
-// notifications that bell could not or did not yet plan.
+// Pending is what needs doing.
 function Pending({ app, hours }: { app: string; hours: number }) {
   const { t } = useTranslation();
   const q = useQuery(overviewQuery(app, hours));
-  const emailless = useEmailless(app);
-  const accepted = int(q.data?.accepted);
-  const unplanned = int(q.data?.unplanned);
-  const apps = useApps().data ?? [];
-  const refused = apps.filter((a) => a.wardKeyRefused && (!app || a.appId === app));
-  const only = app || (apps.length === 1 ? apps[0].appId : "");
-  const see = (state: "FAILED" | "ACCEPTED") => only && <Link to="/apps/$app/notifications" params={{ app: only }} search={{ state }} className={moreLink}>{t("flow.see")}</Link>;
+  const found = useWaiting(app, hours);
   return (
-    <Todos title={t("overview.todo")} count={refused.length + emailless.length + Number(accepted > 0) + Number(unplanned > 0)} done={t("overview.todoNone")} loading={q.isPending} error={null}>
-      {unplanned > 0 && <Todo tone="bad" title={t("overview.unplannedTitle", { count: unplanned })} action={see("FAILED")}>{t("overview.unplanned")}</Todo>}
-      {refused.map((a) => (
-        <Todo key={a.appId} tone="bad" title={t("overview.wardKeyTitle", { name: a.name })} action={<Link to="/apps/$app/settings" params={{ app: a.appId }} className={moreLink}>{t("channels.appSettings")}</Link>}>
-          {t(a.operators ? "overview.wardKeyOperators" : "overview.wardKey")}
-        </Todo>
-      ))}
-      {emailless.map((a) => (
-        <Todo key={a.appId} icon={<Mail />} title={t("channels.email.title")} action={<Link to="/apps/$app/channels" params={{ app: a.appId }} className={moreLink}>{t("flow.setUp")}</Link>}>
-          {t("overview.emailless", { name: a.name })}
-        </Todo>
-      ))}
-      {accepted > 0 && <Todo icon={<Clock />} title={t("overview.acceptedTitle", { count: accepted })} action={see("ACCEPTED")}>{t("overview.accepted")}</Todo>}
+    <Todos title={t("overview.todo")} count={found.count} done={t("overview.todoNone")} loading={q.isPending} error={null}>
+      <Waiting {...found} />
     </Todos>
   );
 }
@@ -292,11 +270,17 @@ function Shares({ counts }: { counts: ChannelCount }) {
   );
 }
 
+// Apps are those that bell serves. Another is added in the switcher, or here in
+// a unified console, which has a switcher of its own.
 function Apps() {
   const { t } = useTranslation();
+  const { me } = useSession();
+  const hosted = !!useHost();
+  const [adding, setAdding] = useState(false);
   const apps = useApps();
   return (
-    <Section flush title={t("nav.apps")}>
+    <Section flush title={t("nav.apps")} action={hosted && me.admin && <Button size="sm" variant="ghost" onClick={() => setAdding(true)}><Plus />{t("appSettings.add")}</Button>}>
+      {adding && <Suspense><AddApp onClose={() => setAdding(false)} /></Suspense>}
       <div>
         <div className="flex items-center gap-4 border-b px-4 py-4 sm:px-5">
           <Picture />

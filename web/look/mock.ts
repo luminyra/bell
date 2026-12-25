@@ -1,3 +1,4 @@
+import type { ServerResponse } from "node:http";
 import type { Connect, Plugin } from "vite";
 
 import type { App, AppSettings, AuditEvent, Channel, ChannelSettings, ChannelStatus, ChannelVersion, ConfiguredTemplate, Delivery, InboxItem, NotificationView, Overview, Preferences, Template, TemplateContent } from "../src/lib/api.ts";
@@ -79,7 +80,8 @@ function notification(app: string, ago: number): NotificationView {
   const name = pick(from[app]);
   const c = (own.find((x) => x.name === name) ?? configured.find((x) => x.name === name))!.content!;
   const id = `01KD5N${String(n).padStart(6, "0")}QW8ZT3`;
-  const user = `usr_${1000 + ((n * 37) % 400)}`;
+  // Some of them are to one whom the made-up ward knows too.
+  const user = n % 23 === 20 ? "01a2a202-8db2-72e1-b280-002527dc3780" : `usr_${1000 + ((n * 37) % 400)}`;
   const created = at(ago);
   const deliveries: Delivery[] = [];
   // The mail server was away for a while two days ago.
@@ -257,28 +259,48 @@ const empty = (v: object): object => ("since" in v ? { since: (v as Overview).si
 
 const b64 = (v: object) => Buffer.from(JSON.stringify(v)).toString("base64url");
 
+const json = (res: ServerResponse, v: unknown, status = 200) => {
+  res.statusCode = status;
+  res.setHeader("Content-Type", "application/json");
+  res.end(JSON.stringify(v));
+};
+
+// api is bell's admin API alone. A state other than the usual is in the
+// address, as /look-error/v1/admin/apps. bridge's preview has it too.
+export const api: Connect.NextHandleFunction = async (req, res, next) => {
+  const url = new URL(req.url ?? "/", "http://look");
+  const [, state, rest] = /^(?:\/look-(\w+))?(\/v1\/.*)$/.exec(url.pathname) ?? [];
+  if (!rest) return next();
+  let sent = "";
+  for await (const chunk of req) sent += chunk;
+  if (state === "guest" && !rest.includes("/inbox")) return json(res, { type: "BELL_FORBIDDEN", detail: "no role in the console" }, 403);
+  if (state === "denied") return json(res, { type: "BELL_FORBIDDEN", detail: "no role in the console" }, 403);
+  const gate = rest.endsWith("/operator") || rest.endsWith("/apps");
+  if (state === "slow" && !gate) return;
+  if (state === "error" && !gate) return json(res, { title: "Internal Server Error", detail: "pq: connection refused" }, 500);
+  const found = answer(rest, url.searchParams, sent ? (JSON.parse(sent) as Body) : {}, state === "fresh", req.method);
+  if (found === undefined) return json(res, /channels\/\w+$/.test(rest) ? { type: "BELL_UNKNOWN_CHANNEL", detail: "The app has not set up that channel." } : { type: "BELL_NOT_FOUND", detail: "not found" }, 404);
+  if (state === "none" && rest.endsWith("/apps")) return json(res, { apps: [] });
+  json(res, rest.endsWith("/operator") && state === "viewer" ? { ...(found as object), admin: false } : state === "empty" ? empty(found as object) : found);
+};
+
 export function mock(): Plugin {
   const handle: Connect.NextHandleFunction = async (req, res, next) => {
     const url = new URL(req.url ?? "/", `http://${req.headers.host}`);
-    const json = (v: unknown, status = 200) => {
-      res.statusCode = status;
-      res.setHeader("Content-Type", "application/json");
-      res.end(JSON.stringify(v));
-    };
-    let sentBody = "";
-    if (req.method === "POST" || req.method === "PUT") for await (const chunk of req) sentBody += chunk;
     // The API's requests carry no cookies: the state goes in their address.
     const picked = /(?:^|; )look=(\w+)/.exec(req.headers.cookie ?? "")?.[1];
-    if (url.pathname === "/oauth2/apps") return json(wardApps(url));
+    if (url.pathname === "/oauth2/apps") return json(res, wardApps(url));
     if (url.pathname.startsWith(`/oauth2/apps/${shop}/icon/`)) return void res.writeHead(200, { "Content-Type": "image/svg+xml" }).end(wardIcon);
     if (url.pathname.startsWith("/oauth2/apps/")) return void res.writeHead(404).end();
-    if (url.pathname === "/config.json") return json({ issuer: url.origin, client_id: "look", server: picked ? `/look-${picked}/` : "/" });
+    if (url.pathname === "/config.json") return json(res, { issuer: url.origin, client_id: "look", server: picked ? `/look-${picked}/` : "/" });
     // A ward that lets everyone in at once: the nonce comes back in the code.
     const there = (p: string) => `${url.origin}/oauth2/${p}`;
-    if (url.pathname === "/.well-known/openid-configuration") return json({ issuer: url.origin, authorization_endpoint: there("authorize"), token_endpoint: there("token"), end_session_endpoint: there("logout") });
+    if (url.pathname === "/.well-known/openid-configuration") return json(res, { issuer: url.origin, authorization_endpoint: there("authorize"), token_endpoint: there("token"), end_session_endpoint: there("logout") });
     if (url.pathname === "/oauth2/token") {
-      const nonce = Buffer.from(new URLSearchParams(sentBody).get("code") ?? "", "base64url").toString();
-      return json({ access_token: "look", token_type: "Bearer", expires_in: 86_400, id_token: `${b64({ alg: "none" })}.${b64({ iss: url.origin, aud: "look", nonce, sub: "look", exp: Math.floor(Date.now() / 1000) + 86_400 })}.` });
+      let form = "";
+      for await (const chunk of req) form += chunk;
+      const nonce = Buffer.from(new URLSearchParams(form).get("code") ?? "", "base64url").toString();
+      return json(res, { access_token: "look", token_type: "Bearer", expires_in: 86_400, id_token: `${b64({ alg: "none" })}.${b64({ iss: url.origin, aud: "look", nonce, sub: "look", exp: Math.floor(Date.now() / 1000) + 86_400 })}.` });
     }
     if (url.pathname.startsWith("/oauth2/")) {
       const to = new URL(url.searchParams.get("redirect_uri") ?? "/", url.origin);
@@ -286,17 +308,7 @@ export function mock(): Plugin {
       to.searchParams.set("state", url.searchParams.get("state") ?? "");
       return void res.writeHead(302, { Location: to.href }).end();
     }
-    const [, state, rest] = /^(?:\/look-(\w+))?(\/v1\/.*)$/.exec(url.pathname) ?? [];
-    if (!rest) return next();
-    if (state === "guest" && !rest.includes("/inbox")) return json({ type: "BELL_FORBIDDEN", detail: "no role in the console" }, 403);
-    if (state === "denied") return json({ type: "BELL_FORBIDDEN", detail: "no role in the console" }, 403);
-    const gate = rest.endsWith("/operator") || rest.endsWith("/apps");
-    if (state === "slow" && !gate) return;
-    if (state === "error" && !gate) return json({ title: "Internal Server Error", detail: "pq: connection refused" }, 500);
-    const found = answer(rest, url.searchParams, sentBody ? (JSON.parse(sentBody) as Body) : {}, state === "fresh", req.method);
-    if (found === undefined) return json(/channels\/\w+$/.test(rest) ? { type: "BELL_UNKNOWN_CHANNEL", detail: "The app has not set up that channel." } : { type: "BELL_NOT_FOUND", detail: "not found" }, 404);
-    if (state === "none" && rest.endsWith("/apps")) return json({ apps: [] });
-    json(rest.endsWith("/operator") && state === "viewer" ? { ...(found as object), admin: false } : state === "empty" ? empty(found as object) : found);
+    api(req, res, next);
   };
   return {
     name: "bell-mock",

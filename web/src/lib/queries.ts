@@ -1,7 +1,7 @@
 import type { Cursor } from "@luminyra/console/data-table/data-table";
-import { infiniteQueryOptions, queryOptions, useInfiniteQuery } from "@tanstack/react-query";
+import { infiniteQueryOptions, type QueryClient, queryOptions, useInfiniteQuery } from "@tanstack/react-query";
 
-import { api, ApiError, type App, type AppKey, appPath, type AppSettings, type AuditEvent, type Channel, channelPath, type ChannelSettings, type ChannelStatus, type ChannelVersion, type ConfiguredTemplate, enc, type InboxItem, type MyNotices, type NotificationView, type Overview, type Preferences, type Template, templatePath, type TemplateVersion } from "@/lib/api";
+import { api, ApiError, type App, type AppKey, appPath, type AppSettings, type AuditEvent, type Channel, channelPath, type ChannelSettings, type ChannelStatus, type ChannelVersion, type ConfiguredTemplate, enc, type InboxItem, type MyNotices, type NotificationView, type Operator, operator, type Overview, type Preferences, type Template, templatePath, type TemplateVersion } from "@/lib/api";
 import { type AuditFilter, auditSearch, type NotificationFilter, notificationSearch } from "@/lib/filters";
 import { qk } from "@/lib/query-keys";
 
@@ -10,6 +10,13 @@ export const appsQuery = queryOptions({
   queryFn: () => api.get<{ apps?: App[] }>("apps").then((r) => r.apps ?? []),
   staleTime: 60_000,
 });
+
+// signedIn asks bell who signed in, and for the apps, which every page needs.
+export async function signedIn(client: QueryClient): Promise<Operator> {
+  const who = await operator();
+  await client.fetchQuery(appsQuery);
+  return who;
+}
 
 // bell's lists come in pages, each with the token of the next.
 function pages<T>(key: readonly unknown[], read: (pageToken: string) => Promise<Record<string, unknown>>, name: string) {
@@ -33,6 +40,9 @@ export const noticesQuery = queryOptions({ queryKey: qk.notices(), queryFn: () =
 
 export const notificationsQuery = (app: string, filter: NotificationFilter) =>
   pages<NotificationView>(qk.notifications(app, filter), (pageToken) => api.post("notifications:search", { ...notificationSearch(app, filter), pageSize, pageToken }), "notifications");
+// latestQuery is the newest few of what went to one user, for a glance at them.
+export const latestQuery = (app: string, user: string) =>
+  queryOptions({ queryKey: [...qk.notifications(app, { recipient: user }), "latest"], queryFn: () => api.post<{ notifications?: NotificationView[] }>("notifications:search", { ...notificationSearch(app, { recipient: user }), pageSize: 5 }).then((r) => r.notifications ?? []) });
 export const versionsQuery = (app: string, name: string) => pages<TemplateVersion>(qk.versions(app, name), (pageToken) => api.get(templatePath(app, name, "/versions"), { pageSize, pageToken }), "versions");
 export const auditQuery = (filter: AuditFilter) => pages<AuditEvent>(qk.audit(filter), (pageToken) => api.get("audit", { ...auditSearch(filter), pageSize, pageToken }), "events");
 

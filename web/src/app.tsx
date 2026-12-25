@@ -3,18 +3,20 @@ import { ErrorAlert } from "@luminyra/console/error-alert";
 import { outlivesSession } from "@luminyra/console/lib/cache";
 import { callback } from "@luminyra/console/lib/ward";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { RouterProvider } from "@tanstack/react-router";
+import { createHashHistory, RouterProvider } from "@tanstack/react-router";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { type Session, SessionContext } from "@/context/session";
 import { Login } from "@/features/auth/login";
 import { NoAccess } from "@/features/auth/no-access";
-import { ApiError, config as loadConfig, operator } from "@/lib/api";
-import { appsQuery } from "@/lib/queries";
+import { ApiError, config as loadConfig } from "@/lib/api";
+import { signedIn } from "@/lib/queries";
 import { qk } from "@/lib/query-keys";
 import { ward } from "@/lib/ward";
-import { router } from "@/router";
+import { makeRouter } from "@/router";
+
+const router = makeRouter({ history: createHashHistory() });
 
 const TodosAlone = lazy(() => import("@/features/todos/alone").then((m) => ({ default: m.TodosAlone })));
 
@@ -59,11 +61,7 @@ export function App() {
   }, [back.data]);
   const me = useQuery({
     queryKey: qk.me(session),
-    queryFn: async () => {
-      const who = await operator();
-      await queryClient.fetchQuery(appsQuery);
-      return who;
-    },
+    queryFn: () => signedIn(queryClient),
     enabled: config.isSuccess && session !== "",
     staleTime: Infinity,
     retry: false,

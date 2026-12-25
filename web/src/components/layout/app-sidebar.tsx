@@ -1,4 +1,5 @@
 import { AppMark } from "@luminyra/console/app-mark";
+import { useHost } from "@luminyra/console/embed";
 import { Sidebar, switcherTrigger } from "@luminyra/console/sidebar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@luminyra/console/ui/dropdown-menu";
 import { useSidebar } from "@luminyra/console/ui/sidebar";
@@ -11,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import { nav, type Page, within } from "@/components/layout/nav";
 import { useSession } from "@/context/session";
 import { markOf, useApps } from "@/hooks/use-apps";
+import { useHostSearch } from "@/hooks/use-app-of-page";
 import { useCurrentApp } from "@/hooks/use-current-app";
 import type { App } from "@/lib/api";
 import { unreadQuery } from "@/lib/queries";
@@ -73,14 +75,16 @@ function AppSwitcher({ current }: { current: App }) {
 
 export function AppSidebar() {
   const { t } = useTranslation();
+  const hosted = !!useHost();
+  const search = useHostSearch();
   const app = useCurrentApp();
   const pathname = useLocation({ select: (l) => l.pathname });
   const unread = useQuery(unreadQuery).data ?? 0;
   const label = (page: Page) => (page === "todos" && unread > 0 ? `${t("nav.pages.todos")} (${unread})` : t(`nav.pages.${page}`));
   const groups = nav(app?.appId).map((group) => ({
     title: group.title && t(`nav.groups.${group.title}`),
-    head: group.title === "app" && app && <AppSwitcher current={app} />,
-    items: group.items.map((item) => ({ to: item.path, label: label(item.label), icon: item.icon, active: within(pathname, item.path) })),
+    head: group.title === "app" && app && !hosted && <AppSwitcher current={app} />,
+    items: group.items.map((item) => ({ to: item.path, search: search(item.path), label: label(item.label), icon: item.icon, active: within(pathname, item.path) })),
   }));
   return <Sidebar tagline={t("nav.tagline")} groups={groups} />;
 }

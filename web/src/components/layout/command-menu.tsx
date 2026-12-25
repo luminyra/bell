@@ -1,5 +1,6 @@
 import { AppMark } from "@luminyra/console/app-mark";
 import { CommandPalette, PaletteGroup, PaletteRow } from "@luminyra/console/command-palette";
+import { useHost } from "@luminyra/console/embed";
 import type { CommandMenuProps } from "@luminyra/console/shell";
 import { useQuery } from "@tanstack/react-query";
 import { FileText } from "lucide-react";
@@ -9,15 +10,18 @@ import { useTranslation } from "react-i18next";
 import { nav } from "@/components/layout/nav";
 import { useSession } from "@/context/session";
 import { markOf, useApps } from "@/hooks/use-apps";
+import { useHostSearch } from "@/hooks/use-app-of-page";
 import { useCurrentApp } from "@/hooks/use-current-app";
 import { enc } from "@/lib/api";
 import { configuredQuery, templatesQuery } from "@/lib/queries";
 
 // CommandMenu finds a page, an app or a template of the current app, and
-// changes the console's preferences.
+// changes the console's preferences. A unified console has the apps itself.
 export default function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
   const { t } = useTranslation();
   const { signOut } = useSession();
+  const hosted = !!useHost();
+  const search = useHostSearch();
   const app = useCurrentApp();
   const apps = useApps().data ?? [];
   const [query, setQuery] = useState("");
@@ -37,15 +41,17 @@ export default function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
 
       <PaletteGroup heading={t("finder.pages")}>
         {nav(app?.appId).flatMap((g) => g.items.map((item) => (
-          <PaletteRow key={item.path} value={`page ${item.path}`} keywords={[t(`nav.pages.${item.label}`), item.label]} icon={item.icon} title={t(`nav.pages.${item.label}`)} sub={g.title === "app" ? app?.name : undefined} opens={{ path: item.path }} />
+          <PaletteRow key={item.path} value={`page ${item.path}`} keywords={[t(`nav.pages.${item.label}`), item.label]} icon={item.icon} title={t(`nav.pages.${item.label}`)} sub={g.title === "app" ? app?.name : undefined} opens={{ path: item.path, search: search(item.path) }} />
         )))}
       </PaletteGroup>
 
-      <PaletteGroup heading={t("nav.apps")}>
-        {apps.map((a) => (
-          <PaletteRow key={a.appId} value={`app ${a.appId}`} keywords={[a.name, a.appId]} mark={<AppMark {...markOf(a)} size="sm" beside />} title={a.name} sub={a.appId} opens={{ title: a.name, path: `/apps/${enc(a.appId)}/notifications` }} />
-        ))}
-      </PaletteGroup>
+      {!hosted && (
+        <PaletteGroup heading={t("nav.apps")}>
+          {apps.map((a) => (
+            <PaletteRow key={a.appId} value={`app ${a.appId}`} keywords={[a.name, a.appId]} mark={<AppMark {...markOf(a)} size="sm" beside />} title={a.name} sub={a.appId} opens={{ title: a.name, path: `/apps/${enc(a.appId)}/notifications` }} />
+          ))}
+        </PaletteGroup>
+      )}
     </CommandPalette>
   );
 }

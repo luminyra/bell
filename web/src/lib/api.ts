@@ -1,9 +1,10 @@
+import type { Connection } from "@luminyra/console/embed";
 import { shareLook } from "@luminyra/console/lib/look";
 import { serverURL } from "@luminyra/console/lib/server";
 import { SessionOver, type WardProvider } from "@luminyra/console/lib/ward";
-import i18next from "i18next";
 
 import { problem } from "./problem";
+import { i18n } from "./text.ts";
 import { ward } from "./ward";
 
 // ApiError is a refusal of bell; reason is its BELL_ code, when it has one,
@@ -29,6 +30,17 @@ export interface ConsoleConfig extends WardProvider {
 }
 
 let settings: ConsoleConfig = { issuer: "", client_id: "", server: "" };
+let bearer = ward.bearer;
+
+// settled is the configuration in force.
+export const settled = () => settings;
+
+// connect takes the place of config.json and of signing in at ward, in a page
+// that this console is embedded in.
+export function connect(to: Connection) {
+  settings = { ...to.ward, server: to.server };
+  bearer = to.bearer;
+}
 
 export async function config(): Promise<ConsoleConfig> {
   const res = await fetch(new URL("config.json", document.baseURI), { cache: "no-store" });
@@ -38,7 +50,7 @@ export async function config(): Promise<ConsoleConfig> {
   if (!res.ok && res.status !== 404) throw new ApiError(res.status, res.statusText);
   const cfg: Partial<ConsoleConfig & { look_domain: string }> = res.ok && json ? await res.json() : {};
   shareLook(cfg.look_domain);
-  if (!cfg.issuer || !cfg.client_id || !cfg.server) throw new Error(i18next.t("login.unconfigured"));
+  if (!cfg.issuer || !cfg.client_id || !cfg.server) throw new Error(i18n.t("login.unconfigured"));
   settings = { issuer: cfg.issuer, client_id: cfg.client_id, server: serverURL(cfg.server, window.location.href).href };
   return settings;
 }
@@ -49,19 +61,19 @@ type Query = Record<string, string | number | undefined>;
 async function request<T>(method: string, path: string, { body, query }: { body?: unknown; query?: Query } = {}): Promise<T> {
   let token: string;
   try {
-    token = await ward.bearer();
+    token = await bearer();
   } catch (e) {
     throw e instanceof SessionOver ? new ApiError(401, e.message) : e;
   }
   const url = new URL(`v1/admin/${path}`, settings.server);
   for (const [k, v] of Object.entries(query ?? {})) if (v !== undefined && v !== "") url.searchParams.set(k, String(v));
-  const headers: Record<string, string> = { Authorization: `Bearer ${token}`, "Accept-Language": i18next.language?.startsWith("zh") ? "zh-CN" : "en" };
+  const headers: Record<string, string> = { Authorization: `Bearer ${token}`, "Accept-Language": i18n.language?.startsWith("zh") ? "zh-CN" : "en" };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   let res: Response;
   try {
     res = await fetch(url, { method, headers, credentials: "omit", body: body === undefined ? undefined : JSON.stringify(body) });
   } catch (e) {
-    throw new ApiError(0, i18next.t("errors.unreachable"), "", String(e));
+    throw new ApiError(0, i18n.t("errors.unreachable"), "", String(e));
   }
   const text = await res.text();
   if (!res.ok) {
@@ -75,9 +87,9 @@ async function request<T>(method: string, path: string, { body, query }: { body?
 // explain words a refusal in the console's language: by its reason, or by its
 // status, which says less; in English, bell's own words then say more.
 function explain(status: number, reason: string, detail: string): string {
-  if (reason && i18next.exists(`errors.${reason}`)) return i18next.t(`errors.${reason}` as "errors.BELL_NOT_RESENDABLE");
-  if (!i18next.language?.startsWith("zh")) return detail;
-  return i18next.t(status >= 500 ? "errors.server" : status === 429 ? "errors.busy" : status === 401 ? "errors.expired" : "errors.request");
+  if (reason && i18n.exists(`errors.${reason}`)) return i18n.t(`errors.${reason}` as "errors.BELL_NOT_RESENDABLE");
+  if (!i18n.language?.startsWith("zh")) return detail;
+  return i18n.t(status >= 500 ? "errors.server" : status === 429 ? "errors.busy" : status === 401 ? "errors.expired" : "errors.request");
 }
 
 export const api = {
