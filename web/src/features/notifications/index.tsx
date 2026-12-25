@@ -1,5 +1,6 @@
 import { ComboboxDropdown } from "@luminyra/console/combobox-dropdown";
 import { DataTable } from "@luminyra/console/data-table/data-table";
+import { FilterField, Filters, PickFilter, RangeFilter } from "@luminyra/console/filters";
 import { columns } from "@luminyra/console/lib/table";
 import { PageHeader } from "@luminyra/console/page-header";
 import { Segmented } from "@luminyra/console/segmented";
@@ -13,9 +14,7 @@ import { RefreshCw, Search } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { DateRangePicker } from "@luminyra/console/date-picker";
 import { ChannelIcon, DeliveryState, NotificationState, TemplateTile, useChannelName, useEvent, useRecipient } from "@/components/labels";
-import { Pick } from "@/components/pick";
 import { channels, deliveryStates, type NotificationView, notificationStates } from "@/lib/api";
 import { active, type NotificationFilter } from "@/lib/filters";
 import { toDay } from "@/lib/format";
@@ -118,29 +117,25 @@ function List({ app }: { app: string }) {
         }
       />
       <Card className="gap-0 py-0">
-        <div className="px-4 pt-4 sm:px-6">
+        <div className="px-4 pt-4 sm:px-5">
           <Segmented label={t("notifications.quick.label")} value={quick} onChange={(v) => set({ delivery: v === "all" ? undefined : v })} items={(["all", "FAILED", "PENDING"] as const).map((value) => ({ value, label: t(`notifications.quick.${value}`) }))} />
         </div>
-        <div className="grid gap-2 p-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-3">
-          <FindRecipient key={recipient} value={recipient} onFind={find} />
-          <ComboboxDropdown aria-label={t("fields.template")} placeholder={t("notifications.anyTemplate")} items={templates.map((value) => ({ value, label: value }))} value={search.template ?? ""} onChange={(v) => set({ template: v || undefined })} />
-          <DateRangePicker clearable aria-label={t("filters.dates")} placeholder={t("filters.anyDate")} max={toDay(new Date())} from={search.from} to={search.to} onChange={(from, to) => set({ from, to })} />
-          <Pick label={t("fields.channel")} all={t("notifications.anyChannel")} items={channels.map((value) => ({ value, label: channelName(value) }))} value={search.channel} onChange={(channel) => set({ channel })} />
-          <Pick label={t("notifications.deliveryState")} all={t("notifications.anyDelivery")} items={deliveryStates.map((value) => ({ value, label: t(`delivery.DELIVERY_STATE_${value}`) }))} value={search.delivery} onChange={(delivery) => set({ delivery })} />
-          <div className="flex gap-2">
-            <Pick className="min-w-0 flex-1" label={t("notifications.state")} all={t("notifications.anyState")} items={notificationStates.map((value) => ({ value, label: t(`notification.NOTIFICATION_STATE_${value}`) }))} value={search.state} onChange={(state) => set({ state })} />
-            <Button
-              variant="ghost"
-              disabled={!active(filter)}
-              onClick={() => {
-                find("");
-                void navigate({ to: "/apps/$app/notifications", params: { app }, search: {}, replace: true });
-              }}
-            >
-              {t("common.clear")}
-            </Button>
-          </div>
-        </div>
+        <Filters
+          active={active(filter)}
+          onClear={() => {
+            find("");
+            void navigate({ to: "/apps/$app/notifications", params: { app }, search: {}, replace: true });
+          }}
+          search={<FindRecipient key={recipient} value={recipient} onFind={find} />}
+        >
+          <FilterField id="template" label={t("fields.template")}>
+            <ComboboxDropdown id="template" className="sm:w-52" placeholder={t("filters.any")} items={templates.map((value) => ({ value, label: value }))} value={search.template ?? ""} onChange={(v) => set({ template: v || undefined })} />
+          </FilterField>
+          <PickFilter label={t("fields.channel")} items={channels.map((value) => ({ value, label: channelName(value) }))} value={search.channel} onChange={(v) => set({ channel: channels.find((c) => c === v) })} />
+          <PickFilter label={t("notifications.deliveryState")} items={deliveryStates.map((value) => ({ value, label: t(`delivery.DELIVERY_STATE_${value}`) }))} value={search.delivery} onChange={(v) => set({ delivery: deliveryStates.find((s) => s === v) })} />
+          <PickFilter label={t("notifications.state")} items={notificationStates.map((value) => ({ value, label: t(`notification.NOTIFICATION_STATE_${value}`) }))} value={search.state} onChange={(v) => set({ state: notificationStates.find((s) => s === v) })} />
+          <RangeFilter label={t("filters.dates")} max={toDay(new Date())} from={search.from} to={search.to} onChange={(from, to) => set({ from, to })} />
+        </Filters>
         <DataTable error={list.error} key={JSON.stringify(filter)} columns={cols} rowId={(n) => n.notification.id} cursor={list.cursor} loading={list.loading} empty={active(filter) ? t("common.noMatches") : t("notifications.none")} />
       </Card>
     </>
@@ -152,13 +147,15 @@ function FindRecipient({ value, onFind }: { value: string; onFind: (recipient: s
   const [text, setText] = useState(value);
   const find = () => text.trim() !== value && onFind(text.trim());
   return (
-    <form role="search" onSubmit={(e) => { e.preventDefault(); find(); }}>
-      <InputGroup>
-        <InputGroupAddon>
-          <Search />
-        </InputGroupAddon>
-        <InputGroupInput type="search" autoComplete="off" aria-label={t("notifications.find")} title={t("notifications.findHint")} placeholder={t("notifications.find")} value={text} onChange={(e) => { setText(e.target.value); if (!e.target.value && value) onFind(""); }} onBlur={find} />
-      </InputGroup>
+    <form className="max-sm:w-full" onSubmit={(e) => { e.preventDefault(); find(); }}>
+      <FilterField id="recipient" label={t("fields.recipient")} className="sm:w-80">
+        <InputGroup>
+          <InputGroupAddon>
+            <Search />
+          </InputGroupAddon>
+          <InputGroupInput id="recipient" type="search" autoComplete="off" title={t("notifications.findHint")} placeholder={t("notifications.find")} value={text} onChange={(e) => { setText(e.target.value); if (!e.target.value && value) onFind(""); }} onBlur={find} />
+        </InputGroup>
+      </FilterField>
     </form>
   );
 }

@@ -97,7 +97,7 @@ export function NotificationDetail() {
 }
 
 type Tint = "ok" | "warn" | "bad" | "off" | "info";
-const tints: Record<Tint, string> = { ok: "bg-success/10 text-success", warn: "bg-warning/10 text-warning", bad: "bg-destructive/10 text-destructive", off: "bg-muted text-muted-foreground", info: "bg-brand-wash text-brand-ink" };
+const tints: Record<Tint, string> = { ok: "bg-success/10 text-success", warn: "bg-warning/10 text-warning", bad: "bg-destructive/10 text-destructive", off: "bg-muted text-muted-foreground", info: "bg-info/10 text-info" };
 
 const looks: Record<Delivery["state"], [LucideIcon, Tint]> = {
   DELIVERY_STATE_PENDING: [Clock, "info"],

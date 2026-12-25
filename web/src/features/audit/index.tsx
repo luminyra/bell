@@ -1,9 +1,9 @@
 import { StatusPill, type Tone } from "@luminyra/console/cells";
 import { DataTable } from "@luminyra/console/data-table/data-table";
 import { EntityIcon } from "@luminyra/console/entity-icon";
+import { FilterField, Filters, PickFilter, RangeFilter } from "@luminyra/console/filters";
 import { columns } from "@luminyra/console/lib/table";
 import { PageHeader } from "@luminyra/console/page-header";
-import { Button } from "@luminyra/console/ui/button";
 import { Card } from "@luminyra/console/ui/card";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@luminyra/console/ui/input-group";
 import { Clip, When } from "@luminyra/console/when";
@@ -13,9 +13,7 @@ import { FilePlus2, FlaskConical, History, type LucideIcon, Pencil, RotateCw, Se
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { DateRangePicker } from "@luminyra/console/date-picker";
 import { ChannelName } from "@/components/labels";
-import { Pick } from "@/components/pick";
 import { Raw } from "@/components/raw";
 import { useSession } from "@/context/session";
 import type { AuditEvent, Channel } from "@/lib/api";
@@ -72,16 +70,12 @@ export function Audit() {
     <>
       <PageHeader title={t("nav.pages.audit")} description={t("audit.description")} />
       <Card className="gap-0 py-0">
-        <div className="grid gap-2 p-4 sm:grid-cols-2 sm:px-6 lg:grid-cols-[1fr_1fr_1.4fr_1.4fr_auto]">
-          <Pick label={t("fields.app")} all={t("audit.anyApp")} items={apps.map((a) => ({ value: a.appId, label: a.name }))} value={filter.app} onChange={(app) => set({ app })} />
-          <Pick label={t("audit.action")} all={t("audit.anyAction")} items={actions.map((value) => ({ value, label: actionName(value, t) }))} value={actions.find((a) => a === filter.action)} onChange={(action) => set({ action })} />
-          <Actor key={filter.actor ?? ""} value={filter.actor ?? ""} onFind={(actor) => set({ actor: actor || undefined })} />
-          <DateRangePicker clearable aria-label={t("filters.dates")} placeholder={t("filters.anyDate")} max={toDay(new Date())} from={filter.from} to={filter.to} onChange={(from, to) => set({ from, to })} />
-          <Button variant="ghost" className="sm:justify-self-start" disabled={!active(filter)} onClick={() => void navigate({ to: "/audit", search: {}, replace: true })}>
-            {t("common.clear")}
-          </Button>
-        </div>
-        {filter.resource && <p className="px-4 pb-4 text-sm text-muted-foreground sm:px-6">{t("audit.onlyResource", { name: filter.resource })}</p>}
+        <Filters active={active(filter)} onClear={() => void navigate({ to: "/audit", search: {}, replace: true })} search={<Actor key={filter.actor ?? ""} value={filter.actor ?? ""} onFind={(actor) => set({ actor: actor || undefined })} />}>
+          <PickFilter label={t("fields.app")} items={apps.map((a) => ({ value: a.appId, label: a.name }))} value={filter.app} onChange={(app) => set({ app })} />
+          <PickFilter label={t("audit.action")} items={actions.map((value) => ({ value, label: actionName(value, t) }))} value={actions.find((a) => a === filter.action)} onChange={(action) => set({ action })} />
+          <RangeFilter label={t("filters.dates")} max={toDay(new Date())} from={filter.from} to={filter.to} onChange={(from, to) => set({ from, to })} />
+        </Filters>
+        {filter.resource && <p className="border-b px-4 py-3 text-sm text-muted-foreground sm:px-5">{t("audit.onlyResource", { name: filter.resource })}</p>}
         <DataTable error={list.error} key={JSON.stringify(filter)} columns={cols} rowId={(e) => e.id} cursor={list.cursor} loading={list.loading} empty={active(filter) ? t("common.noMatches") : t("audit.none")} />
       </Card>
     </>
@@ -107,13 +101,15 @@ function Actor({ value, onFind }: { value: string; onFind: (id: string) => void 
   const { t } = useTranslation();
   const [text, setText] = useState(value);
   return (
-    <form role="search" onSubmit={(e) => { e.preventDefault(); onFind(text.trim()); }}>
-      <InputGroup>
-        <InputGroupAddon>
-          <Search />
-        </InputGroupAddon>
-        <InputGroupInput type="search" aria-label={t("audit.findActor")} placeholder={t("audit.findActor")} value={text} onChange={(e) => setText(e.target.value)} onBlur={() => text.trim() !== value && onFind(text.trim())} />
-      </InputGroup>
+    <form className="max-sm:w-full" onSubmit={(e) => { e.preventDefault(); onFind(text.trim()); }}>
+      <FilterField id="actor" label={t("audit.findActor")} className="sm:w-80">
+        <InputGroup>
+          <InputGroupAddon>
+            <Search />
+          </InputGroupAddon>
+          <InputGroupInput id="actor" type="search" value={text} onChange={(e) => setText(e.target.value)} onBlur={() => text.trim() !== value && onFind(text.trim())} />
+        </InputGroup>
+      </FilterField>
     </form>
   );
 }

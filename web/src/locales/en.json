@@ -58,8 +58,7 @@
     "data": "Data"
   },
   "filters": {
-    "dates": "Dates",
-    "anyDate": "Any date"
+    "dates": "Dates"
   },
   "counts": {
     "sent": "Sent",
@@ -172,12 +171,8 @@
     "deliveries": "Deliveries",
     "find": "User ID, email, phone…",
     "findHint": "A whole user ID, email address, phone number or chat ID, or group: and the name of a group.",
-    "anyTemplate": "Any template",
-    "anyChannel": "Any channel",
     "deliveryState": "State of a delivery",
-    "anyDelivery": "Any delivery state",
     "state": "State of the notification",
-    "anyState": "Any notification state",
     "none": "This app has sent nothing yet.",
     "about": "About",
     "seePreferences": "See the user's preferences",
@@ -290,7 +285,6 @@
     "outcome": "Outcome",
     "details": "Details",
     "anyApp": "Every app",
-    "anyAction": "Any action",
     "findActor": "Operator's user ID",
     "onlyActor": "Show only this operator",
     "onlyResource": "Only what changed {{name}}.",

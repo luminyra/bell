@@ -58,8 +58,7 @@
     "data": "数据"
   },
   "filters": {
-    "dates": "日期",
-    "anyDate": "不限日期"
+    "dates": "日期"
   },
   "counts": {
     "sent": "已发送",
@@ -172,12 +171,8 @@
     "deliveries": "投递",
     "find": "用户 ID、邮箱、手机号…",
     "findHint": "完整的用户 ID、邮箱、手机号或聊天平台 ID，或 group: 加群名称。",
-    "anyTemplate": "所有模板",
-    "anyChannel": "所有渠道",
     "deliveryState": "投递状态",
-    "anyDelivery": "所有投递状态",
     "state": "通知状态",
-    "anyState": "所有通知状态",
     "none": "这个应用还没有发送过通知。",
     "about": "基本信息",
     "seePreferences": "查看用户偏好",
@@ -290,7 +285,6 @@
     "outcome": "结果",
     "details": "详情",
     "anyApp": "所有应用",
-    "anyAction": "所有操作",
     "findActor": "操作者的用户 ID",
     "onlyActor": "只看此操作者",
     "onlyResource": "只显示对 {{name}} 的更改。",
