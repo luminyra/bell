@@ -26,6 +26,10 @@ const (
 	// InboxCreated tells of an item put in a user's inbox. Its data is
 	// InboxItemData.
 	InboxCreated Type = "inbox.created"
+	// InboxUpdated tells of an item in a user's inbox whose matter was
+	// settled, so that bell closed and reworded it. Its data is
+	// InboxItemData, as the item now is.
+	InboxUpdated Type = "inbox.updated"
 	// InboxRead tells of items of a user's inbox marked read. Its data is
 	// InboxReadData.
 	InboxRead Type = "inbox.read"
@@ -39,7 +43,7 @@ const (
 )
 
 // Types lists every type bell sends.
-var Types = []Type{InboxCreated, InboxRead, DeliveryFinished, Notification}
+var Types = []Type{InboxCreated, InboxUpdated, InboxRead, DeliveryFinished, Notification}
 
 // DefaultSubjectPrefix comes before the app and the type in the NATS subject
 // of an event, when bell's events.subject_prefix is not set.
@@ -75,7 +79,7 @@ const (
 // Dove-Id header of a NATS message, or the webhook-id header of a webhook.
 type Message[D any] = envelope.Message[D]
 
-// InboxItemData is an item put in a user's inbox.
+// InboxItemData is an item put in a user's inbox, or closed in it.
 type InboxItemData struct {
 	AppID          string            `json:"appId"`
 	UserID         string            `json:"userId"`
@@ -87,6 +91,16 @@ type InboxItemData struct {
 	Body           string            `json:"body"`
 	Data           map[string]string `json:"data,omitempty"`
 	CreateTime     time.Time         `json:"createTime"`
+	// ExpireTime is until when the item asks for something, such as a
+	// decision; zero for one that asks for nothing.
+	ExpireTime time.Time `json:"expireTime,omitzero"`
+	// CloseTime is when what it asked for was settled, and Outcome what came
+	// of it: approved, denied, expired or superseded, by a newer item. Both
+	// are empty while the item is open.
+	CloseTime time.Time `json:"closeTime,omitzero"`
+	Outcome   string    `json:"outcome,omitempty"`
+	// ReadTime is when the user read it; zero while unread.
+	ReadTime time.Time `json:"readTime,omitzero"`
 	// UnreadCount is the user's unread count with the item.
 	UnreadCount int64 `json:"unreadCount"`
 }
