@@ -7,8 +7,11 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/luminyra/srv"
 )
 
 func lookup(string) (string, bool) { return "", false }
@@ -17,6 +20,33 @@ func TestVersion(t *testing.T) {
 	var out bytes.Buffer
 	if err := run(context.Background(), []string{"version"}, &out, lookup); err != nil || strings.TrimSpace(out.String()) == "" {
 		t.Fatalf("version: %q, %v", out.String(), err)
+	}
+}
+
+func TestUserDelete(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "bell.toml")
+	config := `
+apps = [{ id = "shop", keys = ["bk_0123456789abcdef0123456789abcdef"] }]
+auth = { issuer = "https://ward.test" }
+database = { url = "postgres://bell@localhost/bell" }
+`
+	if err := os.WriteFile(path, []byte(config), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for args, want := range map[string]string{
+		"user":                  "usage: bell user delete",
+		"user purge shop":       "usage: bell user delete",
+		"user delete":           "name an app",
+		"user delete -yes shop": "name an app",
+		"user delete shop -config " + path + " an-id": "an-id",
+		"user delete blog -config " + path:            `no app "blog"`,
+		"user delete shop -yes -config " + path:       `"shop" has no secret_key`,
+	} {
+		var out bytes.Buffer
+		err := run(t.Context(), strings.Fields(args), &out, lookup)
+		if err == nil || !strings.Contains(err.Error(), want) || out.Len() > 0 || reflect.TypeOf(err) != reflect.TypeOf(srv.UsageError(err)) {
+			t.Errorf("%s: %v, printed %q", args, err, &out)
+		}
 	}
 }
 

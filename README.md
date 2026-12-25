@@ -380,7 +380,24 @@ In one transaction bell deletes what is in the first rows of the table and marks
 | NATS, the `BELL_EVENTS` stream | User ID, the title and body of inbox items | Kept for the stream's age, `events.max_age` when bell made it; bell cannot delete by user from it |
 | The log | IDs; a provider's error may repeat an address | Kept as long as you keep logs |
 
-Push tokens are ward's; bell reads them for each delivery and stores none. What bell cannot tell to be about the user stays: their name in the data of a notification to somebody else, or in a template. So do backups of the database, for as long as you keep them, and people whom ward deleted before you turned this on, longer ago than ward's stream keeps its events.
+Push tokens are ward's; bell reads them for each delivery and stores none. What bell cannot tell to be about the user stays: their name in the data of a notification to somebody else, or in a template. So do backups of the database, for as long as you keep them.
+
+**Deletions that bell never heard of**, from before you turned either on or during an outage longer than ward keeps its events, leave what bell has. Find them with
+
+```sh
+bell user delete APP -config bell.toml                # says who would go, and what of them
+bell user delete APP -yes -config bell.toml           # looks again, and deletes it for good
+bell user delete APP ID... [-yes] -config bell.toml   # only these; the flags come after the IDs
+```
+
+It can run while bell does. It asks ward about every user and machine that bell has something of, but those it has already handled, and does what the event would have done. bell, till, coffer and mast share [the rules](https://github.com/luminyra/ward/tree/main/sdk#users-deleted-unheard):
+
+- It needs the app's `secret_key`, and `ward.address` with it, and ends with an error without them. A bell that sends only to inboxes may have neither: set both, at least in a copy of the configuration for this command. ward must confirm that the key is of this app.
+- It asks ward's HTTP side beside `auth.jwks_url`, when that ends with `/.well-known/jwks.json`, else at `auth.issuer`.
+- Deleted is only whom ward says it does not have. Whoever it gives no clear answer about is left alone, a disabled user is still there, and an ID that ward does not make is skipped. When ward knows nobody of the app, or 20 answers are unclear, nothing is deleted.
+- An ID of which bell has no record is skipped, and not marked as deleted.
+
+It ends with 0 when all was listed or deleted, 1 when somebody was left unsettled or it stopped, and 2 for a mistake in the arguments or the configuration. Unlike the event it does not know the user's addresses: notifications to a bare email address or number stay for `retention.notifications`.
 
 ## Events
 
@@ -483,7 +500,7 @@ Every setting is in [deploy/bell.toml](deploy/bell.toml) and can be set with a `
 | `discovery` | Registers bell's gRPC `address` in Consul while it is ready, and resolves `ward.address = "disc:///ward"`, through [disc](https://github.com/luminyra/disc) |
 | `identity` | bell's identity among the platform's services ([seal/workload](https://github.com/luminyra/seal/tree/main/workload)): both listeners serve mutual TLS as `spiffe://<trust_domain>/bell` and learn the calling service from its certificate or a service token; bell calls ward, and reads ward's keys, with its certificate, adding a service token with `tokens.client_secret` |
 
-`bell check -config bell.toml` validates the configuration and the templates.
+`bell check -config bell.toml` validates the configuration and the templates. `bell user delete` [catches up with deletions](#when-ward-deletes-a-user) that bell never heard of.
 
 Calls to ward carry the trace of the request, get `ward.timeout` as their deadline, retry idempotent methods that ward reports unavailable, and stop for a while when ward keeps failing; `resil.*` metrics record the retries and the breaker.
 

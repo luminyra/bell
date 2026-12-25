@@ -66,7 +66,7 @@ func (s *Store) DeleteUser(ctx context.Context, u notifications.DeletedUser) (no
 		{"DELETE FROM notifications n WHERE " + ofUser, &out.Notifications}, // and their deliveries
 		{"DELETE FROM bell_webhooks WHERE tenant = @app AND order_key = @user", &out.Webhooks},
 		{"DELETE FROM inbox_items WHERE app_id = @app AND user_id = @user", &out.InboxItems},
-		{"DELETE FROM preferences WHERE app_id = @app AND user_id = @user", nil},
+		{"DELETE FROM preferences WHERE app_id = @app AND user_id = @user", &out.Preferences},
 		{"DELETE FROM bell_events WHERE key_hash = @digest", &out.Events},
 		// A provider's error may repeat the address.
 		{`UPDATE test_sends SET error = '' WHERE app_id = @app AND (
@@ -83,6 +83,43 @@ func (s *Store) DeleteUser(ctx context.Context, u notifications.DeletedUser) (no
 			}
 			*q.count += n
 		}
+	}
+	return out, nil
+}
+
+// Users returns the users and machines of app that bell has something of, but
+// those that DeleteUser has marked as deleted.
+func (s *Store) Users(ctx context.Context, app string) ([]string, error) {
+	return s.db.List[string](ctx, `SELECT user_id FROM (
+			SELECT user_id FROM notifications WHERE app_id = @app
+			UNION SELECT user_id FROM inbox_items WHERE app_id = @app
+			UNION SELECT user_id FROM preferences WHERE app_id = @app
+			UNION SELECT order_key FROM bell_webhooks WHERE tenant = @app
+		) u WHERE user_id <> '' AND NOT EXISTS (
+			SELECT 1 FROM deleted_users WHERE digest = encode(sha256(convert_to(@app::text, 'UTF8') || '\x00'::bytea || convert_to(user_id, 'UTF8')), 'hex')
+		) ORDER BY user_id`, cask.Args{"app": app})
+}
+
+// Kept counts what DeleteUser would delete of a user, whose addresses are
+// not known.
+func (s *Store) Kept(ctx context.Context, app, user string) (notifications.Erased, error) {
+	var out notifications.Erased
+	args := cask.Args{"app": app, "user": user, "digest": digest(app, user)}
+	for _, q := range []struct {
+		from  string
+		count *int64
+	}{
+		{"notifications WHERE app_id = @app AND user_id = @user", &out.Notifications},
+		{"inbox_items WHERE app_id = @app AND user_id = @user", &out.InboxItems},
+		{"preferences WHERE app_id = @app AND user_id = @user", &out.Preferences},
+		{"bell_webhooks WHERE tenant = @app AND order_key = @user", &out.Webhooks},
+		{"bell_events WHERE key_hash = @digest", &out.Events},
+	} {
+		n, err := s.db.Get[int64](ctx, "SELECT count(*) FROM "+q.from, args)
+		if err != nil {
+			return out, err
+		}
+		*q.count = n
 	}
 	return out, nil
 }

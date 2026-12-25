@@ -291,6 +291,8 @@ type env struct {
 	db      *sql.DB
 	log     *logBuffer
 	chat    *chatPlatform
+	// config is the file bell was started with.
+	config string
 }
 
 const english = `
@@ -520,6 +522,7 @@ shutdown_timeout = "10s"
 
 %[15]s`, appID, key, secretKey, hooks.URL, hookSecret.Encode(), issuer, jwks.URL, e.ward.Addr, e.textKey.Encode(), texts, database, natsURL, e.chat.URL, adminKey, more)
 	path := filepath.Join(dir, "bell.toml")
+	e.config = path
 	if err := os.WriteFile(path, []byte(config), 0o600); err != nil {
 		t.Fatal(err)
 	}
