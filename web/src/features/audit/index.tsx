@@ -102,12 +102,12 @@ function Actor({ value, onFind }: { value: string; onFind: (id: string) => void 
   const [text, setText] = useState(value);
   return (
     <form className="max-sm:w-full" onSubmit={(e) => { e.preventDefault(); onFind(text.trim()); }}>
-      <FilterField id="actor" label={t("audit.findActor")} className="sm:w-80">
-        <InputGroup>
+      <FilterField id="actor" label={t("audit.findActor")} className="sm:w-64">
+        <InputGroup className="h-8">
           <InputGroupAddon>
             <Search />
           </InputGroupAddon>
-          <InputGroupInput id="actor" type="search" value={text} onChange={(e) => setText(e.target.value)} onBlur={() => text.trim() !== value && onFind(text.trim())} />
+          <InputGroupInput id="actor" type="search" placeholder={t("audit.findActor")} value={text} onChange={(e) => setText(e.target.value)} onBlur={() => text.trim() !== value && onFind(text.trim())} />
         </InputGroup>
       </FilterField>
     </form>

@@ -117,10 +117,8 @@ function List({ app }: { app: string }) {
         }
       />
       <Card className="gap-0 py-0">
-        <div className="px-4 pt-4 sm:px-5">
-          <Segmented label={t("notifications.quick.label")} value={quick} onChange={(v) => set({ delivery: v === "all" ? undefined : v })} items={(["all", "FAILED", "PENDING"] as const).map((value) => ({ value, label: t(`notifications.quick.${value}`) }))} />
-        </div>
         <Filters
+          quick={<Segmented size="sm" label={t("notifications.quick.label")} value={quick} onChange={(v) => set({ delivery: v === "all" ? undefined : v })} items={(["all", "FAILED", "PENDING"] as const).map((value) => ({ value, label: t(`notifications.quick.${value}`) }))} />}
           active={active(filter)}
           onClear={() => {
             find("");
@@ -129,7 +127,7 @@ function List({ app }: { app: string }) {
           search={<FindRecipient key={recipient} value={recipient} onFind={find} />}
         >
           <FilterField id="template" label={t("fields.template")}>
-            <ComboboxDropdown id="template" className="sm:w-52" placeholder={t("filters.any")} items={templates.map((value) => ({ value, label: value }))} value={search.template ?? ""} onChange={(v) => set({ template: v || undefined })} />
+            <ComboboxDropdown id="template" className="h-8 sm:w-44" placeholder={t("fields.template")} items={templates.map((value) => ({ value, label: value }))} value={search.template ?? ""} onChange={(v) => set({ template: v || undefined })} />
           </FilterField>
           <PickFilter label={t("fields.channel")} items={channels.map((value) => ({ value, label: channelName(value) }))} value={search.channel} onChange={(v) => set({ channel: channels.find((c) => c === v) })} />
           <PickFilter label={t("notifications.deliveryState")} items={deliveryStates.map((value) => ({ value, label: t(`delivery.DELIVERY_STATE_${value}`) }))} value={search.delivery} onChange={(v) => set({ delivery: deliveryStates.find((s) => s === v) })} />
@@ -148,8 +146,8 @@ function FindRecipient({ value, onFind }: { value: string; onFind: (recipient: s
   const find = () => text.trim() !== value && onFind(text.trim());
   return (
     <form className="max-sm:w-full" onSubmit={(e) => { e.preventDefault(); find(); }}>
-      <FilterField id="recipient" label={t("fields.recipient")} className="sm:w-80">
-        <InputGroup>
+      <FilterField id="recipient" label={t("fields.recipient")} className="sm:w-64">
+        <InputGroup className="h-8">
           <InputGroupAddon>
             <Search />
           </InputGroupAddon>

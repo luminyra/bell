@@ -449,7 +449,20 @@
     "unready": "Not set up",
     "unreadyHint": "{{names}} cannot send yet, so those deliveries are skipped.",
     "offTitle": "{{channel}}, not set up",
-    "partly": "Channel not set up"
+    "partly": "Channel not set up",
+    "about": "About the template",
+    "comma": ", ",
+    "figures": {
+      "configured_one": "{{count}} from the configuration",
+      "configured_other": "{{count}} from the configuration",
+      "live": "Live, of the app",
+      "liveNote": "Take the place of the configuration",
+      "unused": "Not live yet",
+      "unusedNote": "Publish a draft to send with it",
+      "allUsed": "Every template is in use",
+      "partlyNote": "A channel of theirs is off",
+      "allReady": "Every channel they use is on"
+    }
   },
   "event": {
     "till_payment_receipt": "Payment received",

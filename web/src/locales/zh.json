@@ -449,7 +449,19 @@
     "unready": "未配置",
     "unreadyHint": "{{names}}未配置，对应的投递会被跳过。",
     "offTitle": "{{channel}}，未配置",
-    "partly": "有渠道未配置"
+    "partly": "有渠道未配置",
+    "about": "模板信息",
+    "comma": "、",
+    "figures": {
+      "configured_other": "{{count}} 个来自配置文件",
+      "live": "应用自己的，使用中",
+      "liveNote": "会取代配置中的同名模板",
+      "unused": "尚未启用",
+      "unusedNote": "发布草稿后才会用来发送",
+      "allUsed": "所有模板都在使用",
+      "partlyNote": "其中有渠道未开启",
+      "allReady": "用到的渠道都已开启"
+    }
   },
   "event": {
     "till_payment_receipt": "收到付款",

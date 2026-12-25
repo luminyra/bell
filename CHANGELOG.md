@@ -20,6 +20,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The edges of fields and buttons in the web console are lighter and alike, and darken when pointed at or when the system asks for more contrast; a field, its label and the button beside it line up. Days are picked from the calendar that all consoles share, which works from the keyboard.
 - The language, the theme color and the scheme are three buttons in the console's top bar. The user menu no longer has them, and on a phone it shows the picture alone.
 - The web console is pink until another color is picked, so that one sees which console it is. The crumbs stand in the top bar. The filters over notifications and the audit log are laid out as in the other consoles.
+- In the web console the filters over a list are one line, the list of templates begins with how many are live, not used or miss a channel, and a template has the same head as other pages of one thing.
 
 ### Fixed
 
