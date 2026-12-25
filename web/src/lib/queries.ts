@@ -1,5 +1,5 @@
 import type { Cursor } from "@luminyra/console/data-table/data-table";
-import { infiniteQueryOptions, queryOptions, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { infiniteQueryOptions, queryOptions, useInfiniteQuery } from "@tanstack/react-query";
 
 import { api, type App, appPath, type AuditEvent, type ChannelStatus, type ConfiguredTemplate, enc, type NotificationView, type Overview, type Preferences, type Template, templatePath, type TemplateVersion } from "@/lib/api";
 import { type AuditFilter, auditSearch, type NotificationFilter, notificationSearch } from "@/lib/filters";
@@ -10,11 +10,6 @@ export const appsQuery = queryOptions({
   queryFn: () => api.get<{ apps?: App[] }>("apps").then((r) => r.apps ?? []),
   staleTime: 60_000,
 });
-
-// useApp is one of the apps, by its ID.
-export function useApp(id: string): App | undefined {
-  return useQuery(appsQuery).data?.find((a) => a.appId === id);
-}
 
 // bell's lists come in pages, each with the token of the next.
 function pages<T>(key: readonly unknown[], read: (pageToken: string) => Promise<Record<string, unknown>>, name: string) {

@@ -17,9 +17,10 @@ import { toast } from "sonner";
 import { ChannelName, DeliveryState, NotificationState, useChannelName, useEvent, useReason, useRecipient } from "@/components/labels";
 import { Raw } from "@/components/raw";
 import { useSession } from "@/context/session";
+import { useApp } from "@/hooks/use-apps";
 import { api, type Delivery, enc, type NotificationView } from "@/lib/api";
 import { languageName, time } from "@/lib/format";
-import { notificationQuery, useApp } from "@/lib/queries";
+import { notificationQuery } from "@/lib/queries";
 import { qk } from "@/lib/query-keys";
 
 const page = getRouteApi("/apps/$app/notifications/$id");

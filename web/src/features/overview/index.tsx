@@ -1,3 +1,4 @@
+import { AppMark } from "@luminyra/console/app-mark";
 import { BarList } from "@luminyra/console/charts/bar-list";
 import { Metric } from "@luminyra/console/charts/metric";
 import { DataTable } from "@luminyra/console/data-table/data-table";
@@ -17,13 +18,13 @@ import { ArrowRight, CircleAlert, CircleCheckBig, Clock, Mail, Send } from "luci
 import { lazy, Suspense, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-import { AppMark } from "@/components/app-mark";
 import { channelColor, ChannelName, ChannelTile, useChannelName, useReason } from "@/components/labels";
 import { Pick } from "@/components/pick";
+import { markOf, useApps } from "@/hooks/use-apps";
 import type { ChannelCount } from "@/lib/api";
 import { ways } from "@/lib/flow";
 import { count, int, slotTime, time, toDay } from "@/lib/format";
-import { appsQuery, channelsQuery, overviewQuery, recentQuery } from "@/lib/queries";
+import { channelsQuery, overviewQuery, recentQuery } from "@/lib/queries";
 import { minus, rate, type Slot, slots, slotsOf, sums } from "@/lib/spans";
 
 import { FlowView } from "./flow-view";
@@ -50,7 +51,7 @@ export function Overview() {
   const search = page.useSearch();
   const { app = "", hours = 24 } = search;
   const navigate = page.useNavigate();
-  const apps = useQuery(appsQuery);
+  const apps = useApps();
   const q = useQuery({ ...overviewQuery(app, hours), refetchInterval: 60_000 });
   const past = useQueries({ queries: slotsOf(hours).slice(0, -1).map((h) => ({ ...overviewQuery(app, h), ...slow })) });
   const series = q.data && past.every((p) => p.data) ? slots([...past.map((p) => p.data!), q.data]) : undefined;
@@ -121,7 +122,7 @@ function Headline({ app, hours, series, label }: { app: string; hours: number; s
 
 // useEmailless are the apps, of those shown, whose email is not set up.
 function useEmailless(app: string) {
-  const apps = (useQuery(appsQuery).data ?? []).filter((a) => !app || a.appId === app);
+  const apps = (useApps().data ?? []).filter((a) => !app || a.appId === app);
   const setups = useQueries({ queries: apps.map((a) => ({ ...channelsQuery(a.appId), ...slow })) });
   return apps.filter((_, i) => setups[i].data?.some((c) => c.channel === "CHANNEL_EMAIL" && c.setup !== "CHANNEL_SETUP_ON"));
 }
@@ -134,7 +135,7 @@ function Pending({ app, hours }: { app: string; hours: number }) {
   const emailless = useEmailless(app);
   const accepted = int(q.data?.accepted);
   const unplanned = int(q.data?.unplanned);
-  const apps = useQuery(appsQuery).data ?? [];
+  const apps = useApps().data ?? [];
   const only = app || (apps.length === 1 ? apps[0].appId : "");
   const see = (state: "FAILED" | "ACCEPTED") => only && <Link to="/apps/$app/notifications" params={{ app: only }} search={{ state }} className={moreLink}>{t("flow.see")}</Link>;
   return (
@@ -154,7 +155,7 @@ function Pending({ app, hours }: { app: string; hours: number }) {
 // look like with the next step there.
 function Flow({ app, hours }: { app: string; hours: number }) {
   const { t } = useTranslation();
-  const apps = useQuery(appsQuery).data ?? [];
+  const apps = useApps().data ?? [];
   const q = useQuery(recentQuery(app, hours));
   const all = useMemo(() => ways(q.data?.views ?? []), [q.data]);
   const n = q.data?.views.length ?? 0;
@@ -197,7 +198,7 @@ function Failures({ app, hours }: { app: string; hours: number }) {
   const navigate = page.useNavigate();
   const reason = useReason();
   const channelName = useChannelName();
-  const apps = useQuery(appsQuery).data ?? [];
+  const apps = useApps().data ?? [];
   const q = useQuery(overviewQuery(app, hours));
   if (q.error) return null;
   const { failed } = sums(q.data);
@@ -266,7 +267,7 @@ function Shares({ counts }: { counts: ChannelCount }) {
 
 function Apps() {
   const { t } = useTranslation();
-  const apps = useQuery(appsQuery);
+  const apps = useApps();
   return (
     <Section flush title={t("nav.apps")}>
       <div>
@@ -277,7 +278,7 @@ function Apps() {
         <List loading={apps.isPending}>
           {apps.data?.map((a) => (
             <ListItem key={a.appId} className="justify-start">
-              <AppMark app={a} size="sm" />
+              <AppMark {...markOf(a)} size="sm" beside />
               <Link to="/apps/$app/notifications" params={{ app: a.appId }} className="text-link truncate font-medium">{a.name}</Link>
             </ListItem>
           ))}

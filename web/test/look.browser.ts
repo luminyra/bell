@@ -16,9 +16,9 @@ import { type Browser, type BrowserContextOptions, chromium, type Page } from "p
 import { build, preview, type PreviewServer } from "vite";
 
 const axe = await readFile(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
-const shop = "apps/01KD4BOOKSHOP";
+const shop = "apps/01a2a202-8d43-7a49-bd6d-8588e016ad4d";
 const story = `${shop}/notifications/01KD5N000020QW8ZT3`;
-const bare = "apps/01KD4FIELDNOTES/channels"; // without an email channel
+const bare = "apps/01a2a202-8d51-76f5-a2d8-edf9261bb394/channels"; // without an email channel
 const pages = ["", shop, `${shop}/notifications`, `${shop}/notifications?state=failed`, story, `${shop}/templates`, `${shop}/templates/order.shipped`, `${shop}/channels`, bare, `${shop}/preferences`, `${shop}/preferences?user=usr_1018`, "audit", "nowhere"];
 const looks = [
   { locale: "en-US", colorScheme: "light", viewport: { width: 1440, height: 900 } },
@@ -137,6 +137,22 @@ describe("what the console says", { concurrency: 3 }, () => {
     assert.equal(await page.getByRole("button", { name: "Send again" }).count(), 0);
     await close();
   });
+});
+
+test("apps have the icons of ward, and letters without ward", async () => {
+  const { page, problems, close } = await open("");
+  const mark = (name: string) => page.locator("main li", { has: page.getByRole("link", { name, exact: true }) }).locator("span.relative.grid").first();
+  await page.locator("main li [data-icon=shown]").first().waitFor();
+  assert.equal(await mark("山隅书店").getAttribute("data-icon"), "shown");
+  assert.deepEqual([await mark("Fieldnotes").getAttribute("data-icon"), await mark("Fieldnotes").innerText()], ["missing", "F"]);
+  assert.deepEqual(problems, []);
+  await page.route("**/oauth2/apps?**", (r) => r.abort());
+  await page.reload();
+  await mark("山隅书店").waitFor();
+  await page.waitForTimeout(1500);
+  assert.deepEqual([await mark("山隅书店").getAttribute("data-icon"), await mark("山隅书店").innerText()], [null, "山"]);
+  assert.equal(await page.locator("[data-sonner-toast]").count(), 0);
+  await close();
 });
 
 describe("by the keyboard", { concurrency: 3 }, () => {
