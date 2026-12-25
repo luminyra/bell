@@ -94,7 +94,7 @@ func TestKnown(t *testing.T) {
 func TestNotices(t *testing.T) {
 	ctx := t.Context()
 	s := &sender{}
-	h := (&till.Notices{Sender: s, Apps: []string{"shop"}}).Handlers()
+	h := (&till.Notices{Sender: s, Serves: func(app string) bool { return app == "shop" }}).Handlers()
 	pay := event.Payment{ID: "pay_1", CustomerID: "u1", Purpose: "order", Amount: 1999, Currency: "usd", Reference: "order-7"}
 	sub := event.Subscription{ID: "sub_1", CustomerID: "u2", PlanID: "pro", Status: "canceled", TrialEnd: time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)}
 	inv := event.Invoice{ID: "inv_1", AmountDue: 1500, AmountPaid: 0, Currency: "eur", HostedInvoiceURL: "https://pay/inv_1", NextAttemptTime: time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)}
@@ -145,7 +145,7 @@ func TestNotices(t *testing.T) {
 
 	// Only the types asked for.
 	s.got = nil
-	h = (&till.Notices{Sender: s, Apps: []string{"shop"}, Events: []string{"subscription.*"}}).Handlers()
+	h = (&till.Notices{Sender: s, Serves: func(app string) bool { return app == "shop" }, Events: []string{"subscription.*"}}).Handlers()
 	for _, b := range []message{
 		body(t, "e1", event.PaymentSucceeded, "shop", event.PaymentData{Payment: pay}),
 		body(t, "e6", event.SubscriptionCanceled, "shop", event.SubscriptionData{Subscription: sub}),

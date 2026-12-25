@@ -136,7 +136,7 @@ func setup(t *testing.T) (*notifications.Service, *staged) {
 		Commit: writ.Middleware(func(ctx context.Context, call writ.Call, next func(context.Context) error) error {
 			return commit(context.WithValue(ctx, inTx{}, true), call, next)
 		}),
-		Apps: map[string]notifications.App{"a": {Email: true, Webhook: true, SMS: true}},
+		Apps: notifications.AppMap{"a": {Email: true, Webhook: true, SMS: true}},
 	}, st
 }
 

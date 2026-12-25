@@ -8,8 +8,8 @@ import (
 )
 
 // RollbackTemplate makes Version, published before, the live one. Version 0
-// makes none live, so that the template of the configuration, if there is
-// one, words notifications again. The draft stays as it is.
+// makes none live, so that the built-in template, if there is one, words
+// notifications again. The draft stays as it is.
 type RollbackTemplate struct {
 	App     string
 	Name    string

@@ -1,7 +1,7 @@
 import type { Cursor } from "@luminyra/console/data-table/data-table";
 import { infiniteQueryOptions, queryOptions, useInfiniteQuery } from "@tanstack/react-query";
 
-import { api, type App, appPath, type AuditEvent, type ChannelStatus, type ConfiguredTemplate, enc, type NotificationView, type Overview, type Preferences, type Template, templatePath, type TemplateVersion } from "@/lib/api";
+import { api, ApiError, type App, type AppKey, appPath, type AppSettings, type AuditEvent, type Channel, channelPath, type ChannelSettings, type ChannelStatus, type ChannelVersion, type ConfiguredTemplate, enc, type NotificationView, type Overview, type Preferences, type Template, templatePath, type TemplateVersion } from "@/lib/api";
 import { type AuditFilter, auditSearch, type NotificationFilter, notificationSearch } from "@/lib/filters";
 import { qk } from "@/lib/query-keys";
 
@@ -32,7 +32,7 @@ export const versionsQuery = (app: string, name: string) => pages<TemplateVersio
 export const auditQuery = (filter: AuditFilter) => pages<AuditEvent>(qk.audit(filter), (pageToken) => api.get("audit", { ...auditSearch(filter), pageSize, pageToken }), "events");
 
 // templatesQuery reads all of an app's templates, 500 at most, to list them
-// with those of the configuration.
+// with those that come with bell.
 export const templatesQuery = (app: string) =>
   queryOptions({
     queryKey: qk.templates(app),
@@ -47,13 +47,26 @@ export const templatesQuery = (app: string) =>
     },
   });
 
-export const configuredQuery = queryOptions({ queryKey: qk.configured(), queryFn: () => api.get<{ templates?: ConfiguredTemplate[] }>("configuredTemplates").then((r) => r.templates ?? []), staleTime: 60_000 });
+export const configuredQuery = queryOptions({ queryKey: qk.configured(), queryFn: () => api.get<{ templates?: ConfiguredTemplate[] }>("builtinTemplates").then((r) => r.templates ?? []), staleTime: 60_000 });
 
 export const templateQuery = (app: string, name: string) => queryOptions({ queryKey: qk.template(app, name), queryFn: () => api.get<Template>(templatePath(app, name)) });
 export const versionQuery = (app: string, name: string, version: number) =>
   queryOptions({ queryKey: qk.version(app, name, version), queryFn: () => api.get<TemplateVersion>(templatePath(app, name, `/versions/${version}`)), enabled: version > 0 });
 export const overviewQuery = (app: string, hours: number) => queryOptions({ queryKey: qk.overview(app, hours), queryFn: () => api.get<Overview>("overview", { appId: app, hours }) });
 export const channelsQuery = (app: string) => queryOptions({ queryKey: qk.channels(app), queryFn: () => api.get<{ channels?: ChannelStatus[] }>(appPath(app, "/channels")).then((r) => r.channels ?? []) });
+// channelQuery is null for a channel that is not set up.
+export const channelQuery = (app: string, channel: Channel) =>
+  queryOptions({
+    queryKey: qk.channel(app, channel),
+    queryFn: () =>
+      api.get<ChannelSettings>(channelPath(app, channel)).catch((e: unknown) => {
+        if (e instanceof ApiError && e.reason === "BELL_UNKNOWN_CHANNEL") return null;
+        throw e;
+      }),
+  });
+export const channelVersionsQuery = (app: string, channel: Channel) => queryOptions({ queryKey: qk.channelVersions(app, channel), queryFn: () => api.get<{ versions?: ChannelVersion[] }>(channelPath(app, channel, "/versions")).then((r) => r.versions ?? []) });
+export const appSettingsQuery = (app: string) => queryOptions({ queryKey: qk.appSettings(app), queryFn: () => api.get<AppSettings>(appPath(app)) });
+export const appKeysQuery = (app: string) => queryOptions({ queryKey: qk.appKeys(app), queryFn: () => api.get<{ keys?: AppKey[] }>(appPath(app, "/keys")).then((r) => r.keys ?? []) });
 export const notificationQuery = (id: string) => queryOptions({ queryKey: qk.notification(id), queryFn: () => api.get<NotificationView>(`notifications/${enc(id)}`) });
 export const preferencesQuery = (app: string, user: string) => queryOptions({ queryKey: qk.preferences(app, user), queryFn: () => api.get<Preferences>(appPath(app, `/users/${enc(user)}/preferences`)), enabled: user !== "" });
 

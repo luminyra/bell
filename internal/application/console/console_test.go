@@ -15,6 +15,7 @@ import (
 	"github.com/luminyra/bell/internal/application/catalog"
 	"github.com/luminyra/bell/internal/application/console"
 	"github.com/luminyra/bell/internal/application/notifications"
+	"github.com/luminyra/bell/internal/application/settings"
 	"github.com/luminyra/bell/internal/application/templates"
 	"github.com/luminyra/bell/internal/domain/notify"
 	"github.com/luminyra/cask/casktest"
@@ -79,10 +80,17 @@ func TestSendTest(t *testing.T) {
 		t.Fatal(err)
 	}
 	provider, limits := &sender{}, &limiter{}
-	c := &catalog.Service{Store: store, Files: files}
+	c := &catalog.Service{Store: store, Builtin: files}
+	apps := &settings.Service{Store: store, Audit: log}
+	if err := db.Tx(wake.WithOrigin(t.Context(), wake.Origin{Actor: wake.UserActor("root")}), func(ctx context.Context) error {
+		_, err := apps.AddApp(ctx, settings.App{ID: "a", Enabled: true, DefaultLocale: "en"})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
 	s := &console.Service{
-		Store: store, Apps: []console.App{{ID: "a"}}, Catalog: c, Audit: log,
-		Notifications: &notifications.Service{Store: store, Senders: provider, Templates: c, Limits: limits, Apps: map[string]notifications.App{"a": {Email: true}}},
+		Store: store, Settings: apps, Catalog: c, Audit: log,
+		Notifications: &notifications.Service{Store: store, Senders: provider, Templates: c, Limits: limits, Apps: notifications.AppMap{"a": {Email: true}}},
 	}
 	ctx := wake.WithOrigin(t.Context(), wake.Origin{Actor: wake.UserActor("root")})
 	if _, err := c.Create(ctx, "a", "t", templates.Definition{Category: "c", Channels: []notify.Channel{notify.Email},
@@ -100,7 +108,7 @@ func TestSendTest(t *testing.T) {
 		for _, e := range page.Events {
 			out = append(out, strings.TrimSpace(string(e.Outcome)+" "+e.Reason))
 		}
-		return out
+		return out[2:] // after those of the app and its inbox.
 	}
 
 	// The operator closes the page while the provider is asked: the mail
@@ -122,7 +130,7 @@ func TestSendTest(t *testing.T) {
 
 	// The outcome cannot be recorded: asking again does not send again.
 	provider.send = func(context.Context) error { return nil }
-	s2 := &console.Service{Store: brokenStore{store}, Apps: s.Apps, Catalog: c, Audit: log, Notifications: s.Notifications}
+	s2 := &console.Service{Store: brokenStore{store}, Settings: s.Settings, Catalog: c, Audit: log, Notifications: s.Notifications}
 	if _, err := s2.SendTest(ctx, "two", request); !errors.Is(err, errDown) {
 		t.Errorf("unrecorded: %v", err)
 	}

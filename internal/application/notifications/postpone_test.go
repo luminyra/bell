@@ -145,7 +145,7 @@ func TestWardDoesNotAnswer(t *testing.T) {
 	t.Run("a push", func(t *testing.T) {
 		s, st := setup(t)
 		s.Now = func() time.Time { return at }
-		s.Apps = map[string]notifications.App{"a": {Push: true}}
+		s.Apps = notifications.AppMap{"a": {Push: true}}
 		s.Limits = once{}
 		var tries int
 		err := errDown

@@ -48,6 +48,18 @@ type Enqueuer interface {
 	Enqueue(ctx context.Context, tx *sql.Tx, events ...hail.Event) error
 }
 
+// Apps are the providers of the apps, as they are set up now.
+type Apps interface {
+	// Senders returns those of an app.
+	Senders(app string) App
+}
+
+// AppMap is Apps that do not change.
+type AppMap map[string]App
+
+// Senders returns those of an app.
+func (m AppMap) Senders(app string) App { return m[app] }
+
 // App is an app's providers. Each is optional.
 type App struct {
 	Mailer Mailer
@@ -58,11 +70,14 @@ type App struct {
 	PushTTL time.Duration
 	// Chats send on the chat channels.
 	Chats map[notify.Channel]chat.Sender
+	// Unusable are the channels that are set up and cannot send, and why.
+	// What goes through them is tried again later.
+	Unusable map[notify.Channel]error
 }
 
 // Senders implements notifications.Senders.
 type Senders struct {
-	Apps    map[string]App
+	Apps    Apps
 	Devices Devices
 	Queue   Enqueuer
 	Logger  *slog.Logger
@@ -72,12 +87,21 @@ var _ notifications.Senders = (*Senders)(nil)
 
 var errNotConfigured = fmt.Errorf("%w: the channel is not configured", notifications.ErrRefused)
 
+// missing says why a has no sender on c.
+func (a App) missing(c notify.Channel) error {
+	if err := a.Unusable[c]; err != nil {
+		return err
+	}
+	return errNotConfigured
+}
+
 // Email sends c as a plain-text mail to to. A mail the server refuses for
 // good is refused.
 func (s *Senders) Email(ctx context.Context, app, to string, c templates.Content, id string) error {
-	mailer := s.Apps[app].Mailer
+	a := s.Apps.Senders(app)
+	mailer := a.Mailer
 	if mailer == nil {
-		return errNotConfigured
+		return a.missing(notify.Email)
 	}
 	msg, err := smtp.Message("bell.email", smtp.Mail{To: to, Subject: c.Subject, Text: c.Text, HTML: c.HTML})
 	if err != nil {
@@ -95,9 +119,10 @@ func (s *Senders) Email(ctx context.Context, app, to string, c templates.Content
 
 // SMS sends m through the app's provider.
 func (s *Senders) SMS(ctx context.Context, app string, m notifications.SMSMessage) (string, error) {
-	sender := s.Apps[app].SMS
+	a := s.Apps.Senders(app)
+	sender := a.SMS
 	if sender == nil {
-		return "", errNotConfigured
+		return "", a.missing(notify.SMS)
 	}
 	id, err := sender.Send(ctx, m)
 	if errors.Is(err, sms.ErrRefused) {
@@ -108,9 +133,10 @@ func (s *Senders) SMS(ctx context.Context, app string, m notifications.SMSMessag
 
 // Chat sends m on c, one of the chat channels.
 func (s *Senders) Chat(ctx context.Context, app string, c notify.Channel, m notifications.ChatMessage) (string, error) {
-	sender := s.Apps[app].Chats[c]
+	a := s.Apps.Senders(app)
+	sender := a.Chats[c]
 	if sender == nil {
-		return "", errNotConfigured
+		return "", a.missing(c)
 	}
 	id, err := sender.Send(ctx, m)
 	if errors.Is(err, chat.ErrRefused) {
@@ -124,9 +150,9 @@ func (s *Senders) Chat(ctx context.Context, app string, c notify.Channel, m noti
 // to ward; when only those remain, the user has no devices. When no device
 // took it and some may later, it fails to be tried again.
 func (s *Senders) Push(ctx context.Context, app, user string, c templates.Content, n notify.Notification) error {
-	a := s.Apps[app]
+	a := s.Apps.Senders(app)
 	if a.Push == nil {
-		return errNotConfigured
+		return a.missing(notify.Push)
 	}
 	all, err := s.Devices.PushTargets(ctx, app, user)
 	if err != nil {

@@ -1,0 +1,98 @@
+{
+  "CHANNEL_EMAIL": {"settings": [
+    {"name": "addr", "format": "server", "required": true, "to": true, "example": "smtp.example.com:587"},
+    {"name": "security", "kind": "choice", "choices": ["starttls", "tls", "none"], "to": true},
+    {"name": "from", "required": true, "example": "Example <noreply@example.com>"},
+    {"name": "username", "example": "noreply@example.com"},
+    {"name": "password", "secret": true},
+    {"name": "timeout", "format": "duration", "more": true, "example": "30s"},
+    {"name": "local_name", "more": true, "example": "bell.example.com"}
+  ]},
+  "CHANNEL_SMS": {"pick": "one", "parts": ["aliyun", "tencent", "twilio"], "settings": [
+    {"name": "aliyun.access_key_id", "required": true, "example": "LTAI5t…"},
+    {"name": "aliyun.access_key_secret", "secret": true, "required": true},
+    {"name": "aliyun.sign_name", "required": true, "example": "Example"},
+    {"name": "aliyun.region_id", "more": true, "example": "cn-hangzhou"},
+    {"name": "aliyun.endpoint", "format": "url", "more": true, "to": true, "example": "https://dysmsapi.aliyuncs.com/"},
+    {"name": "tencent.secret_id", "required": true, "example": "AKID…"},
+    {"name": "tencent.secret_key", "secret": true, "required": true},
+    {"name": "tencent.sdk_app_id", "required": true, "example": "1400006666"},
+    {"name": "tencent.sign_name", "example": "Example"},
+    {"name": "tencent.region", "more": true, "example": "ap-guangzhou"},
+    {"name": "tencent.endpoint", "format": "url", "more": true, "to": true, "example": "https://sms.tencentcloudapi.com/"},
+    {"name": "twilio.account_sid", "required": true, "example": "AC…"},
+    {"name": "twilio.username", "example": "SK…"},
+    {"name": "twilio.password", "secret": true, "required": true},
+    {"name": "twilio.from", "format": "phone", "example": "+15005550006"},
+    {"name": "twilio.messaging_service_sid", "example": "MG…"},
+    {"name": "twilio.status_callback", "format": "url", "more": true, "example": "https://bell.example.com/hooks/sms/twilio/…"},
+    {"name": "twilio.auth_token", "more": true, "secret": true},
+    {"name": "twilio.endpoint", "format": "url", "more": true, "to": true, "example": "https://api.twilio.com"},
+    {"name": "countries", "kind": "list", "example": "+86"}
+  ]},
+  "CHANNEL_PUSH": {"pick": "any", "parts": ["apns", "fcm", "wns", "apns_sandbox"], "settings": [
+    {"name": "apns.team_id", "required": true, "example": "ABCDE12345"},
+    {"name": "apns.key_id", "required": true, "example": "XYZ9876543"},
+    {"name": "apns.topic", "required": true, "example": "com.example.shop"},
+    {"name": "apns.key", "secret": true, "required": true, "kind": "lines", "example": "-----BEGIN PRIVATE KEY-----"},
+    {"name": "apns.push_type", "more": true, "kind": "choice", "choices": ["alert", "background", "voip"]},
+    {"name": "apns.token_refresh", "format": "duration", "more": true, "example": "50m"},
+    {"name": "apns.endpoint", "format": "url", "more": true, "to": true, "example": "https://api.push.apple.com"},
+    {"name": "apns.development", "kind": "unseen"},
+    {"name": "fcm.credentials", "secret": true, "required": true, "kind": "lines", "example": "{ \"type\": \"service_account\", … }"},
+    {"name": "fcm.project_id", "more": true, "example": "example-app"},
+    {"name": "fcm.channel", "more": true, "example": "orders"},
+    {"name": "fcm.validate_only", "more": true, "kind": "switch"},
+    {"name": "fcm.endpoint", "format": "url", "more": true, "to": true, "example": "https://fcm.googleapis.com"},
+    {"name": "wns.tenant_id", "required": true},
+    {"name": "wns.client_id", "required": true},
+    {"name": "wns.client_secret", "secret": true, "required": true},
+    {"name": "wns.token_url", "format": "url", "more": true, "to": true},
+    {"name": "wns.scope", "more": true, "example": "https://wns.windows.com/.default"},
+    {"name": "apns_sandbox.team_id", "required": true, "example": "ABCDE12345"},
+    {"name": "apns_sandbox.key_id", "required": true, "example": "XYZ9876543"},
+    {"name": "apns_sandbox.topic", "required": true, "example": "com.example.shop"},
+    {"name": "apns_sandbox.key", "secret": true, "required": true, "kind": "lines", "example": "-----BEGIN PRIVATE KEY-----"},
+    {"name": "apns_sandbox.push_type", "more": true, "kind": "choice", "choices": ["alert", "background", "voip"]},
+    {"name": "apns_sandbox.token_refresh", "format": "duration", "more": true, "example": "50m"},
+    {"name": "apns_sandbox.endpoint", "format": "url", "more": true, "to": true, "example": "https://api.push.apple.com"},
+    {"name": "apns_sandbox.development", "kind": "unseen"},
+    {"name": "ttl", "format": "duration", "more": true, "example": "24h"}
+  ]},
+  "CHANNEL_INBOX": {"settings": []},
+  "CHANNEL_WEBHOOK": {"settings": [
+    {"name": "url", "format": "url", "secret": true, "required": true, "example": "https://shop.example.com/hooks/bell"},
+    {"name": "secret", "secret": true, "required": true, "kind": "signing", "example": "whsec_…"},
+    {"name": "previous_secret", "secret": true, "more": true, "example": "whsec_…"},
+    {"name": "events", "kind": "events", "choices": ["inbox.created", "inbox.updated", "inbox.read", "delivery.finished"]}
+  ]},
+  "CHANNEL_WECOM": {"pick": "any", "parts": ["people", "groups"], "settings": [
+    {"name": "corp_id", "part": "people", "required": true, "example": "ww…"},
+    {"name": "agent_id", "format": "number", "part": "people", "required": true, "example": "1000002"},
+    {"name": "secret", "part": "people", "secret": true, "required": true},
+    {"name": "groups.*.url", "format": "url", "secret": true, "required": true},
+    {"name": "groups.*.secret", "secret": true, "kind": "unseen"},
+    {"name": "endpoint", "format": "url", "more": true, "to": true, "example": "https://qyapi.weixin.qq.com"}
+  ]},
+  "CHANNEL_DINGTALK": {"pick": "any", "parts": ["people", "groups"], "settings": [
+    {"name": "client_id", "part": "people", "required": true, "example": "ding…"},
+    {"name": "client_secret", "part": "people", "secret": true, "required": true},
+    {"name": "robot_code", "part": "people", "required": true, "example": "ding…"},
+    {"name": "groups.*.url", "format": "url", "secret": true, "required": true},
+    {"name": "groups.*.secret", "secret": true},
+    {"name": "endpoint", "format": "url", "more": true, "to": true, "example": "https://api.dingtalk.com"}
+  ]},
+  "CHANNEL_FEISHU": {"pick": "any", "parts": ["people", "groups"], "settings": [
+    {"name": "app_id", "part": "people", "required": true, "example": "cli_…"},
+    {"name": "app_secret", "part": "people", "secret": true, "required": true},
+    {"name": "groups.*.url", "format": "url", "secret": true, "required": true},
+    {"name": "groups.*.secret", "secret": true},
+    {"name": "endpoint", "format": "url", "more": true, "to": true, "example": "https://open.feishu.cn"},
+    {"name": "accounts_endpoint", "format": "url", "more": true, "to": true, "example": "https://accounts.feishu.cn"}
+  ]},
+  "CHANNEL_WECHAT": {"settings": [
+    {"name": "app_id", "required": true, "example": "wx…"},
+    {"name": "app_secret", "secret": true, "required": true},
+    {"name": "endpoint", "format": "url", "more": true, "to": true, "example": "https://api.weixin.qq.com"}
+  ]}
+}

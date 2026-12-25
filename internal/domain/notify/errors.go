@@ -20,15 +20,38 @@ var (
 	ErrUserDeleted = sentinel("BELL_USER_DELETED", "The user was deleted.")
 	// ErrThreadClosed refuses a notification of a thread that was closed
 	// before it came.
-	ErrThreadClosed  = sentinel("BELL_THREAD_CLOSED", "What the notification asks for was settled.")
-	ErrNotResendable = sentinel("BELL_NOT_RESENDABLE", "Only a failed or throttled delivery of a notification that has not expired can be sent again.")
+	ErrThreadClosed = sentinel("BELL_THREAD_CLOSED", "What the notification asks for was settled.")
+	// ErrAppExists refuses to add an app that bell serves already, and
+	// ErrAppInUse to delete one whose users have notifications.
+	ErrAppExists = sentinel("BELL_APP_EXISTS", "bell serves the app already.")
+	ErrAppInUse  = sentinel("BELL_APP_IN_USE", "The app has notifications or users' settings. Disable it instead.")
+	// ErrUnknownChannel marks a channel that an app has not set up.
+	ErrUnknownChannel = sentinel("BELL_UNKNOWN_CHANNEL", "The app has not set up that channel.")
+	ErrUnknownKey     = sentinel("BELL_UNKNOWN_KEY", "The app has no such key.")
+	// ErrSettingsChanged refuses a change of settings that somebody else
+	// changed since they were read.
+	ErrSettingsChanged = sentinel("BELL_SETTINGS_CHANGED", "The settings were changed meanwhile. Read them again.")
+	// ErrWardUnavailable marks a check that needs ward's answer.
+	ErrWardUnavailable = sentinel("BELL_WARD_UNAVAILABLE", "ward did not answer, so this could not be checked. Try again.")
+	ErrNotResendable   = sentinel("BELL_NOT_RESENDABLE", "Only a failed or throttled delivery of a notification that has not expired can be sent again.")
 )
 
 // ErrUnknownVersion marks a version that a template does not have.
 var ErrUnknownVersion = errs.Wrap(ErrUnknownTemplate, "no such version", errs.Public.Attr("The template has no such version."))
 
+// ErrUnknownChannelVersion marks a version of its settings that a channel does
+// not have, or no more.
+var ErrUnknownChannelVersion = errs.Wrap(ErrUnknownChannel, "no such version", errs.Public.Attr("The channel has no such version, or no more."))
+
 // Field names the request field an error is about.
 const Field errs.Key[string] = "field"
+
+// InternalAddress refuses a setting, field, whose address bell does not call.
+// It matches ErrInvalid, with a code of its own.
+func InternalAddress(field string) error {
+	message := "The address in " + field + " is in an internal network, which bell does not call unless channels.allow_networks in its configuration lists it."
+	return errs.Wrap(ErrInvalid, message, errs.Code.Attr("BELL_INTERNAL_ADDRESS"), errs.Public.Attr(message), Field.Attr(field))
+}
 
 // Moot reports whether err refuses a notification that nobody needs any
 // more: its user was deleted, or what it asks for was settled. Neither is a

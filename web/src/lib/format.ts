@@ -29,6 +29,9 @@ export function span(from: string | undefined, to: string | undefined): { since?
 // int reads a 64-bit number of the API, a string that is left out when zero.
 export const int = (v: string | number | undefined) => Number(v ?? 0);
 
+// share writes a part of a whole. Only all of it is 100%.
+export const share = (v: number | undefined) => (v === undefined ? "—" : v === 1 ? "100%" : `${(Math.floor(v * 1000) / 10).toFixed(1)}%`);
+
 export const count = (n: number) => n.toLocaleString(localeOf());
 
 // languageName names a locale, such as zh-CN, in the console's language.

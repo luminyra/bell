@@ -7,7 +7,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/luminyra/bell/internal/adapter/channels"
+	"github.com/luminyra/bell/internal/adapter/live"
 	"github.com/luminyra/bell/internal/application/notifications"
 	cofferport "github.com/luminyra/bell/internal/port/coffer"
 	"github.com/luminyra/ioc"
@@ -43,20 +43,19 @@ func newJobs(c *ioc.Container) jobs {
 		Name: "bell.approvals", Schedule: interval(cfg.Coffer.CheckEvery),
 		Run: func(ctx context.Context) error { return service.SweepThreads(ctx, cofferport.Todo) },
 	}))
-	if pollers := smsPollers(cfg, c.Need[*channels.Senders]()); len(pollers) > 0 {
-		s.Add(oteltick.Job(ins, tick.Job{
-			Name: "bell.sms-reports", Schedule: interval(cfg.Reports.Every),
-			Run: func(ctx context.Context) error {
-				var errs []error
-				for app, p := range pollers {
-					if _, err := service.PollSMS(ctx, app, p, cfg.Reports.Window, cfg.Reports.Batch); err != nil {
-						errs = append(errs, fmt.Errorf("app %s: %w", app, err))
-					}
+	use := c.Need[*live.Settings]()
+	s.Add(oteltick.Job(ins, tick.Job{
+		Name: "bell.sms-reports", Schedule: interval(cfg.Reports.Every),
+		Run: func(ctx context.Context) error {
+			var errs []error
+			for app, p := range use.Pollers() {
+				if _, err := service.PollSMS(ctx, app, p, cfg.Reports.Window, cfg.Reports.Batch); err != nil {
+					errs = append(errs, fmt.Errorf("app %s: %w", app, err))
 				}
-				return errors.Join(errs...)
-			},
-		}))
-	}
+			}
+			return errors.Join(errs...)
+		},
+	}))
 	return jobs{s}
 }
 

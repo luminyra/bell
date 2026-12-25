@@ -8,7 +8,7 @@ import { appsQuery } from "@/lib/queries";
 
 // useApps is bell's apps under the names, and with the icons, that they have
 // at ward. An app that ward does not know, or while ward is out of reach, has
-// the name of bell's configuration.
+// the name that bell has of it, which is its ID at worst.
 export function useApps() {
   const { config } = useSession();
   const { data, isPending } = useQuery(appsQuery);

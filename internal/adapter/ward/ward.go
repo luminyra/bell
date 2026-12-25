@@ -9,6 +9,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/luminyra/bell/internal/application/notifications"
@@ -16,6 +17,7 @@ import (
 	accessv1 "github.com/luminyra/ward/api/gen/go/ward/access/v1"
 	userv1 "github.com/luminyra/ward/api/gen/go/ward/user/v1"
 	wardsdk "github.com/luminyra/ward/sdk"
+	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 )
@@ -23,46 +25,63 @@ import (
 // Target is a push token of one of a user's open sessions.
 type Target = wardsdk.PushTarget
 
-// API is the part of ward's API that bell calls, as *wardsdk.Client
-// provides it.
-type API interface {
-	App(appID string) (*wardsdk.App, error)
-	PushTargets(ctx context.Context, appID, userID string) ([]Target, error)
-	UnregisterPushToken(ctx context.Context, appID, provider, token string) error
-}
+// Keys returns the secret key at ward of an app, empty for one that has none.
+type Keys func(app string) (string, error)
 
 // Client calls ward with the apps' secret keys, each call bounded by a
 // timeout. Apps without a secret key are not looked up: their users are
 // taken to exist, without addresses or devices.
 type Client struct {
-	api     API // nil without secret keys
-	keyed   map[string]bool
+	conn    *grpc.ClientConn // nil without an address of ward
+	keys    Keys
 	timeout time.Duration
+
+	mu   sync.Mutex
+	apps map[string]app
+}
+
+// app is the client of an app, with the key it was made with.
+type app struct {
+	key string
+	*wardsdk.App
 }
 
 var _ notifications.Directory = (*Client)(nil)
 
-// Dial returns a client of the ward that cfg names over a connection with
-// opts, or one without ward when cfg has no secret key. It connects when
-// first used.
-func Dial(cfg wardsdk.ClientConfig, opts rpc.ClientOptions, timeout time.Duration) (*Client, error) {
-	if len(cfg.SecretKeys) == 0 {
-		return &Client{timeout: timeout}, nil
+// Dial returns a client of the ward at address over a connection with opts, or
+// one without ward when address is empty. It connects when first used, and asks
+// for an app's key at each call.
+func Dial(address string, insecure bool, opts rpc.ClientOptions, keys Keys, timeout time.Duration) (*Client, error) {
+	c := &Client{keys: keys, timeout: timeout, apps: map[string]app{}}
+	if address == "" {
+		return c, nil
 	}
-	api, err := wardsdk.Connect(cfg, opts)
+	conn, err := rpc.DialTLS(address, insecure, opts)
 	if err != nil {
 		return nil, err
 	}
-	return New(api, cfg.SecretKeys, timeout), nil
+	c.conn = conn
+	return c, nil
 }
 
-// New returns a client of api, for the apps of keys.
-func New(api API, keys map[string]string, timeout time.Duration) *Client {
-	c := &Client{api: api, keyed: map[string]bool{}, timeout: timeout}
-	for app := range keys {
-		c.keyed[app] = true
+// app returns the client of an app, nil for one without a secret key.
+func (c *Client) app(id string) (*wardsdk.App, error) {
+	if c.conn == nil {
+		return nil, nil
 	}
-	return c
+	key, err := c.keys(id)
+	if err != nil || key == "" {
+		return nil, err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if a, ok := c.apps[id]; ok && a.key == key {
+		return a.App, nil
+	}
+	cc := rpc.WithDefaultKey(c.conn, key)
+	a := app{key: key, App: &wardsdk.App{ID: id, Users: userv1.NewUserServiceClient(cc), Access: accessv1.NewAccessServiceClient(cc)}}
+	c.apps[id] = a
+	return a.App, nil
 }
 
 func (c *Client) bound(ctx context.Context) (context.Context, context.CancelFunc) {
@@ -84,12 +103,12 @@ func answer(err error) error {
 
 // Contact returns a user's verified addresses.
 func (c *Client) Contact(ctx context.Context, app, user string) (notifications.Contact, error) {
-	if c.api == nil || !c.keyed[app] {
-		return notifications.Contact{Found: true}, nil
-	}
-	a, err := c.api.App(app)
+	a, err := c.app(app)
 	if err != nil {
 		return notifications.Contact{}, err
+	}
+	if a == nil {
+		return notifications.Contact{Found: true}, nil
 	}
 	ctx, cancel := c.bound(ctx)
 	defer cancel()
@@ -117,11 +136,8 @@ const weChatIssuer = "https://open.weixin.qq.com"
 // AppID is account: ward has it of users who signed in with that account,
 // inside WeChat.
 func (c *Client) WeChatOpenID(ctx context.Context, app, user, account string) (string, error) {
-	if c.api == nil || !c.keyed[app] {
-		return "", nil
-	}
-	a, err := c.api.App(app)
-	if err != nil {
+	a, err := c.app(app)
+	if err != nil || a == nil {
 		return "", err
 	}
 	ctx, cancel := c.bound(ctx)
@@ -154,12 +170,12 @@ const (
 // returns false for an app without a secret key, for which ward cannot be
 // asked. An organization that is gone has none.
 func (c *Client) CredentialAdmins(ctx context.Context, app, organization string) ([]string, bool, error) {
-	if c.api == nil || !c.keyed[app] {
-		return nil, false, nil
-	}
-	a, err := c.api.App(app)
+	a, err := c.app(app)
 	if err != nil {
 		return nil, true, err
+	}
+	if a == nil {
+		return nil, false, nil
 	}
 	var out []string
 	for token := ""; ; {
@@ -192,12 +208,12 @@ func (c *Client) CredentialAdmins(ctx context.Context, app, organization string)
 // CredentialAdmins returns, or true for an app without a secret key, for
 // which ward cannot be asked.
 func (c *Client) ManagesCredentials(ctx context.Context, app, organization, user string) (bool, error) {
-	if c.api == nil || !c.keyed[app] {
-		return true, nil
-	}
-	a, err := c.api.App(app)
+	a, err := c.app(app)
 	if err != nil {
 		return false, err
+	}
+	if a == nil {
+		return true, nil
 	}
 	ctx, cancel := c.bound(ctx)
 	defer cancel()
@@ -228,29 +244,31 @@ func (c *Client) isAgent(ctx context.Context, a *wardsdk.App, user string) (bool
 
 // PushTargets lists the push tokens of a user's open sessions.
 func (c *Client) PushTargets(ctx context.Context, app, user string) ([]Target, error) {
-	if c.api == nil || !c.keyed[app] {
-		return nil, nil
+	a, err := c.app(app)
+	if err != nil || a == nil {
+		return nil, err
 	}
 	ctx, cancel := c.bound(ctx)
 	defer cancel()
-	targets, err := c.api.PushTargets(ctx, app, user)
+	targets, err := a.PushTargets(ctx, user)
 	return targets, answer(err)
 }
 
 // Unregister tells ward that a push service no longer takes a token.
 func (c *Client) Unregister(ctx context.Context, app, provider, token string) error {
-	if c.api == nil || !c.keyed[app] {
-		return nil
+	a, err := c.app(app)
+	if err != nil || a == nil {
+		return err
 	}
 	ctx, cancel := c.bound(ctx)
 	defer cancel()
-	return c.api.UnregisterPushToken(ctx, app, provider, token)
+	return a.UnregisterPushToken(ctx, provider, token)
 }
 
 // Close closes the connection to ward.
 func (c *Client) Close() error {
-	if closer, ok := c.api.(interface{ Close() error }); ok {
-		return closer.Close()
+	if c.conn == nil {
+		return nil
 	}
-	return nil
+	return c.conn.Close()
 }

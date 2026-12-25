@@ -33,8 +33,7 @@ type Service struct {
 	Senders   Senders
 	Templates Templates
 	Limits    Limiter
-	// Apps are the apps bell serves, by ID.
-	Apps map[string]App
+	Apps      Apps
 	// Layers are the outermost layers of every use case, such as
 	// otelwrit's middleware and writ.Log; nil adds none.
 	Layers []writ.Layer
@@ -186,7 +185,7 @@ func (s *Service) lookUp(ctx context.Context, n notify.Notification, t templates
 	if err != nil {
 		return recipient{}, err
 	}
-	if account := s.Apps[n.App].Chats[notify.WeChat].Account; account != "" && contact.Found && !contact.Disabled &&
+	if account := s.app(n.App).Chats[notify.WeChat].Account; account != "" && contact.Found && !contact.Disabled &&
 		n.Recipient.Chats[notify.WeChat].Address() == "" && uses(n, t, notify.WeChat) {
 		if contact.WeChat, err = s.Directory.WeChatOpenID(ctx, n.App, user, account); err != nil {
 			return recipient{}, err
@@ -236,6 +235,17 @@ func (s *Service) chain(n notify.Notification, t templates.Resolved, who recipie
 	}
 }
 
+// app returns the app id as it is set up now, without channels when it is
+// none of bell's.
+func (s *Service) app(id string) App {
+	if s.Apps != nil {
+		if a, ok := s.Apps.App(id); ok {
+			return a
+		}
+	}
+	return App{NoInbox: true}
+}
+
 // plan decides one channel's delivery: pending, perhaps until quiet hours
 // end, or skipped.
 func (s *Service) plan(n notify.Notification, t templates.Resolved, who recipient, c notify.Channel, now time.Time) *notify.Delivery {
@@ -244,7 +254,7 @@ func (s *Service) plan(n notify.Notification, t templates.Resolved, who recipien
 		d.Skip(reason)
 		return &d
 	}
-	app := s.Apps[n.App]
+	app := s.app(n.App)
 	user := n.Recipient.UserID
 	required := t.Category(n.Category).Required
 	// named is the address the notification itself gives for c, which is

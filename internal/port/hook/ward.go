@@ -12,7 +12,6 @@ import (
 	"log/slog"
 	"math"
 	"net/http"
-	"slices"
 	"strconv"
 	"time"
 
@@ -34,9 +33,9 @@ type WardTexts struct {
 	// Secrets are the whsec_ secrets ward signs with, its sms.secret. List
 	// the old and the new one while it rotates.
 	Secrets []hail.Secret
-	// Apps are the apps bell serves. A text of another app is acknowledged
-	// and dropped.
-	Apps   []string
+	// Serves reports whether bell serves an app. A text of another app is
+	// acknowledged and dropped.
+	Serves func(app string) bool
 	Now    func() time.Time
 	Logger *slog.Logger
 }
@@ -95,7 +94,7 @@ func (h *WardTexts) handle(ctx context.Context, log *slog.Logger, id string, bod
 		log.InfoContext(ctx, "ward text dropped: unknown type", slog.String("type", text.Type))
 		return nil
 	}
-	if !slices.Contains(h.Apps, d.AppID) {
+	if !h.Serves(d.AppID) {
 		log.WarnContext(ctx, "ward text dropped: bell does not serve the app", slog.String("app", d.AppID))
 		return nil
 	}

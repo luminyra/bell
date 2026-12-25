@@ -54,7 +54,9 @@ func TestAdminAccess(t *testing.T) {
 		return status.Code(conn.Invoke(ctx, method, &emptypb.Empty{}, &emptypb.Empty{}))
 	}
 	admin, viewer := e.operator("root", "bell.admin"), e.operator("eve", "bell.viewer")
-	changes := []string{"ResendDelivery", "CreateTemplate", "UpdateTemplate", "PublishTemplate", "RollbackTemplate", "SendTest"}
+	changes := []string{"ResendDelivery", "CreateTemplate", "UpdateTemplate", "PublishTemplate", "RollbackTemplate", "SendTest",
+		"CreateApp", "UpdateApp", "SetWardKey", "DeleteApp", "CreateAppKey", "RevokeAppKey",
+		"SaveChannel", "EnableChannel", "DisableChannel", "RollbackChannel", "DeleteChannel", "TestChannel"}
 	seen := 0
 	for _, m := range adminv1.AdminService_ServiceDesc.Methods {
 		method := "/" + adminv1.AdminService_ServiceDesc.ServiceName + "/" + m.MethodName
@@ -392,7 +394,7 @@ func TestAdminTemplates(t *testing.T) {
 		}
 	}
 	expect("GET", "/v1/admin/apps", viewer, nil, &apps, 200)
-	if len(apps.Apps) != 2 || apps.Apps[0].Name != "Shop" || apps.Apps[1].Name != "blog" || len(apps.Apps[0].Categories) != 5 {
+	if len(apps.Apps) != 2 || apps.Apps[1].Name != "Shop" || apps.Apps[0].Name != "Blog" || len(apps.Apps[0].Categories) != 5 {
 		t.Errorf("apps: %+v", apps)
 	}
 	var configured struct {
@@ -403,19 +405,19 @@ func TestAdminTemplates(t *testing.T) {
 			}
 		}
 	}
-	expect("GET", "/v1/admin/configuredTemplates", viewer, nil, &configured, 200)
+	expect("GET", "/v1/admin/builtinTemplates", viewer, nil, &configured, 200)
 	i := slices.IndexFunc(configured.Templates, func(x struct {
 		Name    string
 		Content struct {
 			Texts []struct{ Locale, Channel, Title, Text string }
 		}
 	}) bool {
-		return x.Name == "order.shipped"
+		return x.Name == "till.payment.receipt"
 	})
 	if i < 0 || !slices.ContainsFunc(configured.Templates[i].Content.Texts, func(x struct{ Locale, Channel, Title, Text string }) bool {
-		return x.Locale == "zh-CN" && x.Channel == "CHANNEL_PUSH" && x.Title == "订单 {order} 已发货"
+		return x.Locale == "zh-CN" && x.Channel == "CHANNEL_PUSH" && x.Title != ""
 	}) {
-		t.Errorf("configured: %+v", configured)
+		t.Errorf("built in: %+v", configured)
 	}
 
 	var tpl template
@@ -520,12 +522,12 @@ func TestAdminTemplates(t *testing.T) {
 	expect("GET", path+"/parcel", viewer, nil, &tpl, 200)
 	var list struct{ Templates []template }
 	expect("GET", path, viewer, nil, &list, 200)
-	if len(list.Templates) != 1 {
+	if len(list.Templates) != 4 {
 		t.Errorf("templates: %+v", list)
 	}
 	list.Templates = nil
 	expect("GET", "/v1/admin/apps/blog/templates", viewer, nil, &list, 200)
-	if len(list.Templates) != 0 {
+	if len(list.Templates) != 3 {
 		t.Errorf("another app's: %+v", list)
 	}
 	// An app's admin key is recorded as the app.

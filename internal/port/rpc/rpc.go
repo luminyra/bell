@@ -5,8 +5,6 @@ package rpc
 
 import (
 	"context"
-	"crypto/sha256"
-	"crypto/subtle"
 	"log/slog"
 	"slices"
 	"strings"
@@ -14,6 +12,7 @@ import (
 
 	bellv1 "github.com/luminyra/bell/api/gen/go/bell/v1"
 	"github.com/luminyra/bell/internal/application/notifications"
+	"github.com/luminyra/bell/internal/application/settings"
 	"github.com/luminyra/seal"
 	"github.com/luminyra/trans"
 	"github.com/luminyra/trans/rpc/mw"
@@ -45,50 +44,48 @@ var ToPublic = ErrorDomain.MapCodes(map[string]trans.Code{
 	"BELL_NOT_FOUND":        trans.NotFound,
 	"BELL_UNKNOWN_TEMPLATE": trans.NotFound,
 	"BELL_INVALID_ARGUMENT": trans.InvalidArgument,
+	"BELL_INTERNAL_ADDRESS": trans.InvalidArgument,
 	"BELL_TEMPLATE_EXISTS":  trans.AlreadyExists,
 	"BELL_TEMPLATE_CHANGED": trans.Aborted,
 	"BELL_RATE_LIMITED":     trans.ResourceExhausted,
 	"BELL_UNKNOWN_APP":      trans.NotFound,
 	"BELL_NOT_RESENDABLE":   trans.FailedPrecondition,
 	"BELL_USER_DELETED":     trans.FailedPrecondition,
+	"BELL_APP_EXISTS":       trans.AlreadyExists,
+	"BELL_APP_IN_USE":       trans.FailedPrecondition,
+	"BELL_UNKNOWN_CHANNEL":  trans.NotFound,
+	"BELL_UNKNOWN_KEY":      trans.NotFound,
+	"BELL_SETTINGS_CHANGED": trans.Aborted,
+	"BELL_WARD_UNAVAILABLE": trans.Unavailable,
 })
 
 // Auth authenticates calls: an app's backend by one of the app's keys, a
 // user by ward's access token, or by the Identity-* headers that a gateway
 // signed, when Verifier has gateway secrets.
 type Auth struct {
-	// Apps are the app IDs bell serves.
-	Apps []string
-	// Keys are the backend keys of each app.
-	Keys map[string][]string
-	// AdminKeys are the keys of each app that may also edit its templates.
-	AdminKeys map[string][]string
-	// Verifier checks access tokens and, with gateway secrets, the signed
-	// identity headers.
-	Verifier *ward.Verifier
+	// Apps knows the apps that bell serves, and their keys.
+	Apps Apps
+	// Verifier checks the access tokens of their users and, with gateway
+	// secrets, the signed identity headers.
+	Verifier Verifier
+}
 
-	hashes map[[sha256.Size]byte]backend
+// Apps are the apps that bell serves now, as *live.Settings knows them.
+type Apps interface {
+	Serves(app string) bool
+	// Key returns the app whose key has the digest, and whether the key may
+	// edit its templates.
+	Key(digest string) (app string, admin, ok bool)
+}
+
+// Verifier authenticates a user, as *ward.Verifier does.
+type Verifier interface {
+	Authenticate(ctx context.Context, authorization string) (context.Context, error)
 }
 
 // ForwardHeaders are the headers that the HTTP gateway passes on to the
 // RPCs: a gateway's signed identity, and the user a backend acts for.
 var ForwardHeaders = append(slices.Clone(ward.GatewayHeaders), UserHeader)
-
-// NewAuth returns an Auth that knows the keys of apps.
-func NewAuth(apps []string, keys, adminKeys map[string][]string, verifier *ward.Verifier) *Auth {
-	a := &Auth{Apps: apps, Keys: keys, AdminKeys: adminKeys, Verifier: verifier, hashes: map[[sha256.Size]byte]backend{}}
-	for app, list := range keys {
-		for _, k := range list {
-			a.hashes[sha256.Sum256([]byte(k))] = backend{app: app}
-		}
-	}
-	for app, list := range adminKeys {
-		for _, k := range list {
-			a.hashes[sha256.Sum256([]byte(k))] = backend{app: app, admin: true}
-		}
-	}
-	return a
-}
 
 type backendKey struct{}
 
@@ -99,15 +96,11 @@ type backend struct {
 	admin bool
 }
 
-// backend returns the backend of a key, comparing hashes in constant time.
+// backend returns the backend of a key. It is looked up by its digest, which
+// tells whoever measures the time nothing about the keys.
 func (a *Auth) backend(key string) (backend, bool) {
-	sum := sha256.Sum256([]byte(key))
-	for h, b := range a.hashes {
-		if subtle.ConstantTimeCompare(h[:], sum[:]) == 1 {
-			return b, true
-		}
-	}
-	return backend{}, false
+	app, admin, ok := a.Apps.Key(settings.Digest(key))
+	return backend{app: app, admin: admin}, ok
 }
 
 // Authenticate fits mw.Authenticate.
@@ -169,7 +162,7 @@ func (a *Auth) User(ctx context.Context) (notifications.User, error) {
 		return notifications.User{App: b.app, ID: b.user}, nil
 	}
 	id, ok := ward.FromContext(ctx)
-	if !ok || !slices.Contains(a.Apps, id.AppID) {
+	if !ok || !a.Apps.Serves(id.AppID) {
 		return notifications.User{}, errNoApp
 	}
 	return notifications.User{App: id.AppID, ID: id.UserID}, nil

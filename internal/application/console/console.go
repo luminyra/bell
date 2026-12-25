@@ -14,6 +14,7 @@ import (
 	"github.com/luminyra/bell/internal/application/audit"
 	"github.com/luminyra/bell/internal/application/catalog"
 	"github.com/luminyra/bell/internal/application/notifications"
+	"github.com/luminyra/bell/internal/application/settings"
 	"github.com/luminyra/bell/internal/domain/notify"
 	"github.com/luminyra/wake"
 	"github.com/luminyra/writ"
@@ -31,14 +32,6 @@ const (
 	failures = 10
 )
 
-// App is what the console shows of an app's configuration.
-type App struct {
-	ID            string
-	Name          string
-	DefaultLocale string
-	Channels      []Channel
-}
-
 // Setup is whether an app can send on a channel.
 type Setup int
 
@@ -49,29 +42,21 @@ const (
 	On
 )
 
-// Channel is how a channel of an app is set up. It holds no secret.
-type Channel struct {
-	Channel   notify.Channel
-	Setup     Setup
-	Providers []string
-	Sender    string
-	People    bool
-	Groups    []string
-	Countries []string
-	Limits    []Limit
-}
-
-// Limit is a rate limit of a channel.
-type Limit struct {
-	Per    string
-	Limit  int
-	Window time.Duration
-}
-
-// ChannelStatus is a channel with how it did in the last Recent.
+// ChannelStatus is how a channel is set up, without a secret, and how it did
+// in the last Recent.
 type ChannelStatus struct {
-	Channel
+	Channel notify.Channel
+	Setup   Setup
+	// Version is the live one, and UpdateTime when the channel was changed.
+	Version    int
+	UpdateTime time.Time
+	settings.Summary
+	Limits []settings.Limit
 	Stats
+	// Problem is why the live version is not in use, and InUse the version in
+	// its place, 0 for none.
+	Problem string
+	InUse   int
 }
 
 // Stats are the deliveries of a channel. Sent includes those known to be
@@ -81,6 +66,9 @@ type Stats struct {
 	LastSent, LastFailed           time.Time
 	// LastFailure is why the last failed one did.
 	LastFailure string
+	// LastError is what the provider said to it, and LastAddress whom it was
+	// for.
+	LastError, LastAddress string
 }
 
 // Overview is the deliveries of a while.
@@ -171,11 +159,28 @@ type Auditor interface {
 	Query(ctx context.Context, q wake.Query) (wake.Page, error)
 }
 
+// Live knows which settings are in use, as *live.Settings does.
+type Live interface {
+	// Problem says why the live version of a channel is not in use, nil when
+	// it is, and which one is in its place, 0 for none.
+	Problem(app string, c notify.Channel) (inUse int, err error)
+}
+
+// Trials open a channel to send one message through it.
+type Trials interface {
+	// Trial returns senders that have the version v of a channel and no other,
+	// and what notifications.App says of it. A webhook is posted at once.
+	Trial(v settings.Version) (notifications.Senders, notifications.App, error)
+}
+
 // Service is the use cases.
 type Service struct {
 	Store Store
-	// Apps are the apps of the configuration, in its order.
-	Apps          []App
+	// Settings are the apps and their channels, and Live says which of the
+	// settings are in use.
+	Settings      *settings.Service
+	Live          Live
+	Trials        Trials
 	Catalog       *catalog.Service
 	Notifications *notifications.Service
 	Audit         Auditor
@@ -236,11 +241,8 @@ func (s *Service) logger() *slog.Logger {
 	return slog.Default()
 }
 
-// App returns the app id, or notify.ErrUnknownApp.
-func (s *Service) App(id string) (App, error) {
-	i := slices.IndexFunc(s.Apps, func(a App) bool { return a.ID == id })
-	if i < 0 {
-		return App{}, notify.ErrUnknownApp
-	}
-	return s.Apps[i], nil
+// serves returns notify.ErrUnknownApp unless app is one of bell's.
+func (s *Service) serves(ctx context.Context, app string) error {
+	_, err := s.Settings.App(ctx, app)
+	return err
 }

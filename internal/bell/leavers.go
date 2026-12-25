@@ -9,10 +9,10 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
-	"slices"
 	"strings"
 	"time"
 
+	"github.com/luminyra/bell/internal/adapter/live"
 	"github.com/luminyra/bell/internal/adapter/persistence"
 	"github.com/luminyra/bell/internal/application/notifications"
 	"github.com/luminyra/ioc"
@@ -35,26 +35,17 @@ func DeleteUsers(ctx context.Context, args []string, o Options, stdout io.Writer
 	if out == nil {
 		out = os.Stderr
 	}
-	live, err := WatchConfig(flags, o.Lookup, out)
+	conf, err := WatchConfig(flags, o.Lookup, out)
 	if err != nil {
 		return err
 	}
-	cfg := *live.Get()
-	if !slices.Contains(cfg.AppIDs(), app) {
-		return srv.UsageError(fmt.Errorf("bell serves no app %q: name one of apps[].id", app))
-	}
-	key := cfg.SecretKeys()[app]
-	if key == "" {
-		return srv.UsageError(fmt.Errorf("the app %q has no secret_key in the configuration, without which bell cannot ask ward who is still there: "+
-			"set apps[].secret_key to one of the app's sk_ keys at ward, and ward.address, and run this again", app))
-	}
-
+	cfg := *conf.Get()
 	// The report is for the operator; the log keeps to what goes wrong.
 	cfg.Log.Level = slog.LevelWarn
 	logger := sl.New(out, cfg.Log, telemetry.LogMiddleware())
 	slog.SetDefault(logger)
 	c := ioc.New()
-	Register(c, live, o, logger)
+	Register(c, conf, o, logger)
 	defer func() {
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 		defer cancel()
@@ -63,6 +54,24 @@ func DeleteUsers(ctx context.Context, args []string, o Options, stdout io.Writer
 	store, err := c.Resolve[*persistence.Store]()
 	if err != nil {
 		return err
+	}
+	use, err := c.Resolve[*live.Settings]()
+	if err != nil {
+		return err
+	}
+	if err := use.Refresh(ctx); err != nil {
+		return err
+	}
+	if _, ok := use.App(app); !ok {
+		return srv.UsageError(fmt.Errorf("bell serves no app %q: name one of those in its console", app))
+	}
+	key, err := use.WardKey(app)
+	if err != nil {
+		return err
+	}
+	if key == "" {
+		return srv.UsageError(fmt.Errorf("the app %q has no ward key, without which bell cannot ask ward who is still there: "+
+			"set one of the app's sk_ keys in the console, and run this again", app))
 	}
 	service, err := c.Resolve[*notifications.Service]()
 	if err != nil {

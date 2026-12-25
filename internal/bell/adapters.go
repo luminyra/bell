@@ -3,30 +3,28 @@ package bell
 import (
 	"context"
 	"fmt"
-	"io/fs"
 	"log/slog"
-	"os"
-	"time"
 
-	_ "github.com/jackc/pgx/v5/stdlib" // registers pgx
 	"github.com/luminyra/bell/event"
 	"github.com/luminyra/bell/internal/adapter/channels"
-	"github.com/luminyra/bell/internal/adapter/chat"
+	"github.com/luminyra/bell/internal/adapter/live"
 	"github.com/luminyra/bell/internal/adapter/outbound"
 	"github.com/luminyra/bell/internal/adapter/persistence"
-	"github.com/luminyra/bell/internal/adapter/sms"
+	"github.com/luminyra/bell/internal/adapter/providers"
 	"github.com/luminyra/bell/internal/adapter/ward"
 	"github.com/luminyra/bell/internal/application/catalog"
 	"github.com/luminyra/bell/internal/application/console"
 	"github.com/luminyra/bell/internal/application/notifications"
+	"github.com/luminyra/bell/internal/application/settings"
 	"github.com/luminyra/bell/internal/application/templates"
 	"github.com/luminyra/bell/internal/domain/notify"
+	"github.com/luminyra/bell/internal/port/rpc"
 	"github.com/luminyra/cask"
+	"github.com/luminyra/cask/postgres"
 	"github.com/luminyra/disc"
 	discovery "github.com/luminyra/disc/consul"
 	dovenats "github.com/luminyra/dove/nats"
 	"github.com/luminyra/dove/outbox"
-	"github.com/luminyra/dove/smtp"
 	"github.com/luminyra/glot"
 	"github.com/luminyra/hail"
 	"github.com/luminyra/ioc"
@@ -69,6 +67,7 @@ func (c natsConn) Close() error {
 }
 
 func registerAdapters(c *ioc.Container) {
+	registerSettings(c)
 	c.Provide(func(c *ioc.Container) (*telemetry.Instruments, error) {
 		cfg, o := c.Need[Config](), c.Need[Options]()
 		tc := cfg.Telemetry
@@ -83,7 +82,7 @@ func registerAdapters(c *ioc.Container) {
 		return otelresil.New(c.Need[*telemetry.Instruments]()), nil
 	})
 	c.Provide(func(c *ioc.Container) (*cask.DB, error) {
-		db, err := cask.Open("pgx", c.Need[Config]().Database, cask.Config{Dialect: cask.Postgres, Hook: otelcask.Hook(c.Need[*telemetry.Instruments]())})
+		db, err := cask.Open(postgres.Driver, c.Need[Config]().Database, cask.Config{Dialect: cask.Postgres, Hook: otelcask.Hook(c.Need[*telemetry.Instruments]())})
 		if err != nil {
 			return nil, fmt.Errorf("database: %w", err)
 		}
@@ -107,23 +106,13 @@ func registerAdapters(c *ioc.Container) {
 	})
 	c.Provide(func(c *ioc.Container) (*outbound.Limits, error) {
 		logger := c.Need[*slog.Logger]()
-		return outbound.NewLimits(c.Need[*resil.SQLCounterStore](), c.Need[Config]().Limits, func(err error) {
+		return outbound.NewLimits(c.Need[*resil.SQLCounterStore](), c.Need[*live.Settings]().Limits, func(err error) {
 			logger.Warn("rate limit counters unavailable; limiting each replica on its own", slog.Any("error", err))
-		})
+		}), nil
 	})
 	c.Provide(func(c *ioc.Container) (*templates.Set, error) {
-		cfg, logger := c.Need[Config](), c.Need[*slog.Logger]()
-		opts := cfg.templateOptions()
-		opts.OnMissing = func(m glot.Missing) { logger.Warn("text missing", slog.String("missing", m.String())) }
-		var sources []fs.FS
-		if cfg.Templates.Dir != "" {
-			sources = append(sources, os.DirFS(cfg.Templates.Dir))
-		}
-		set, err := templates.Load(opts, sources...)
-		if err != nil {
-			return nil, srv.UsageError(fmt.Errorf("templates: %w", err))
-		}
-		return set, nil
+		logger := c.Need[*slog.Logger]()
+		return templates.Load(templates.Options{OnMissing: func(m glot.Missing) { logger.Warn("text missing", slog.String("missing", m.String())) }})
 	})
 	c.Provide(func(c *ioc.Container) (membership, error) {
 		cfg, logger := c.Need[Config](), c.Need[*slog.Logger]()
@@ -138,23 +127,23 @@ func registerAdapters(c *ioc.Container) {
 		return membership{discoverer: d, announcer: a, identity: id}, nil
 	})
 	c.Provide(func(c *ioc.Container) (*ward.Client, error) {
-		cfg, o := c.Need[Config](), c.Need[Options]()
-		if o.Ward != nil {
-			return ward.New(o.Ward, cfg.SecretKeys(), cfg.Ward.Timeout), nil
-		}
+		cfg := c.Need[Config]()
 		opts := oteltrans.Client(c.Need[*telemetry.Instruments](), oteltrans.ClientConfig{
 			Name: "ward", Discoverer: c.Need[membership]().discoverer, Timeout: cfg.Ward.Timeout, Metrics: c.Need[*otelresil.Metrics](),
 			Identity: c.Need[membership]().identity,
 		})
-		client, err := ward.Dial(wardsdk.ClientConfig{Address: cfg.Ward.Address, SecretKeys: cfg.SecretKeys(), Insecure: cfg.Ward.Insecure}, opts, cfg.Ward.Timeout)
+		client, err := ward.Dial(cfg.Ward.Address, cfg.Ward.Insecure, opts, c.Need[*live.Settings]().WardKey, cfg.Ward.Timeout)
 		if err != nil {
 			return nil, fmt.Errorf("ward: %w", err)
 		}
 		return client, nil
 	})
-	c.Provide(func(c *ioc.Container) (*wardsdk.Verifier, error) {
-		cfg := c.Need[Config]()
-		return newVerifier(c, cfg.AppIDs(), cfg.Auth.GatewaySecrets)
+	c.Provide(func(c *ioc.Container) (*rpc.AppVerifier, error) {
+		secrets := c.Need[Config]().Auth.GatewaySecrets
+		return &rpc.AppVerifier{
+			Apps: c.Need[*live.Settings]().IDs,
+			New:  func(apps []string) (*wardsdk.Verifier, error) { return newVerifier(c, apps, secrets) },
+		}, nil
 	})
 	c.Provide(func(c *ioc.Container) (consoleVerifier, error) {
 		v, err := newVerifier(c, []string{c.Need[Config]().Console.App}, nil)
@@ -168,17 +157,9 @@ func registerAdapters(c *ioc.Container) {
 		return wake.New(store, wake.Options{})
 	})
 	c.Provide(func(c *ioc.Container) (*channels.Senders, error) {
-		cfg, o, logger := c.Need[Config](), c.Need[Options](), c.Need[*slog.Logger]()
-		store := c.Need[*resil.SQLCounterStore]()
-		apps, err := providers(cfg, o, logger, func(name string, limit int, window time.Duration) (chat.Pacer, error) {
-			return resil.NewSharedLimiter(store, "bell.chat."+name, resil.SharedLimiterConfig{Limit: limit, Window: window, OnStoreError: func(err error) {
-				logger.Warn("rate limit counters unavailable; limiting each replica on its own", slog.Any("error", err))
-			}})
-		})
-		if err != nil {
-			return nil, err
-		}
-		return &channels.Senders{Apps: apps, Devices: c.Need[*ward.Client](), Queue: c.Need[*hail.Queue](), Logger: logger}, nil
+		return &channels.Senders{
+			Apps: c.Need[*live.Settings](), Devices: c.Need[*ward.Client](), Queue: c.Need[*hail.Queue](), Logger: c.Need[*slog.Logger](),
+		}, nil
 	})
 	c.Provide(func(c *ioc.Container) (natsConn, error) {
 		// NATS may come later, and go: the outbox keeps bell's events, the
@@ -204,38 +185,36 @@ func registerAdapters(c *ioc.Container) {
 		return js, nil
 	})
 	c.Provide(func(c *ioc.Container) (*outbound.Events, error) {
-		cfg := c.Need[Config]()
-		endpoints := cfg.endpoints()
+		use := c.Need[*live.Settings]()
 		return &outbound.Events{
-			Prefix: cfg.Events.SubjectPrefix, Queue: c.Need[*hail.Queue](),
-			Accepts: func(app string, t event.Type) bool {
-				ep, ok := endpoints[app]
-				return ok && ep.Accepts(string(t))
-			},
+			Prefix: c.Need[Config]().Events.SubjectPrefix, Queue: c.Need[*hail.Queue](),
+			Accepts: func(app string, t event.Type) bool { return use.Accepts(app, string(t)) },
 		}, nil
 	})
 	c.Provide(func(c *ioc.Container) (*catalog.Service, error) {
 		db, logger := c.Need[*cask.DB](), c.Need[*slog.Logger]()
 		return &catalog.Service{
-			Store:  c.Need[*persistence.Store](),
-			Files:  c.Need[*templates.Set](),
-			Layers: []writ.Layer{otelwrit.Middleware(c.Need[*telemetry.Instruments]()), writ.Log(logger)},
-			Commit: writ.Transaction(db),
-			Audit:  c.Need[*wake.Recorder](),
-			Logger: logger,
+			Store:   c.Need[*persistence.Store](),
+			Builtin: c.Need[*templates.Set](),
+			Base:    c.Need[*live.Settings]().Base,
+			Layers:  []writ.Layer{otelwrit.Middleware(c.Need[*telemetry.Instruments]()), writ.Log(logger)},
+			Commit:  writ.Transaction(db),
+			Audit:   c.Need[*wake.Recorder](),
+			Logger:  logger,
 		}, nil
 	})
 	c.Provide(func(c *ioc.Container) (*console.Service, error) {
-		cfg, logger := c.Need[Config](), c.Need[*slog.Logger]()
+		logger, use := c.Need[*slog.Logger](), c.Need[*live.Settings]()
 		return &console.Service{
-			Store: c.Need[*persistence.Store](), Apps: cfg.consoleApps(c.Need[Options]()),
+			Store: c.Need[*persistence.Store](), Settings: c.Need[*settings.Service](), Live: use,
+			Trials:  trials{live: use, devices: c.Need[*ward.Client](), post: poster(c.Need[*providers.Providers]()), logger: logger},
 			Catalog: c.Need[*catalog.Service](), Notifications: c.Need[*notifications.Service](), Audit: c.Need[*wake.Recorder](),
 			Layers: []writ.Layer{otelwrit.Middleware(c.Need[*telemetry.Instruments]()), writ.Log(logger)},
 			Commit: writ.Transaction(c.Need[*cask.DB]()), Logger: logger,
 		}, nil
 	})
 	c.Provide(func(c *ioc.Container) (*notifications.Service, error) {
-		cfg, db, o, logger := c.Need[Config](), c.Need[*cask.DB](), c.Need[Options](), c.Need[*slog.Logger]()
+		cfg, db, logger := c.Need[Config](), c.Need[*cask.DB](), c.Need[*slog.Logger]()
 		var events *outbox.Outbox
 		if cfg.Events.Enabled {
 			events = c.Need[eventOutbox]().Outbox
@@ -246,7 +225,7 @@ func registerAdapters(c *ioc.Container) {
 			Senders:   c.Need[*channels.Senders](),
 			Templates: c.Need[*catalog.Service](),
 			Limits:    c.Need[*outbound.Limits](),
-			Apps:      cfg.apps(o),
+			Apps:      c.Need[*live.Settings](),
 			Layers:    []writ.Layer{otelwrit.Middleware(c.Need[*telemetry.Instruments]()), writ.Log(logger, writ.RefusedWhen(notify.Moot))},
 			Commit:    c.Need[*outbound.Events]().Commit(db, c.Need[workOutbox]().Outbox, events),
 			Audit:     c.Need[*wake.Recorder](),
@@ -274,54 +253,6 @@ func newVerifier(c *ioc.Container, apps, secrets []string) (*wardsdk.Verifier, e
 		return nil, srv.UsageError(fmt.Errorf("auth: %w", err))
 	}
 	return v, nil
-}
-
-// providers makes each app's mailer, SMS provider, push services and chat
-// platforms, or takes those of o. pacer keeps to the platforms' rate limits.
-func providers(cfg Config, o Options, logger *slog.Logger, pacer func(string, int, time.Duration) (chat.Pacer, error)) (map[string]channels.App, error) {
-	out := map[string]channels.App{}
-	for _, a := range cfg.Apps {
-		app := channels.App{PushTTL: a.Push.TTL, Chats: map[notify.Channel]chat.Sender{}}
-		for _, x := range a.chats() {
-			sender, err := x.open(chat.Options{Pacer: pacer})
-			if err != nil {
-				return nil, fmt.Errorf("app %s: %s: %w", a.ID, x.channel, err)
-			}
-			app.Chats[x.channel] = sender
-		}
-		switch {
-		case o.Mailers[a.ID] != nil:
-			app.Mailer = o.Mailers[a.ID]
-		case a.Email != nil:
-			mailer, err := smtp.New(a.Email.SMTP(), logger.With(slog.String("app", a.ID)))
-			if err != nil {
-				return nil, fmt.Errorf("app %s: email: %w", a.ID, err)
-			}
-			app.Mailer = mailer
-		}
-		switch {
-		case o.SMS[a.ID] != nil:
-			app.SMS = o.SMS[a.ID]
-		case a.SMS != nil:
-			sender, err := sms.New(*a.SMS, nil)
-			if err != nil {
-				return nil, fmt.Errorf("app %s: sms: %w", a.ID, err)
-			}
-			app.SMS = sender
-		}
-		switch {
-		case o.Push[a.ID] != nil:
-			app.Push = o.Push[a.ID]
-		case a.Push.Configured():
-			router, err := a.Push.Router()
-			if err != nil {
-				return nil, fmt.Errorf("app %s: push: %w", a.ID, err)
-			}
-			app.Push = router
-		}
-		out[a.ID] = app
-	}
-	return out, nil
 }
 
 // membership is bell's place among the services: the discoverer of the

@@ -22,9 +22,6 @@ import (
 // DingTalkConfig configures a company's own DingTalk app, whose robot sends
 // to people, and custom group robots. Either may be left out.
 type DingTalkConfig struct {
-	// Enabled sends through DingTalk. One not enabled sends nothing, and its
-	// other settings are not checked.
-	Enabled bool `toml:"enabled"`
 	// ClientID and ClientSecret are the app's, once called AppKey and
 	// AppSecret, and RobotCode names its robot.
 	ClientID     string `toml:"client_id"`

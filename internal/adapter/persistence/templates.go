@@ -130,13 +130,14 @@ type versionPO struct {
 	Version   int       `db:"version"`
 	Revision  int64     `db:"revision"`
 	Content   []byte    `db:"content"`
+	Locale    string    `db:"locale"`
 	CreatedAt time.Time `db:"created_at"`
 }
 
-const versionColumns = "app_id, name, version, revision, content, created_at"
+const versionColumns = "app_id, name, version, revision, content, locale, created_at"
 
 func (po versionPO) domain() (catalog.Version, error) {
-	v := catalog.Version{App: po.App, Name: po.Name, Number: po.Version, Revision: po.Revision, CreateTime: po.CreatedAt.UTC()}
+	v := catalog.Version{App: po.App, Name: po.Name, Number: po.Version, Locale: po.Locale, Revision: po.Revision, CreateTime: po.CreatedAt.UTC()}
 	return v, json.Unmarshal(po.Content, &v.Content)
 }
 
@@ -146,8 +147,8 @@ func (s *Store) AddVersion(ctx context.Context, v catalog.Version) error {
 	if err != nil {
 		return err
 	}
-	_, err = s.db.Exec(ctx, "INSERT INTO template_versions ("+versionColumns+") VALUES (@app, @name, @version, @revision, @content::jsonb, @created)",
-		cask.Args{"app": v.App, "name": v.Name, "version": v.Number, "revision": v.Revision, "content": string(content), "created": v.CreateTime})
+	_, err = s.db.Exec(ctx, "INSERT INTO template_versions ("+versionColumns+") VALUES (@app, @name, @version, @revision, @content::jsonb, @locale, @created)",
+		cask.Args{"app": v.App, "name": v.Name, "version": v.Number, "revision": v.Revision, "content": string(content), "locale": v.Locale, "created": v.CreateTime})
 	return err
 }
 
@@ -189,4 +190,21 @@ func (s *Store) Versions(ctx context.Context, app, name string, before, limit in
 		}
 	}
 	return out, nil
+}
+
+// SetTemplateLocale sets the locale that every published version of an app's
+// templates is complete in, for an import.
+func (s *Store) SetTemplateLocale(ctx context.Context, app, locale string) error {
+	_, err := s.db.Exec(ctx, "UPDATE template_versions SET locale = @locale WHERE app_id = @app", cask.Args{"app": app, "locale": locale})
+	return err
+}
+
+// PinTemplate gives the notifications that a template outside the database
+// worded to a version of the app's own, for an import: what waits is still to
+// be worded.
+func (s *Store) PinTemplate(ctx context.Context, app, name string, version int) error {
+	_, err := s.db.Exec(ctx, `
+		UPDATE notifications SET template_version = @version
+		WHERE app_id = @app AND template = @name AND template_version = 0`, cask.Args{"app": app, "name": name, "version": version})
+	return err
 }

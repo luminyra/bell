@@ -16,7 +16,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"slices"
 	"strings"
 	"time"
 
@@ -49,8 +48,8 @@ type Approvers interface {
 type Notices struct {
 	Service   Service
 	Approvers Approvers
-	// Apps are the apps bell serves; events of others are dropped.
-	Apps []string
+	// Serves reports whether bell serves an app; events of others are dropped.
+	Serves func(app string) bool
 	// Now is the clock. Nil means time.Now.
 	Now    func() time.Time
 	Logger *slog.Logger
@@ -88,7 +87,7 @@ func (n *Notices) served(handle func(context.Context, *slog.Logger, message) err
 		d := m.Data
 		log := n.logger().With(slog.String("event", m.ID), slog.String("type", string(m.Type)), slog.String("app", d.AppID))
 		switch {
-		case !slices.Contains(n.Apps, d.AppID):
+		case !n.Serves(d.AppID):
 			log.DebugContext(ctx, "coffer event dropped: bell does not serve the app")
 			return nil
 		case m.ID == "" || d.InvocationID == "" || d.RequestTime.IsZero():

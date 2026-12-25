@@ -3,26 +3,26 @@ module github.com/luminyra/bell
 go 1.27.0
 
 require (
-	github.com/jackc/pgx/v5 v5.13.0
 	github.com/luminyra/beam v0.4.0
-	github.com/luminyra/bell/api v0.2.1-0.20261225143420-44316fcd171f
+	github.com/luminyra/bell/api v0.2.1-0.20261225180933-3d660532a644
 	github.com/luminyra/bell/event v0.1.1-0.20261225143420-44316fcd171f
 	github.com/luminyra/bell/sdk v0.4.1-0.20261225143521-c70ccf318b2c
-	github.com/luminyra/cask v0.8.0
+	github.com/luminyra/cask v0.8.1-0.20261225174731-037a36354a58
 	github.com/luminyra/cask/casktest v0.1.0
-	github.com/luminyra/codec v0.7.0
+	github.com/luminyra/cask/postgres v0.0.0-20261225174731-037a36354a58
+	github.com/luminyra/codec v0.7.1-0.20261225164310-46bae9676e8c
 	github.com/luminyra/coffer/event v0.0.0-20261225163134-6b9c2ff001a1
 	github.com/luminyra/coffer/sdk v0.2.4-0.20261225163134-6b9c2ff001a1
 	github.com/luminyra/coin v0.1.0
-	github.com/luminyra/conf v0.6.0
+	github.com/luminyra/conf v0.6.1-0.20261225175247-f4a19684f57d
 	github.com/luminyra/conf/consul v0.6.0
 	github.com/luminyra/dial v0.1.0
 	github.com/luminyra/disc v0.6.0
 	github.com/luminyra/disc/consul v0.6.0
 	github.com/luminyra/dove v0.6.0
-	github.com/luminyra/dove/nats v0.9.1-0.20261225162639-6fc54e060407
+	github.com/luminyra/dove/nats v0.9.1-0.20261225175347-7bd5342e9098
 	github.com/luminyra/dove/outbox v0.6.0
-	github.com/luminyra/dove/smtp v0.3.3
+	github.com/luminyra/dove/smtp v0.4.1-0.20261225173818-1cc832eaf42d
 	github.com/luminyra/errs v0.2.0
 	github.com/luminyra/glot v0.2.0
 	github.com/luminyra/hail v0.10.0
@@ -35,7 +35,7 @@ require (
 	github.com/luminyra/obs/oteltrans v0.5.0
 	github.com/luminyra/obs/telemetry v0.10.0
 	github.com/luminyra/resil v0.8.1
-	github.com/luminyra/seal v0.10.0
+	github.com/luminyra/seal v0.10.1-0.20261225173755-002b87ca99f0
 	github.com/luminyra/sl v0.7.1
 	github.com/luminyra/srv v0.10.0
 	github.com/luminyra/tick v0.4.0
@@ -48,7 +48,7 @@ require (
 	github.com/luminyra/wake v0.3.0
 	github.com/luminyra/ward/api v0.8.0
 	github.com/luminyra/ward/event v0.4.1-0.20261225163116-303e63360695
-	github.com/luminyra/ward/sdk v0.10.1-0.20261225163116-303e63360695
+	github.com/luminyra/ward/sdk v0.10.1-0.20261225173944-f47818477753
 	github.com/luminyra/writ v0.5.0
 	github.com/luminyra/writ/otelwrit v0.3.0
 	github.com/luminyra/writ/writsql v0.6.0
@@ -72,6 +72,7 @@ require (
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.34.0 // indirect
 	github.com/jackc/pgpassfile v1.0.0 // indirect
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
+	github.com/jackc/pgx/v5 v5.13.0 // indirect
 	github.com/jackc/puddle/v2 v2.2.3 // indirect
 	github.com/klauspost/compress v1.21.0 // indirect
 	github.com/luminyra/cask/caskvet v0.2.1 // indirect

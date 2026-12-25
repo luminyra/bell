@@ -32,7 +32,7 @@ func withProblems(service *catalog.Service, t catalog.Template, err error) (*bel
 		return nil, err
 	}
 	out := templateOf(t)
-	out.Problems = service.Problems(t.Name, t.Content)
+	out.Problems = service.Problems(t.App, t.Name, t.Content)
 	return out, nil
 }
 
@@ -182,7 +182,7 @@ func getVersion(ctx context.Context, service *catalog.Service, app, name string,
 		return nil, err
 	}
 	out := versionOf(v, t.Live)
-	out.Problems = service.Problems(v.Name, v.Content)
+	out.Problems = service.Problems(app, v.Name, v.Content)
 	return out, nil
 }
 

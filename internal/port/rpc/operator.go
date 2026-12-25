@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/luminyra/trans"
 	"github.com/luminyra/trans/rpc/mw"
@@ -16,7 +17,15 @@ import (
 // adminPrefix begins the methods of AdminService, which only operators call.
 const adminPrefix = "/bell.admin.v1.AdminService/"
 
+// adminCalls are the calls of AdminService that run at once, and adminTimeout
+// how long each may take.
+const (
+	adminCalls   = 6
+	adminTimeout = 30 * time.Second
+)
+
 var (
+	errBusy        = ErrorDomain.Error(trans.Unavailable, "BELL_BUSY", "The console is busy. Try again.")
 	errNotOperator = ErrorDomain.Error(trans.PermissionDenied, "BELL_FORBIDDEN", "You need one of the console's roles, which ward gives.")
 	errViewerOnly  = ErrorDomain.Error(trans.PermissionDenied, "BELL_FORBIDDEN", "You may only look. Changes need one of the console's admin roles.")
 )
@@ -26,7 +35,8 @@ var (
 var viewerMethods = map[string]bool{
 	"GetOperator": true, "ListApps": true, "ListChannels": true, "GetOverview": true,
 	"SearchNotifications": true, "GetNotification": true,
-	"ListConfiguredTemplates": true, "ListTemplates": true, "GetTemplate": true, "PreviewTemplate": true,
+	"GetApp": true, "ListAppKeys": true, "GetChannel": true, "ListChannelVersions": true,
+	"ListBuiltinTemplates": true, "ListTemplates": true, "GetTemplate": true, "PreviewTemplate": true,
 	"ListTemplateVersions": true, "GetTemplateVersion": true,
 	"GetPreferences": true, "ListAuditEvents": true,
 }
@@ -89,7 +99,21 @@ func (o *Operators) middleware(logger *slog.Logger) []mw.Server {
 		}
 		return next(ctx, req)
 	}}
-	return []mw.Server{mw.Authenticate(o.Verifier.Authenticate), mw.Log(logger, mw.LogConfig{}), roles, mw.MapErrors(ToPublic)}
+	// The console shares the process and the database with what sends. It gets
+	// few of the connections, and none for long.
+	slots := make(chan struct{}, adminCalls)
+	load := mw.Server{Unary: func(ctx context.Context, req any, _ *grpc.UnaryServerInfo, next grpc.UnaryHandler) (any, error) {
+		ctx, cancel := context.WithTimeout(ctx, adminTimeout)
+		defer cancel()
+		select {
+		case slots <- struct{}{}:
+			defer func() { <-slots }()
+		case <-ctx.Done():
+			return nil, errBusy
+		}
+		return next(ctx, req)
+	}}
+	return []mw.Server{mw.Authenticate(o.Verifier.Authenticate), mw.Log(logger, mw.LogConfig{}), roles, load, mw.MapErrors(ToPublic)}
 }
 
 // split sends the calls of AdminService through admin, and the others

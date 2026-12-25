@@ -17,7 +17,8 @@
       "notifications": "通知",
       "templates": "模板",
       "channels": "渠道",
-      "preferences": "用户偏好"
+      "preferences": "用户偏好",
+      "settings": "应用设置"
     },
     "apps": "应用"
   },
@@ -113,7 +114,7 @@
   "errors": {
     "BELL_FORBIDDEN": "你的角色不允许此操作，只有控制台管理员可以修改。",
     "BELL_NOT_FOUND": "内容不存在或已被删除。",
-    "BELL_UNKNOWN_APP": "bell 没有配置这个应用。",
+    "BELL_UNKNOWN_APP": "bell 没有这个应用。",
     "BELL_UNKNOWN_TEMPLATE": "没有这个模板。",
     "BELL_TEMPLATE_EXISTS": "这个应用已有同名模板。",
     "BELL_TEMPLATE_CHANGED": "打开模板后，其他人修改了它，因此本次没有保存或发布。重新载入后可在最新草稿上继续编辑，但会丢失你在此处输入的内容。",
@@ -123,7 +124,15 @@
     "server": "bell 内部出错，请重试。如果一直这样，请查看 bell 的日志。",
     "busy": "请求过多，请稍后重试。",
     "expired": "登录已失效，请重新登录。",
-    "request": "bell 没有接受这次请求，请检查填写的内容，具体原因见原始信息。"
+    "request": "bell 没有接受这次请求，请检查填写的内容，具体原因见原始信息。",
+    "BELL_SETTINGS_CHANGED": "你打开后有人修改了这些设置，因此没有保存。请重新载入，此处输入的内容会丢失。",
+    "BELL_INTERNAL_ADDRESS": "这是内网地址，bell 不会访问。如果确实是自己的服务器，请在 bell 配置文件的 channels.allow_networks 中加入该网段并重启 bell。",
+    "BELL_APP_EXISTS": "bell 已经有这个应用。",
+    "BELL_APP_IN_USE": "这个应用已有通知或用户设置，不能删除，请改为停用。",
+    "BELL_UNKNOWN_CHANNEL": "这个渠道未配置或已删除。",
+    "BELL_UNKNOWN_KEY": "密钥不存在或已吊销。",
+    "BELL_WARD_UNAVAILABLE": "ward 没有响应，无法核对，因此没有保存。请重试。",
+    "BELL_BUSY": "bell 正忙，请稍后重试。"
   },
   "diff": {
     "same": "没有差异。",
@@ -235,10 +244,10 @@
     "in": "接收"
   },
   "channels": {
-    "description": "各渠道在 bell 配置中的设置，以及最近 7 天的情况。",
+    "description": "这个应用的通知从哪里发出，以及最近 7 天的情况。修改保存后约 1 秒生效。",
     "setup": {
       "CHANNEL_SETUP_ON": "已开启",
-      "CHANNEL_SETUP_DISABLED": "已关闭",
+      "CHANNEL_SETUP_DISABLED": "已停用",
       "CHANNEL_SETUP_ABSENT": "未配置"
     },
     "providers": "服务商",
@@ -253,20 +262,17 @@
     "limit": "{{window}}内 {{count}} 条",
     "lastSent": "最近发送",
     "lastFailed": "最近失败",
-    "off": "未配置的渠道",
-    "offHint": "用不到可以不管。模板用到时会跳过。",
-    "how": "配置方法",
-    "howHint": "在 bell 配置中这个应用下添加以下内容，换成自己的值，然后重启 bell。",
+    "off": "可以添加的渠道",
+    "offHint": "按需配置。模板用到未配置的渠道时会跳过。",
     "quiet": "最近 7 天没有发送。",
-    "disabledHint": "已在配置中关闭，不会发送。改为 enabled = true 即可开启。",
+    "disabledHint": "已停用，不会发送，设置仍保留。",
     "lastWeek": "最近 7 天",
     "email": {
       "title": "邮件渠道未配置",
-      "disabled": "邮件渠道已关闭",
+      "disabled": "邮件渠道已停用",
       "means": "这个应用不会发出邮件：付款收据等邮件会被跳过，之后也不会补发。其他渠道不受影响。",
-      "server": "准备一个 SMTP 服务器的地址；如果需要登录，还要准备账号。",
-      "write": "在 bell 配置中这个应用下添加以下内容，换成自己的值：",
-      "restart": "重启 bell，这里就会显示邮件「已开启」。"
+      "start": "配置邮件",
+      "see": "查看邮件渠道"
     },
     "about": {
       "CHANNEL_EMAIL": "收据、账单等较长内容。需要 SMTP 服务器。",
@@ -278,7 +284,33 @@
       "CHANNEL_DINGTALK": "发给钉钉的成员和群。",
       "CHANNEL_FEISHU": "发给飞书或 Lark 的成员和群。",
       "CHANNEL_WECHAT": "给服务号关注者发送模板消息。"
-    }
+    },
+    "setUp": "配置",
+    "settings": "设置",
+    "test": "发测试",
+    "turnOn": "启用",
+    "turnOff": "停用",
+    "delete": "删除渠道",
+    "rate": "最近 7 天成功率",
+    "lastError": "最近的错误",
+    "broken": "版本 {{version}} 的设置无法使用。",
+    "brokenKept": "仍在用版本 {{version}} 发送。",
+    "brokenWaits": "修好之前不会发出，等待中的通知会继续重试。",
+    "appOff": "这个应用已停用，所有渠道都不会发送。",
+    "appSettings": "应用设置",
+    "turnOffTitle": "停用{{channel}}？",
+    "turnOffConfirm": "{{app}} 将不再通过它发送。等待中的通知会跳过，之后也不会补发。设置会保留。",
+    "turnedOn": "{{channel}}已启用",
+    "turnedOff": "{{channel}}已停用",
+    "deleteTitle": "删除{{channel}}？",
+    "deleteConfirm": "所有版本的设置和密钥都会删除，无法恢复。只是暂时不用，停用即可。",
+    "deleted": "{{channel}}已删除",
+    "viewerHint": "你可以查看设置，只有管理员可以修改。",
+    "inboxHint": "站内信存在 bell 自己的数据库里，没有需要填写的设置。",
+    "aboutLabel": "渠道信息",
+    "version": "版本",
+    "updated": "最近修改",
+    "attention": "需要处理"
   },
   "audit": {
     "description": "谁通过控制台或应用的管理密钥做了哪些更改。记录不可修改。",
@@ -300,7 +332,20 @@
       "template_publish": "发布模板",
       "template_rollback": "回滚模板",
       "template_test": "发送测试",
-      "delivery_resend": "重新发送投递"
+      "delivery_resend": "重新发送投递",
+      "app_create": "添加应用",
+      "app_update": "修改应用设置",
+      "app_ward_key": "修改 ward 密钥",
+      "app_delete": "删除应用",
+      "key_create": "创建密钥",
+      "key_revoke": "吊销密钥",
+      "channel_create": "配置渠道",
+      "channel_update": "修改渠道",
+      "channel_enable": "启用渠道",
+      "channel_disable": "停用渠道",
+      "channel_rollback": "退回渠道设置",
+      "channel_delete": "删除渠道",
+      "channel_test": "测试渠道"
     },
     "outcomes": {
       "success": "成功",
@@ -312,8 +357,16 @@
       "version": "版本",
       "previous": "之前",
       "channel": "渠道",
-      "address": "发往"
-    }
+      "address": "发往",
+      "fields": "改动",
+      "enabled": "启用",
+      "set": "已设置",
+      "name": "名称",
+      "admin": "可改模板",
+      "hint": "尾号"
+    },
+    "yes": "是",
+    "no": "否"
   },
   "parts": {
     "subject": "主题",
@@ -367,21 +420,21 @@
     "to": "到",
     "withdraw": "停用",
     "withdrawTitle": "确认停用这个模板？",
-    "withdrawConfirm": "{{app}} 的新通知将重新使用配置中的模板。",
-    "withdrawStops": "配置中没有同名模板，因此在重新发布或启用某个版本之前，{{app}} 将无法发送它。",
+    "withdrawConfirm": "{{app}} 的新通知将重新使用 bell 自带的模板。",
+    "withdrawStops": "bell 没有自带同名模板，因此在重新发布或启用某个版本之前，{{app}} 将无法发送它。",
     "withdrawn": "已停用",
     "rollbackTitle": "确认启用版本 {{version}}？",
     "rollbackConfirm": "{{app}} 的新通知将立即使用版本 {{version}}，已接收的通知不受影响。",
     "rolledBack": "版本 {{version}} 已启用"
   },
   "templates": {
-    "description": "决定这个应用通知内容的模板。应用自己的模板启用后，会取代配置中的同名模板。",
+    "description": "决定这个应用通知内容的模板。应用自己的模板启用后，会取代 bell 自带的同名模板。",
     "wordedBy": "使用中",
     "updated": "编辑时间",
     "none": "还没有模板。",
     "live": "版本 {{version}} 使用中",
     "draft": "草稿",
-    "configured": "配置文件",
+    "configured": "bell 自带",
     "nothing": "未启用",
     "create": "创建模板",
     "createHint": "模板先保存为草稿，发布后才会生效。",
@@ -389,11 +442,11 @@
     "categoryHint": "用户可以退订某个分类，必要分类除外。",
     "channelHint": "其他渠道可稍后在编辑器中添加。",
     "required": "必要",
-    "missing": "这个应用和配置中都没有名为 {{name}} 的模板。",
+    "missing": "这个应用没有名为 {{name}} 的模板，bell 也没有自带。",
     "unsaved": "有未保存的更改",
     "liveHint": "编辑内容在发布后才会影响用户。",
     "draftHint": "发布后才会启用。",
-    "draftOverConfigured": "发布前仍使用配置中的模板。",
+    "draftOverConfigured": "发布前仍使用 bell 自带的模板。",
     "test": "发送测试",
     "save": "保存草稿",
     "saved": "草稿已保存",
@@ -410,11 +463,11 @@
     "published": "已发布",
     "publishTitle": "确认发布 {{name}}？",
     "publishConfirm": "{{app}} 的新通知将立即使用以下内容，已接收的通知不受影响。",
-    "publishOver": "{{app}} 的新通知将立即改用它，取代配置中的模板。",
+    "publishOver": "{{app}} 的新通知将立即改用它，取代 bell 自带的模板。",
     "publishFirst": "发布后 {{app}} 即可发送。",
     "customize": "为此应用定制",
     "customized": "已据此创建草稿",
-    "configuredHint": "这个模板来自 bell 的配置文件，供所有没有自建同名模板的应用使用。点击定制可为 {{app}} 编辑一份副本。",
+    "configuredHint": "这个模板由 bell 自带，供所有没有自建同名模板的应用使用。点击定制可为 {{app}} 编辑一份副本。",
     "texts": "文本",
     "textsHint": "占位符写作 {name}。某语言缺少的文本会使用默认语言的内容。",
     "default": "默认",
@@ -455,9 +508,9 @@
     "about": "模板信息",
     "comma": "、",
     "figures": {
-      "configured_other": "{{count}} 个来自配置文件",
+      "configured_other": "{{count}} 个由 bell 自带",
       "live": "应用自己的，使用中",
-      "liveNote": "会取代配置中的同名模板",
+      "liveNote": "会取代 bell 自带的同名模板",
       "unused": "尚未启用",
       "unusedNote": "发布草稿后才会用来发送",
       "allUsed": "所有模板都在使用",
@@ -543,13 +596,13 @@
     "not_configured": "请先配置渠道。",
     "unknown_user": "请核对后端传来的用户 ID。",
     "not_allowed": "无需处理：此人已离开组织，或不再管理其凭据。",
-    "country_not_allowed": "如需发送，请把它加入 sms_countries。",
+    "country_not_allowed": "如需发送，请在短信渠道的设置中加入该国家或地区。",
     "undelivered": "请确认号码可用，再重新发送。",
     "expired": "内容已过时，不再发送。"
   },
   "problem": {
     "name": "名称为空或包含空格。",
-    "category": "配置中没有「{{name}}」分类，请改选其他分类或在配置中添加。",
+    "category": "没有「{{name}}」分类，请改选其他分类，或在应用设置中添加。",
     "channels": "请至少选择一个渠道。",
     "channel": "bell 不支持渠道「{{name}}」。",
     "fallbackSame": "{{channel}}的后备是它自己，请改选其他渠道。",
@@ -560,5 +613,351 @@
     "language": "「{{name}}」不是有效的语言标签，例如 zh-CN。",
     "twice": "{{name}} 的文本重复，请移除一份。",
     "other": "bell 发现了其他问题，详见原始信息。"
+  },
+  "part": {
+    "aliyun": "阿里云",
+    "tencent": "腾讯云",
+    "twilio": "Twilio",
+    "apns": "苹果（APNs）",
+    "apns_sandbox": "苹果开发版",
+    "fcm": "安卓（FCM）",
+    "wns": "Windows（WNS）",
+    "people": "成员",
+    "groups": "群",
+    "smtp": "SMTP"
+  },
+  "partHint": {
+    "aliyun": "只能发送审核通过的短信模板，需在 bell 的模板里填写对应的阿里云模板。",
+    "tencent": "只能发送审核通过的短信模板，需在 bell 的模板里填写对应的腾讯云模板。",
+    "twilio": "可以发送任意文本，适合中国大陆以外的号码。",
+    "apns": "从 App Store 或 TestFlight 安装的 iPhone、iPad 和 Mac 应用。",
+    "apns_sandbox": "用 Xcode 直接装到设备上的应用。",
+    "fcm": "带 Google 服务的安卓应用，通过 Firebase 推送。",
+    "wns": "Windows 应用。",
+    "people": "以企业自建应用的身份发给单个成员。",
+    "groups": "通过群里添加的机器人发到群聊。"
+  },
+  "setting": {
+    "common": {
+      "endpoint": "接口地址"
+    },
+    "email": {
+      "addr": "服务器和端口",
+      "security": "加密方式",
+      "from": "发件人",
+      "username": "账号",
+      "password": "密码",
+      "timeout": "发送超时",
+      "local_name": "主机名"
+    },
+    "aliyun": {
+      "access_key_id": "AccessKey ID",
+      "access_key_secret": "AccessKey Secret",
+      "sign_name": "短信签名",
+      "region_id": "地域"
+    },
+    "tencent": {
+      "secret_id": "SecretId",
+      "secret_key": "SecretKey",
+      "sdk_app_id": "SDK AppID",
+      "sign_name": "短信签名",
+      "region": "地域"
+    },
+    "twilio": {
+      "account_sid": "Account SID",
+      "username": "API Key SID",
+      "password": "API Key Secret 或 Auth Token",
+      "from": "发送号码",
+      "messaging_service_sid": "消息服务 SID",
+      "status_callback": "回执地址",
+      "auth_token": "校验回执用的 Auth Token"
+    },
+    "sms": {
+      "countries": "允许的国家和地区"
+    },
+    "apns": {
+      "team_id": "Team ID",
+      "key_id": "Key ID",
+      "topic": "Bundle ID",
+      "key": "密钥",
+      "push_type": "推送类型",
+      "token_refresh": "令牌更换间隔"
+    },
+    "fcm": {
+      "credentials": "服务账号密钥",
+      "project_id": "项目 ID",
+      "channel": "安卓通知渠道",
+      "validate_only": "只校验，不送达"
+    },
+    "wns": {
+      "tenant_id": "租户 ID",
+      "client_id": "客户端 ID",
+      "client_secret": "客户端密钥",
+      "token_url": "令牌地址",
+      "scope": "权限范围"
+    },
+    "push": {
+      "ttl": "离线保留时间"
+    },
+    "webhook": {
+      "url": "接收地址",
+      "secret": "签名密钥",
+      "previous_secret": "上一个签名密钥",
+      "events": "额外接收的事件"
+    },
+    "wecom": {
+      "corp_id": "企业 ID",
+      "agent_id": "AgentId",
+      "secret": "应用 Secret"
+    },
+    "dingtalk": {
+      "client_id": "Client ID",
+      "client_secret": "Client Secret",
+      "robot_code": "机器人编码 RobotCode"
+    },
+    "feishu": {
+      "app_id": "App ID",
+      "app_secret": "App Secret",
+      "endpoint": "接口地址",
+      "accounts_endpoint": "账号服务地址"
+    },
+    "wechat": {
+      "app_id": "AppID",
+      "app_secret": "AppSecret"
+    },
+    "groups": {
+      "url": "机器人 Webhook 地址",
+      "secret": "加签密钥"
+    }
+  },
+  "settingHint": {
+    "common": {
+      "endpoint": "留空使用默认地址。"
+    },
+    "email": {
+      "addr": "STARTTLS 一般用 587，TLS 一般用 465。",
+      "from": "名称和邮箱地址，须是该服务器允许使用的地址。",
+      "username": "服务器不要求登录时留空。",
+      "password": "很多邮箱要填「授权码」或「应用专用密码」，不是登录密码。",
+      "timeout": "每封邮件的时限，默认 30 秒。",
+      "local_name": "bell 向服务器自称的名称（EHLO），服务器拒绝默认值时再填。"
+    },
+    "aliyun": {
+      "access_key_id": "建议使用只有短信权限的 RAM 用户。",
+      "sign_name": "已审核通过的签名，不带【】。",
+      "region_id": "默认 cn-hangzhou。"
+    },
+    "tencent": {
+      "sdk_app_id": "短信控制台里应用的 SDK AppID，不是账号的 APPID。",
+      "sign_name": "发往中国大陆时必填。",
+      "region": "默认 ap-guangzhou。"
+    },
+    "twilio": {
+      "username": "留空则使用 Auth Token 登录。",
+      "from": "与消息服务二选一。",
+      "messaging_service_sid": "由 Twilio 选择发送号码。",
+      "status_callback": "bell 的 /hooks/sms/twilio/<应用 ID> 的公网地址，用来接收送达回执。留空则由 bell 定时查询。",
+      "auth_token": "填了回执地址且用 API Key 登录时必填。"
+    },
+    "sms": {
+      "countries": "可以发往的国际区号，留空表示不限。"
+    },
+    "apns": {
+      "team_id": "10 位字符，在苹果开发者账号的会员资格页面。",
+      "key_id": "APNs 密钥的 ID。",
+      "key": ".p8 文件的全部内容。",
+      "push_type": "留空按通知内容自动选择。",
+      "token_refresh": "20 到 59 分钟。"
+    },
+    "fcm": {
+      "credentials": "Firebase「项目设置 → 服务账号」里下载的 JSON 文件的全部内容。",
+      "project_id": "默认使用密钥里的项目。",
+      "channel": "应用内的通知渠道 ID。"
+    },
+    "wns": {
+      "tenant_id": "Microsoft Entra 里应用注册的目录 ID。",
+      "token_url": "留空使用默认地址。"
+    },
+    "push": {
+      "ttl": "设备离线时保留多久，默认 24 小时。"
+    },
+    "webhook": {
+      "url": "bell 把通知 POST 到这里，必须是公网能访问的地址。",
+      "secret": "接收端用它校验签名。保存前请复制到接收端，之后不再显示。",
+      "previous_secret": "更换密钥期间同时签名，接收端换好后移除。",
+      "events": "除这个渠道的通知外，还接收哪些事件。"
+    },
+    "wecom": {
+      "corp_id": "管理后台「我的企业」页面底部。",
+      "agent_id": "自建应用的 AgentId。"
+    },
+    "dingtalk": {
+      "client_id": "原 AppKey。",
+      "client_secret": "原 AppSecret。"
+    },
+    "feishu": {
+      "endpoint": "Lark 填 https://open.larksuite.com，留空为飞书。",
+      "accounts_endpoint": "Lark 填 https://accounts.larksuite.com。"
+    },
+    "wechat": {
+      "app_id": "已认证且开通模板消息的服务号。"
+    },
+    "groups": {
+      "url": "在群机器人的设置里复制。",
+      "secret": "机器人安全设置开启「加签」或「签名校验」时填写。"
+    }
+  },
+  "choice": {
+    "starttls": "STARTTLS",
+    "tls": "TLS",
+    "none": "不加密（不安全）",
+    "alert": "提醒",
+    "background": "后台",
+    "voip": "VoIP"
+  },
+  "webhookEvent": {
+    "inbox_created": "新的站内信",
+    "inbox_updated": "站内信有变化",
+    "inbox_read": "站内信已读",
+    "delivery_finished": "投递有最终结果"
+  },
+  "mistake": {
+    "required": "请填写。",
+    "again": "服务器地址已改变，请重新填写。",
+    "pick": "请至少选择一项。",
+    "groups": "请至少添加一个群。",
+    "one": "发送号码和消息服务请填写其中一个。",
+    "both": "两个地址要么都填，要么都不填。",
+    "server": "请写成「主机:端口」，例如 smtp.example.com:587。",
+    "url": "请填写以 https:// 开头的完整地址。",
+    "number": "只能填写数字。",
+    "phone": "请以 + 和国家代码开头，例如 +15005550006。",
+    "duration": "请填写时长，例如 30s、5m 或 24h。"
+  },
+  "channelForm": {
+    "title": "设置",
+    "hint": "保存前会校验。每次保存生成一个新版本，可以随时退回。",
+    "save": "保存并生效",
+    "first": "保存并启用",
+    "saved": "已保存，约 1 秒内全部生效。",
+    "discard": "放弃修改",
+    "more": "更多设置",
+    "provider": "服务商",
+    "parts": "发送到哪里",
+    "kept": "已保存 {{hint}}",
+    "replace": "更换",
+    "keep": "保留原来的",
+    "remove": "移除",
+    "generate": "生成",
+    "removed": "保存后移除。",
+    "restore": "撤销",
+    "groupName": "群名称",
+    "groupHint": "后端用这个名称指定要发到哪个群：小写字母、数字、点、连字符或下划线。",
+    "addGroup": "添加群",
+    "removeGroup": "移除群 {{name}}",
+    "groupBad": "只能用小写字母、数字、点、连字符和下划线。",
+    "groupTwice": "已有同名的群。",
+    "changed": "你打开后有人修改了这个渠道，因此没有保存。",
+    "off": "渠道已停用，保存后仍保持停用。",
+    "automatic": "自动",
+    "optional": "选填"
+  },
+  "channelTest": {
+    "title": "测试{{channel}}",
+    "hint": "用已保存的设置发送一条真实消息，渠道停用时也可以测试。会计入频率限制，审计日志会记录（地址已打码）。",
+    "unsaved": "不会使用尚未保存的修改，要测试请先保存。",
+    "toUser": "用户在 ward 的 ID。",
+    "toPush": "用户在 ward 的 ID，此人需已在设备上登录应用。",
+    "toInbox": "用户在 ward 的 ID，消息会留在对方的站内信里。",
+    "toWebhook": "会向设置里的地址发送一个 test 事件。",
+    "template": "服务商模板",
+    "templateHint": "审核通过的模板 ID 或模板 CODE。",
+    "params": "模板参数",
+    "paramsHint": "每行一个，写成「名称=值」，按模板里的顺序。",
+    "failed": "测试没有发出。"
+  },
+  "channelVersions": {
+    "title": "版本",
+    "hint": "保留最近 10 个版本。",
+    "none": "还没有版本。",
+    "by": "由 {{name}} 保存",
+    "import": "从配置文件导入",
+    "see": "查看差异",
+    "rollback": "退回此版本",
+    "rollbackTitle": "退回到版本 {{version}}？",
+    "rollbackConfirm": "{{app}} 将立即使用版本 {{version}} 的设置和密钥发送。",
+    "rolledBack": "已启用版本 {{version}}",
+    "same": "除密钥外，设置相同。"
+  },
+  "appSettings": {
+    "description": "bell 为这个应用保存的设置。名称和图标来自 ward。",
+    "status": "通知",
+    "statusHint": "停用后不再发送：它的密钥和用户令牌会被拒绝，等待中的通知会跳过。",
+    "on": "已启用",
+    "off": "已停用",
+    "turnOn": "启用应用",
+    "turnOff": "停用应用",
+    "turnOffTitle": "停用 {{name}}？",
+    "turnedOn": "应用已启用",
+    "turnedOff": "应用已停用",
+    "language": "默认语言",
+    "languageHint": "用于没有选择语言的用户。之后发布的模板必须有这个语言的完整文本，已启用的模板不受影响。",
+    "categories": "分类",
+    "categoriesHint": "用户按分类退订。「必收」的分类不能退订，也不受免打扰时段影响。",
+    "builtin": "bell 自带",
+    "required": "必收",
+    "newCategory": "新分类",
+    "categoryName": "分类名称",
+    "removeCategory": "移除分类 {{name}}",
+    "categoryBad": "只能用小写字母、数字、点、连字符和下划线。",
+    "categoryTwice": "已有同名分类。",
+    "limits": "发送上限",
+    "limitsHint": "超出上限的不会发送，状态显示为「已限流」。",
+    "noLimits": "没有上限，全部发送。",
+    "addLimit": "添加上限",
+    "removeLimit": "移除第 {{n}} 条上限",
+    "per": "统计范围",
+    "perApp": "整个应用",
+    "perRecipient": "每个接收者",
+    "most": "最多",
+    "within": "时间范围",
+    "limitBad": "请填写不小于 1 的整数。",
+    "wardKey": "ward 密钥",
+    "wardKeyHint": "这个应用在 ward 的密钥（sk_ 开头），bell 用它查询用户的邮箱、手机和设备。没有它，邮件、短信和推送只能发到后端指定的地址。",
+    "wardKeySaved": "已保存 {{hint}}",
+    "wardKeyNone": "未设置",
+    "wardKeySet": "设置密钥",
+    "wardKeyReplace": "更换",
+    "wardKeyRemove": "移除",
+    "wardKeyRemoveConfirm": "bell 将无法查询 {{name}} 的用户：邮件、短信和推送只能发到后端指定的地址。",
+    "wardKeyLabel": "密钥",
+    "wardKeyChecked": "保存前会向 ward 核对它是否属于这个应用。",
+    "keys": "后端密钥",
+    "keysHint": "应用后端用 bk_ 密钥调用 bell。bell 只保存摘要，不保存原文。",
+    "newKey": "创建密钥",
+    "noKeys": "还没有密钥，后端暂时不能发送。",
+    "keyName": "名称",
+    "keyNameHint": "写明用途，例如 shop-api。",
+    "keyAdmin": "可以修改模板",
+    "keyAdminHint": "给发布模板的工具使用，不能修改渠道。",
+    "keyMade": "密钥 {{name}} 已创建",
+    "keyMadeHint": "请把它配置到应用后端。",
+    "revoke": "吊销",
+    "revokeConfirm": "使用 {{name}} 的程序约 1 秒后将无法调用 bell。",
+    "revoked": "密钥已吊销",
+    "createdBy": "创建",
+    "imported": "来自配置文件",
+    "delete": "删除应用",
+    "deleteHint": "只有从未使用过的应用才能删除，其他的请停用。",
+    "deleteTitle": "从 bell 中删除 {{name}}？",
+    "deleteConfirm": "它在 bell 中的密钥、渠道和模板会一并删除，ward 中的应用不受影响。",
+    "deleted": "应用已删除",
+    "add": "添加应用",
+    "addHint": "添加后 bell 开始为 ward 中的这个应用服务，默认开启站内信。名称和图标来自 ward。",
+    "id": "应用 ID",
+    "idHint": "在 ward 的应用页面复制。",
+    "none": "bell 还没有应用",
+    "noneHint": "添加第一个需要发送通知的 ward 应用。",
+    "noneViewer": "请让管理员添加第一个应用。"
   }
 }

@@ -19,7 +19,7 @@ const axe = await readFile(createRequire(import.meta.url).resolve("axe-core/axe.
 const shop = "apps/01a2a202-8d43-7a49-bd6d-8588e016ad4d";
 const story = `${shop}/notifications/01KD5N000020QW8ZT3`;
 const bare = "apps/01a2a202-8d51-76f5-a2d8-edf9261bb394/channels"; // without an email channel
-const pages = ["", shop, `${shop}/notifications`, `${shop}/notifications?state=failed`, story, `${shop}/templates`, `${shop}/templates/order.shipped`, `${shop}/channels`, bare, `${shop}/preferences`, `${shop}/preferences?user=usr_1018`, "audit", "nowhere"];
+const pages = ["", shop, `${shop}/notifications`, `${shop}/notifications?state=failed`, story, `${shop}/templates`, `${shop}/templates/order.shipped`, `${shop}/channels`, `${shop}/channels/email`, `${shop}/channels/sms`, `${shop}/channels/push`, `${shop}/channels/webhook`, `${shop}/channels/feishu`, `${shop}/channels/wecom`, `${shop}/channels/inbox`, `${shop}/settings`, bare, `${shop}/preferences`, `${shop}/preferences?user=usr_1018`, "audit", "nowhere"];
 const looks = [
   { locale: "en-US", colorScheme: "light", viewport: { width: 1440, height: 900 } },
   { locale: "zh-CN", colorScheme: "light", viewport: { width: 1024, height: 768 } },
@@ -91,9 +91,9 @@ for (const look of looks) {
         await opened.close();
       });
     }
-    for (const state of ["empty", "error", "slow", "denied", "fresh"]) {
+    for (const state of ["empty", "error", "slow", "denied", "fresh", "none", "viewer"]) {
       test(`when the API is ${state}`, async () => {
-        for (const address of state === "denied" ? [""] : ["", `${shop}/notifications`, story, `${shop}/channels`]) {
+        for (const address of state === "denied" || state === "none" ? [""] : ["", `${shop}/notifications`, story, `${shop}/channels`, `${shop}/channels/email`, `${shop}/settings`]) {
           const opened = await open(address, look, state);
           if (state !== "slow") await opened.page.waitForLoadState("networkidle");
           await sound(opened);
@@ -153,6 +153,65 @@ test("apps have the icons of ward, and letters without ward", async () => {
   assert.deepEqual([await mark("山隅书店").getAttribute("data-icon"), await mark("山隅书店").innerText()], [null, "山"]);
   assert.equal(await page.locator("[data-sonner-toast]").count(), 0);
   await close();
+});
+
+describe("setting up a channel", { concurrency: 3 }, () => {
+  test("a password stays unless the mail server changes, and is never shown", async () => {
+    const { page, close } = await open(`${shop}/channels/email`);
+    const save = page.getByRole("button", { name: "Save and use" });
+    assert.equal(await save.isDisabled(), true);
+    await page.getByLabel("Sender").fill("Shop <shop@example.com>");
+    const [kept] = await Promise.all([page.waitForRequest((r) => r.method() === "PUT"), save.click()]);
+    assert.deepEqual(kept.postDataJSON().keepSecrets, ["password"]);
+    assert.equal(kept.postDataJSON().revision, "4");
+    assert.deepEqual(kept.postDataJSON().secrets, {});
+    await page.getByLabel("Server and port").fill("smtp.elsewhere.example:587");
+    await page.getByText("The server changed. Enter this again.").waitFor();
+    assert.deepEqual(await audit(page), []);
+    await page.getByLabel("Password", { exact: false }).last().fill("typed-again");
+    const [sent] = await Promise.all([page.waitForRequest((r) => r.method() === "PUT"), save.click()]);
+    assert.deepEqual([sent.postDataJSON().keepSecrets, sent.postDataJSON().secrets], [[], { password: "typed-again" }]);
+    await close();
+  });
+
+  test("what is missing is said, and nothing is sent", async () => {
+    const { page, close } = await open(`${shop}/channels/wecom`);
+    let puts = 0;
+    page.on("request", (r) => r.method() === "PUT" && puts++);
+    await page.getByLabel("Company ID").fill("ww1");
+    await page.getByRole("button", { name: "Set up and turn on" }).click();
+    await page.getByText("Fill this in.").first().waitFor();
+    assert.equal(puts, 0);
+    assert.deepEqual(await audit(page), []);
+    await close();
+  });
+
+  test("a test says why it was not sent, and a new key is shown once", async () => {
+    const { page, close } = await open(`${shop}/channels/email`);
+    await page.getByRole("button", { name: "Send a test" }).click();
+    await page.getByLabel("To", { exact: true }).fill("me@example.com");
+    await page.getByRole("button", { name: "Send test" }).click();
+    await page.getByText("The test was not sent.").waitFor();
+    assert.deepEqual(await audit(page), []);
+    await page.goto(`${base}/#/${shop}/settings`);
+    await page.getByRole("button", { name: "New key" }).click();
+    await page.getByRole("dialog").getByLabel("Name").fill("shop-api");
+    await page.getByRole("button", { name: "Create" }).click();
+    await page.getByText("bk_look").waitFor();
+    assert.deepEqual(await audit(page), []);
+    await page.getByRole("button", { name: "I've saved it" }).click();
+    await page.getByText("bk_look").waitFor({ state: "detached" });
+    await close();
+  });
+
+  test("someone who may only read is offered no change", async () => {
+    for (const address of [`${shop}/channels`, `${shop}/channels/email`, `${shop}/settings`]) {
+      const { page, close } = await open(address, {}, "viewer");
+      await page.waitForLoadState("networkidle");
+      assert.equal(await page.getByRole("button", { name: /save|test|turn|roll|replace|revoke|new key|delete|version/i }).count(), 0, address);
+      await close();
+    }
+  });
 });
 
 describe("by the keyboard", { concurrency: 3 }, () => {

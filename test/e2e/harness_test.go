@@ -29,11 +29,11 @@ import (
 	"github.com/luminyra/beam"
 	bellv1 "github.com/luminyra/bell/api/gen/go/bell/v1"
 	"github.com/luminyra/bell/event"
-	"github.com/luminyra/bell/internal/adapter/channels"
-	"github.com/luminyra/bell/internal/adapter/sms"
+	"github.com/luminyra/bell/internal/adapter/providers"
 	"github.com/luminyra/bell/internal/adapter/ward/wardtest"
 	"github.com/luminyra/bell/internal/application/notifications"
 	"github.com/luminyra/bell/internal/bell"
+	"github.com/luminyra/bell/internal/domain/notify"
 	bellsdk "github.com/luminyra/bell/sdk"
 	"github.com/luminyra/cask/casktest"
 	"github.com/luminyra/dove"
@@ -51,6 +51,7 @@ const (
 	secretKey = "sk_test"
 	key       = "bk_0123456789abcdef0123456789abcdef"
 	console   = "bell-console"
+	masterKey = "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
 	adminKey  = "bk_admin0123456789abcdef0123456789abcd"
 )
 
@@ -301,6 +302,10 @@ type env struct {
 	chat    *chatPlatform
 	// config is the file bell was started with.
 	config string
+	// old is the file that was imported, and told what the import said.
+	old, told string
+	// http is ward's HTTP API.
+	http *httptest.Server
 }
 
 const english = `
@@ -367,15 +372,13 @@ func startOn(t testing.TB, nats *natsServer, more string) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
-	jwks := httptest.NewServer(ring.Handler(time.Minute))
-	t.Cleanup(jwks.Close)
-
 	e := &env{
 		t: t, ward: wardtest.Start(t, map[string]string{secretKey: appID}), signer: signer,
 		mail: mailer{newRecorder[smtp.Mail]()}, text: texter{newRecorder[notifications.SMSMessage]()},
 		push: &pusher{recorder: newRecorder[pushed](), statuses: map[string]beam.Status{}},
 		hook: &receiver{}, textKey: hail.NewSecret(), log: &logBuffer{},
 	}
+	e.http = startWardHTTP(t, ring.Handler(time.Minute))
 	e.chat = startChat(t)
 	hookSecret := hail.NewSecret()
 	handler, err := bellsdk.Webhook{
@@ -408,16 +411,33 @@ func startOn(t testing.TB, nats *natsServer, more string) *env {
 			t.Fatal(err)
 		}
 	}
-	config := fmt.Sprintf(`
+	// The apps come from a configuration of before they were in the database.
+	legacy := fmt.Sprintf(`
 limits = [{ channel = "sms", per = "recipient", limit = 3, window = "1h" }]
 
 [[apps]]
 id = "%[1]s"
 name = "Shop"
 keys = ["%[2]s"]
-admin_keys = ["%[14]s"]
+admin_keys = ["%[8]s"]
 secret_key = "%[3]s"
 sms_countries = ["+1", "+86"]
+
+[apps.email]
+addr = "smtp.shop.example:587"
+username = "shop"
+password = "smtp-secret"
+from = "Shop <no-reply@shop.example>"
+
+[apps.sms.twilio]
+account_sid = "AC1"
+password = "twilio-secret"
+from = "+15005550006"
+
+[apps.push.wns]
+tenant_id = "tenant"
+client_id = "client"
+client_secret = "wns-secret"
 
 [apps.webhook]
 enabled = true
@@ -430,44 +450,33 @@ enabled = true
 corp_id = "ww1"
 agent_id = 1000002
 secret = "wecom-secret"
-endpoint = "%[13]s"
-groups = { ops = { url = "%[13]s/wecom-robot?key=topsecret" } }
+endpoint = "%[7]s"
+groups = { ops = { url = "%[7]s/wecom-robot?key=topsecret" } }
 
 [apps.dingtalk]
 enabled = true
-groups = { ops = { url = "%[13]s/dingtalk-robot?access_token=topsecret", secret = "SEC1" } }
+groups = { ops = { url = "%[7]s/dingtalk-robot?access_token=topsecret", secret = "SEC1" } }
 
 [apps.feishu]
 enabled = true
 app_id = "cli_1"
 app_secret = "feishu-secret"
-endpoint = "%[13]s"
-accounts_endpoint = "%[13]s"
+endpoint = "%[7]s"
+accounts_endpoint = "%[7]s"
 
 [apps.wechat]
 enabled = true
 app_id = "wx1"
 app_secret = "wechat-secret"
-endpoint = "%[13]s"
+endpoint = "%[7]s"
 
 [[apps]]
 id = "blog"
 admin_keys = ["bk_adminadminadminadminadminadminblog"]
 keys = ["bk_blogblogblogblogblogblogblogblogblog"]
 
-[auth]
-issuer = "%[6]s"
-jwks_url = "%[7]s"
-
-[ward]
-address = "%[8]s"
-insecure = true
-
-[ward.texts]
-secrets = ["%[9]s"]
-
 [templates]
-dir = "%[10]s"
+dir = "%[6]s"
 
 [[templates.categories]]
 name = "orders"
@@ -491,21 +500,36 @@ wechat = { template = "TPL", params = { thing1 = "what" } }
 name = "promo.sale"
 category = "promo"
 channels = ["webhook"]
+`, appID, key, secretKey, hooks.URL, hookSecret.Encode(), texts, e.chat.URL, adminKey)
+	config := fmt.Sprintf(`
+[secrets]
+key = "%[1]s"
+
+[channels]
+allow_networks = ["127.0.0.0/8"]
+
+[auth]
+issuer = "%[2]s"
+jwks_url = "%[3]s"
+
+[ward]
+address = "%[4]s"
+insecure = true
+
+[ward.texts]
+secrets = ["%[5]s"]
 
 [database]
-url = "%[11]s"
+url = "%[6]s"
 
 [nats]
-url = "%[12]s"
+url = "%[7]s"
 
 [events]
 enabled = true
 
 [till]
 enabled = true
-
-[webhooks]
-allow_private_networks = true
 
 [delivery]
 interval = "100ms"
@@ -528,24 +552,50 @@ level = "debug"
 [lifecycle]
 shutdown_timeout = "10s"
 
-%[15]s`, appID, key, secretKey, hooks.URL, hookSecret.Encode(), issuer, jwks.URL, e.ward.Addr, e.textKey.Encode(), texts, database, natsURL, e.chat.URL, adminKey, more)
+%[8]s`, masterKey, issuer, e.http.URL+"/.well-known/jwks.json", e.ward.Addr, e.textKey.Encode(), database, natsURL, more)
 	path := filepath.Join(dir, "bell.toml")
 	e.config = path
 	if err := os.WriteFile(path, []byte(config), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
+	old := filepath.Join(dir, "old.toml")
+	if err := os.WriteFile(old, []byte(legacy), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var told bytes.Buffer
+	if err := bell.Import(t.Context(), []string{old, "-yes", "-config", path}, bell.Options{Log: e.log, Lookup: noEnv}, &told); err != nil {
+		t.Fatalf("import: %v\n%s", err, &told)
+	}
+	e.old, e.told = old, told.String()
+	e.run(path)
+	if e.client, err = bellsdk.Dial(bellsdk.ClientConfig{Address: e.addrs["grpc"].String(), Key: key, Insecure: true}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = e.client.Close() })
+	if e.nc, err = natsgo.Connect(natsURL, natsgo.RetryOnFailedConnect(true), natsgo.MaxReconnects(-1), natsgo.ReconnectWait(100*time.Millisecond)); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(e.nc.Close)
+	return e
+}
+
+func noEnv(string) (string, bool) { return "", false }
+
+// run runs bell with the configuration at path, as one replica more, and
+// calls it from then on.
+func (e *env) run(path string) {
+	t := e.t
+	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	started := make(chan map[string]net.Addr, 1)
 	done := make(chan error, 1)
 	go func() {
 		done <- bell.Run(ctx, []string{"-config", path}, bell.Options{
 			Version: "test", Log: e.log,
-			Lookup:  func(string) (string, bool) { return "", false },
+			Lookup:  noEnv,
 			Started: func(a map[string]net.Addr) { started <- a },
-			Mailers: map[string]channels.Mailer{appID: e.mail},
-			SMS:     map[string]sms.Sender{appID: e.text},
-			Push:    map[string]channels.PushSender{appID: e.push},
+			Opened:  e.opened,
 		})
 	}()
 	select {
@@ -574,15 +624,48 @@ shutdown_timeout = "10s"
 			t.Log(e.log)
 		}
 	})
-	if e.client, err = bellsdk.Dial(bellsdk.ClientConfig{Address: e.addrs["grpc"].String(), Key: key, Insecure: true}); err != nil {
-		t.Fatal(err)
+}
+
+// opened puts the fakes in the place of the providers of the app.
+func (e *env) opened(app string, c notify.Channel, o *providers.Opened) {
+	if app != appID {
+		return
 	}
-	t.Cleanup(func() { _ = e.client.Close() })
-	if e.nc, err = natsgo.Connect(natsURL, natsgo.RetryOnFailedConnect(true), natsgo.MaxReconnects(-1), natsgo.ReconnectWait(100*time.Millisecond)); err != nil {
-		t.Fatal(err)
+	switch c {
+	case notify.Email:
+		o.Mailer = e.mail
+	case notify.SMS:
+		o.SMS, o.Poller = e.text, nil
+	case notify.Push:
+		o.Push = e.push
 	}
-	t.Cleanup(e.nc.Close)
-	return e
+}
+
+// startWardHTTP is what ward serves over HTTP: its keys, the names of its
+// apps, and its users, none of whom there is, to who has a key of an app.
+func startWardHTTP(t testing.TB, keys http.Handler) *httptest.Server {
+	t.Helper()
+	names := map[string]string{appID: "Shop", "blog": "Blog", "forum": "Forum", console: "Bell"}
+	mux := http.NewServeMux()
+	mux.Handle("GET /.well-known/jwks.json", keys)
+	mux.HandleFunc("GET /oauth2/apps", func(w http.ResponseWriter, r *http.Request) {
+		apps := []map[string]string{}
+		for _, id := range r.URL.Query()["app_id"] {
+			if name := names[id]; name != "" {
+				apps = append(apps, map[string]string{"app_id": id, "name": name})
+			}
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"apps": apps})
+	})
+	mux.HandleFunc("POST /oauth2/revoke", func(w http.ResponseWriter, r *http.Request) {
+		if r.FormValue("client_secret") != "sk_"+r.FormValue("client_id") {
+			w.WriteHeader(http.StatusUnauthorized)
+			_, _ = io.WriteString(w, `{"error":"invalid_client"}`)
+		}
+	})
+	s := httptest.NewServer(mux)
+	t.Cleanup(s.Close)
+	return s
 }
 
 // user adds a user of the app to ward.

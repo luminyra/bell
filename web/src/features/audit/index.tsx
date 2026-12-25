@@ -8,22 +8,23 @@ import { Card } from "@luminyra/console/ui/card";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@luminyra/console/ui/input-group";
 import { Clip, When } from "@luminyra/console/when";
 import { getRouteApi, Link } from "@tanstack/react-router";
-import { FilePlus2, FlaskConical, History, type LucideIcon, Pencil, RotateCw, Search, Undo2, Upload } from "lucide-react";
+import { FilePlus2, FlaskConical, History, KeyRound, type LucideIcon, Pencil, Plus, Power, RotateCw, Search, Trash2, Undo2, Upload } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { ChannelName } from "@/components/labels";
+import { ChannelName, useChannelName } from "@/components/labels";
 import { Raw } from "@/components/raw";
 import { useSession } from "@/context/session";
 import { useApps } from "@/hooks/use-apps";
 import type { AuditEvent, Channel } from "@/lib/api";
+import { channelOf } from "@/lib/channel-form";
 import { active, type AuditFilter } from "@/lib/filters";
 import { toDay } from "@/lib/format";
 import { auditQuery, usePages } from "@/lib/queries";
 
 const page = getRouteApi("/audit");
 
-const actions = ["template.create", "template.update", "template.publish", "template.rollback", "template.test", "delivery.resend"] as const;
+const actions = ["template.create", "template.update", "template.publish", "template.rollback", "template.test", "delivery.resend", "channel.create", "channel.update", "channel.enable", "channel.disable", "channel.rollback", "channel.delete", "channel.test", "app.create", "app.update", "app.ward_key", "app.delete", "key.create", "key.revoke"] as const;
 const outcomes: Record<string, Tone> = { success: "ok", failed: "bad", pending: "info" };
 
 // Audit lists who changed what, the newest first.
@@ -82,19 +83,21 @@ export function Audit() {
   );
 }
 
-type T = ReturnType<typeof useTranslation>["t"];
+type T = (key: "audit.actions.template_create") => string;
 
 // actionName words an action; one that the console does not know shows as
 // it is.
 function actionName(action: string, t: T): string {
-  return (actions as readonly string[]).includes(action) ? t(`audit.actions.${action.replace(".", "_") as "template_create"}`) : action;
+  const key = `audit.actions.${action.replace(".", "_")}` as "audit.actions.template_create";
+  return (actions as readonly string[]).includes(action) ? t(key) : action;
 }
 
-const marks: Record<string, LucideIcon> = { "template.create": FilePlus2, "template.update": Pencil, "template.publish": Upload, "template.rollback": Undo2, "template.test": FlaskConical, "delivery.resend": RotateCw };
+const marks: Record<string, LucideIcon> = { "template.create": FilePlus2, "template.update": Pencil, "template.publish": Upload, "template.rollback": Undo2, "template.test": FlaskConical, "delivery.resend": RotateCw, "channel.create": Plus, "channel.update": Pencil, "channel.enable": Power, "channel.disable": Power, "channel.rollback": Undo2, "channel.delete": Trash2, "channel.test": FlaskConical, "app.create": Plus, "app.update": Pencil, "app.ward_key": KeyRound, "app.delete": Trash2, "key.create": KeyRound, "key.revoke": KeyRound };
 
 function ActionTile({ action }: { action: string }) {
   const Icon = marks[action] ?? History;
-  return <EntityIcon kind="template" mark={<Icon />} />;
+  const of = action.split(".")[0];
+  return <EntityIcon kind={of === "channel" ? "channel" : of === "app" || of === "key" ? "application" : "template"} mark={<Icon />} />;
 }
 
 function Actor({ value, onFind }: { value: string; onFind: (id: string) => void }) {
@@ -115,6 +118,8 @@ function Actor({ value, onFind }: { value: string; onFind: (id: string) => void 
 }
 
 function Resource({ event: e }: { event: AuditEvent }) {
+  const { t } = useTranslation();
+  const channelName = useChannelName();
   if (!e.appId) return <Clip className="text-xs text-muted-foreground">{e.resourceId}</Clip>;
   if (e.resourceType === "template") {
     return (
@@ -122,6 +127,12 @@ function Resource({ event: e }: { event: AuditEvent }) {
         {e.resourceId}
       </Link>
     );
+  }
+  if (e.resourceType === "channel") {
+    return <Link to="/apps/$app/channels/$channel" params={{ app: e.appId, channel: e.resourceId }} className="text-link truncate text-muted-foreground">{channelName(channelOf(e.resourceId))}</Link>;
+  }
+  if (e.resourceType === "app" || e.resourceType === "key") {
+    return <Link to="/apps/$app/settings" params={{ app: e.appId }} className="text-link truncate text-muted-foreground">{t("nav.pages.settings")}</Link>;
   }
   return (
     <Link to="/apps/$app/notifications/$id" params={{ app: e.appId, id: e.resourceId }} className="text-link min-w-0 text-muted-foreground">
@@ -141,7 +152,7 @@ function Details({ event: e }: { event: AuditEvent }) {
           {known.map(([k, v]) => (
             <span key={k} className="inline-flex max-w-full items-center gap-1">
               <span className="shrink-0">{i18n.exists(`audit.attributes.${k}`) ? t(`audit.attributes.${k}` as "audit.attributes.version") : k}</span>
-              <span className="truncate text-foreground">{k === "channel" ? <ChannelName channel={`CHANNEL_${v.toUpperCase()}` as Channel} /> : v}</span>
+              <span className="truncate text-foreground">{k === "channel" ? <ChannelName channel={`CHANNEL_${v.toUpperCase()}` as Channel} /> : v === "true" ? t("audit.yes") : v === "false" ? t("audit.no") : v}</span>
             </span>
           ))}
         </span>

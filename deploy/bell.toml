@@ -1,62 +1,25 @@
 # bell's configuration for deploy/compose.yaml. dev.sh copies it to
-# bell.local.toml with a fresh database password; fill in the apps, then run
-# make dev. Every setting can also be set with a BELL_ variable, such as
-# BELL_DATABASE_PASSWORD; bell -h lists them all.
+# bell.local.toml with a fresh database password and secrets key; name the
+# ward app of the console in it, then run make dev. The apps that bell serves,
+# their keys, channels, limits and templates are not here: they are in the
+# database, and set up in the console. Every setting can also be set with a
+# BELL_ variable, such as BELL_DATABASE_PASSWORD; bell -h lists them all.
 
-# The ward apps bell serves, one [[apps]] table each.
-[[apps]]
-id = ""
-# What the console calls it; its ID without a name.
-name = ""
-# The bk_ keys the app's backends call bell with: bk_ and at least 32
-# random characters, such as "bk_$(openssl rand -hex 24)".
-keys = []
-# bk_ keys that may also edit, preview and publish the app's templates in the
-# database, such as a console's. Without one, no one may.
-admin_keys = []
-# One of the app's ward secret keys, with which bell reads users'
-# verified addresses and push tokens, and bell user delete who is still there.
-secret_key = ""
-# Texts through one of aliyun, tencent or twilio:
-#   sms.aliyun = { access_key_id = "...", access_key_secret = "...", sign_name = "..." }
-#   sms.tencent = { secret_id = "...", secret_key = "...", sdk_app_id = "...", sign_name = "..." }
-#   sms.twilio = { account_sid = "AC...", password = "...", from = "+15005550006" }
-# For signed Twilio delivery reports instead of polling, add to twilio
-#   status_callback = "https://bell.example.com/hooks/sms/twilio/example"
-# a URL that reaches bell's internal listener at /hooks/sms/twilio/<app id>.
-#   sms_countries = ["+86"]
-#   default_locale = "zh-CN"
-# Push, as lark's apps configure it; the devices come from ward.
-push = {}
-# Mail through the Mailpit of compose.yaml, shown on localhost:8025.
-email = { addr = "mailpit:1025", security = "none", from = "Example <noreply@example.com>" }  # security: starttls (the default), tls or none
-# Chat messages, each sent only when enabled: to people of a company through
-# its own app in WeCom, DingTalk and Feishu, to groups through the robots
-# listed by name, and to the followers of a WeChat Official Account.
-#   [apps.wecom]
-#   enabled = true
-#   corp_id = "ww..."
-#   agent_id = 1000002
-#   secret = "..."
-#   groups = { ops = { url = "https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=..." } }
-#   [apps.dingtalk]   # endpoint = "https://api.dingtalk.io" for DingTalk International
-#   enabled = true
-#   client_id = "ding..."
-#   client_secret = "..."
-#   robot_code = "ding..."
-#   groups = { ops = { url = "https://oapi.dingtalk.com/robot/send?access_token=...", secret = "SEC..." } }
-#   [apps.feishu]     # for Lark: endpoint = "https://open.larksuite.com", accounts_endpoint = "https://accounts.larksuite.com"
-#   enabled = true
-#   app_id = "cli_..."
-#   app_secret = "..."
-#   groups = { ops = { url = "https://open.feishu.cn/open-apis/bot/v2/hook/...", secret = "..." } }
-#   [apps.wechat]
-#   enabled = true
-#   app_id = "wx..."
-#   app_secret = "..."
-# The app's endpoint for the webhook channel and the events it takes, sent
-# to and checked only when enabled:
-#   webhook = { enabled = true, url = "https://shop.example.com/hooks/bell", secrets = ["whsec_..."], events = ["delivery.finished", "inbox.created"] }
+# The key that seals the secrets of channels, and the apps' ward keys, in the
+# database: 32 bytes in base64, which bell keygen prints. Keep a copy apart from
+# the database's backups; without it those secrets must be entered again.
+[secrets]
+key = ""
+# key_file = "/run/secrets/bell-key"   # instead of key
+# To move to a new key, set it as key with another key_id, list the one before
+# here, and restart: bell seals everything with the new one at its start.
+key_id = "1"
+# previous = { "1" = "..." }
+
+# Channels call only public addresses, unless they are in one of these
+# networks, such as that of a mail server of one's own.
+[channels]
+allow_networks = []
 
 [auth]
 issuer = "http://localhost:8081"
@@ -97,7 +60,8 @@ secrets = []        # of a webhook with the events of every app
 
 # The API of bell's web console, for the people who operate bell; see
 # web/README.md. Off until app names the ward app that they sign in to,
-# which must not be one of [[apps]]. Give operators one of these roles in it.
+# which cannot be one of those that bell serves. Give operators one of these
+# roles in it.
 [console]
 app = ""
 admin_roles = ["bell.admin"]    # may read everything and make changes
@@ -105,29 +69,6 @@ viewer_roles = ["bell.viewer"]  # may read, with addresses masked
 # The origins that the console is served from, such as
 # "https://bell-console.example.com".
 cors_origins = []
-
-# Templates by name, in a category; their texts are in <dir>/<locale>.toml.
-# compose.yaml mounts deploy/templates at /etc/bell/templates.
-[templates]
-# dir = "/etc/bell/templates"
-default_locale = "en"
-categories = [{ name = "orders" }]
-# One table per template:
-#   [[templates.list]]
-#   name = "order.shipped"
-#   category = "orders"
-#   channels = ["inbox", "push"]
-#   fallback = { push = "email" }
-#   # The template of the Official Account, for the wechat channel: the data
-#   # key of each keyword's value, and of the page to open.
-#   wechat = { template = "TEMPLATE_ID", params = { character_string1 = "order" }, url = "link" }
-
-# Rate limits, one table each:
-#   [[limits]]
-#   channel = "sms"
-#   per = "recipient"
-#   limit = 5
-#   window = "1h"
 
 [database]
 url = "postgres://bell@postgres:5432/bell?sslmode=disable"
@@ -156,7 +97,7 @@ group = "bell"
 # events = ["invoice.*", "subscription.*"]
 
 # Notices of coffer's approvals: to those who may approve, who are asked of
-# ward with the app's secret_key, and of the outcome to whom it is for.
+# ward with the app's ward key, and of the outcome to whom it is for.
 [coffer]
 enabled = false
 stream = "COFFER_EVENTS"

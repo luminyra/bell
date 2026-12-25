@@ -20,9 +20,6 @@ import (
 // WeChatConfig configures a WeChat Official Account that sends template
 // messages: a verified service account with the template message feature.
 type WeChatConfig struct {
-	// Enabled sends through WeChat. One not enabled sends nothing, and its
-	// other settings are not checked.
-	Enabled bool `toml:"enabled"`
 	// AppID and AppSecret are the Official Account's. With the same AppID in
 	// one of the app's WeChat providers at ward, users who signed in inside
 	// WeChat are reached by the openid that ward has.

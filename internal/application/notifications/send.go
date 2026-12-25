@@ -181,7 +181,7 @@ func (h sendNotification) template(ctx context.Context, c SendNotification) (tem
 		}
 	}
 	for _, ch := range notify.Chats {
-		if g := c.Recipient.Chats[ch].Group; g != "" && !slices.Contains(h.s.Apps[c.App].Chats[ch].Groups, g) {
+		if g := c.Recipient.Chats[ch].Group; g != "" && !slices.Contains(h.s.app(c.App).Chats[ch].Groups, g) {
 			return live, notify.Invalid("recipient."+string(ch)+"_group", "The app has no group robot of that name.")
 		}
 	}

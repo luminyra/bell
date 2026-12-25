@@ -17,7 +17,8 @@
       "notifications": "Notifications",
       "templates": "Templates",
       "channels": "Channels",
-      "preferences": "Preferences"
+      "preferences": "Preferences",
+      "settings": "App settings"
     },
     "apps": "Apps"
   },
@@ -123,7 +124,15 @@
     "server": "bell ran into an error. Try again; if it stays, look in its log.",
     "busy": "Too many requests. Wait a moment and try again.",
     "expired": "Your session has ended. Sign in again.",
-    "request": "bell did not accept this. Check what was entered; the exact message says more."
+    "request": "bell did not accept this. Check what was entered; the exact message says more.",
+    "BELL_SETTINGS_CHANGED": "Someone changed these settings after you opened them, so nothing was saved. Load them again; what you typed here is lost then.",
+    "BELL_INTERNAL_ADDRESS": "This address is in an internal network, which bell does not call. If it is a server of your own, list its network under channels.allow_networks in bell's configuration and restart bell.",
+    "BELL_APP_EXISTS": "bell serves this app already.",
+    "BELL_APP_IN_USE": "This app has notifications or users' settings, so it cannot be deleted. Turn it off instead.",
+    "BELL_UNKNOWN_CHANNEL": "This channel is not set up, or no longer.",
+    "BELL_UNKNOWN_KEY": "There is no such key, or no longer.",
+    "BELL_WARD_UNAVAILABLE": "ward did not answer, so this could not be checked and nothing was saved. Try again.",
+    "BELL_BUSY": "bell is busy with other changes. Wait a moment and try again."
   },
   "diff": {
     "same": "Nothing differs.",
@@ -235,7 +244,7 @@
     "in": "Gets it"
   },
   "channels": {
-    "description": "How each channel is set up in bell's configuration, and how it did in the last 7 days.",
+    "description": "How this app's notifications go out, and how that went in the last 7 days. Changes are in use within about a second.",
     "setup": {
       "CHANNEL_SETUP_ON": "On",
       "CHANNEL_SETUP_DISABLED": "Turned off",
@@ -253,20 +262,17 @@
     "limit": "{{count}} in {{window}}",
     "lastSent": "Last sent",
     "lastFailed": "Last failure",
-    "off": "Channels not set up",
-    "offHint": "Leave them if you do not need them. A template that asks for one skips it.",
-    "how": "How to set it up",
-    "howHint": "Add this under the app in bell's configuration with your own values, then restart bell.",
+    "off": "More channels",
+    "offHint": "Set up the ones you need. A template that asks for another skips it.",
     "quiet": "Nothing was sent in the last 7 days.",
-    "disabledHint": "Turned off in the configuration, so it sends nothing. Set enabled = true to turn it on.",
+    "disabledHint": "Turned off, so it sends nothing. Its settings are kept.",
     "lastWeek": "In the last 7 days",
     "email": {
       "title": "Email is not set up",
       "disabled": "Email is turned off",
       "means": "This app sends no email: receipts and other emails are skipped, not kept for later. The other channels work as before.",
-      "server": "Have an SMTP server ready: its address, and an account if it asks for one.",
-      "write": "Add this under the app in bell's configuration, with your own values:",
-      "restart": "Restart bell. This page then shows email as on."
+      "start": "Set up email",
+      "see": "Open email"
     },
     "about": {
       "CHANNEL_EMAIL": "Receipts, bills and longer texts. Needs an SMTP server.",
@@ -278,7 +284,33 @@
       "CHANNEL_DINGTALK": "To people and groups in DingTalk.",
       "CHANNEL_FEISHU": "To people and groups in Feishu or Lark.",
       "CHANNEL_WECHAT": "Template messages to followers of an Official Account."
-    }
+    },
+    "setUp": "Set up",
+    "settings": "Settings",
+    "test": "Send a test",
+    "turnOn": "Turn on",
+    "turnOff": "Turn off",
+    "delete": "Delete channel",
+    "rate": "Success rate, last 7 days",
+    "lastError": "Last error",
+    "broken": "The settings of version {{version}} cannot be used.",
+    "brokenKept": "Version {{version}} is still sending.",
+    "brokenWaits": "Nothing goes out until this is fixed; what waits is tried again.",
+    "appOff": "This app is turned off, so none of its channels sends.",
+    "appSettings": "App settings",
+    "turnOffTitle": "Turn off {{channel}}?",
+    "turnOffConfirm": "{{app}} sends nothing on it from now on. What waits to be sent is skipped and not sent later. The settings stay.",
+    "turnedOn": "{{channel}} is on",
+    "turnedOff": "{{channel}} is off",
+    "deleteTitle": "Delete {{channel}}?",
+    "deleteConfirm": "All versions of its settings go, with their secrets. This cannot be undone. To stop sending for now, turn it off.",
+    "deleted": "{{channel}} was deleted",
+    "viewerHint": "You may look at these settings. Changes need an administrator.",
+    "inboxHint": "The inbox is kept in bell's own database and has nothing to set up.",
+    "aboutLabel": "About this channel",
+    "version": "Version",
+    "updated": "Last changed",
+    "attention": "Needs attention"
   },
   "audit": {
     "description": "Who changed what in this console, or with an app's admin key. Entries cannot be edited.",
@@ -300,7 +332,20 @@
       "template_publish": "Published a template",
       "template_rollback": "Rolled back a template",
       "template_test": "Sent a test",
-      "delivery_resend": "Sent a delivery again"
+      "delivery_resend": "Sent a delivery again",
+      "app_create": "Added an app",
+      "app_update": "Changed an app's settings",
+      "app_ward_key": "Changed the ward key",
+      "app_delete": "Deleted an app",
+      "key_create": "Created a key",
+      "key_revoke": "Revoked a key",
+      "channel_create": "Set up a channel",
+      "channel_update": "Changed a channel",
+      "channel_enable": "Turned on a channel",
+      "channel_disable": "Turned off a channel",
+      "channel_rollback": "Rolled back a channel",
+      "channel_delete": "Deleted a channel",
+      "channel_test": "Tested a channel"
     },
     "outcomes": {
       "success": "Done",
@@ -312,8 +357,16 @@
       "version": "Version",
       "previous": "Before",
       "channel": "Channel",
-      "address": "To"
-    }
+      "address": "To",
+      "fields": "Changed",
+      "enabled": "On",
+      "set": "Set",
+      "name": "Name",
+      "admin": "May edit templates",
+      "hint": "Ends"
+    },
+    "yes": "Yes",
+    "no": "No"
   },
   "parts": {
     "subject": "Subject",
@@ -367,21 +420,21 @@
     "to": "To",
     "withdraw": "Take out of use",
     "withdrawTitle": "Take this template out of use?",
-    "withdrawConfirm": "New notifications of {{app}} are worded by the template of the configuration again.",
-    "withdrawStops": "The configuration has no template of this name, so {{app}} can no longer send it until a version is published or made live again.",
+    "withdrawConfirm": "New notifications of {{app}} are worded by the template that comes with bell again.",
+    "withdrawStops": "bell has no template of this name of its own, so {{app}} can no longer send it until a version is published or made live again.",
     "withdrawn": "Out of use",
     "rollbackTitle": "Make version {{version}} live?",
     "rollbackConfirm": "New notifications of {{app}} are worded by version {{version}} at once. Those already accepted keep theirs.",
     "rolledBack": "Version {{version}} is live"
   },
   "templates": {
-    "description": "What words this app's notifications. A live template of the app takes the place of the configuration's of the same name.",
+    "description": "What words this app's notifications. A live template of the app takes the place of the one of the same name that comes with bell.",
     "wordedBy": "In use",
     "updated": "Edited",
     "none": "There are no templates yet.",
     "live": "Version {{version}} live",
     "draft": "Draft",
-    "configured": "Configuration",
+    "configured": "Comes with bell",
     "nothing": "Nothing live",
     "create": "Create template",
     "createHint": "It starts as a draft, which words nothing until you publish it.",
@@ -389,11 +442,11 @@
     "categoryHint": "Users can opt out of a category, unless it is required.",
     "channelHint": "More can follow in the editor.",
     "required": "required",
-    "missing": "This app has no template named {{name}}, nor has the configuration.",
+    "missing": "Neither this app nor bell has a template named {{name}}.",
     "unsaved": "Unsaved changes",
     "liveHint": "Edits change nothing for users until you publish them.",
     "draftHint": "Not in use until you publish it.",
-    "draftOverConfigured": "The configuration’s template is in use until you publish this one.",
+    "draftOverConfigured": "Until it is published, the template that comes with bell is used.",
     "test": "Send a test",
     "save": "Save draft",
     "saved": "Draft saved",
@@ -410,11 +463,11 @@
     "published": "Published",
     "publishTitle": "Publish {{name}}?",
     "publishConfirm": "New notifications of {{app}} are worded like this at once. Those already accepted keep the version they have.",
-    "publishOver": "It takes the place of the configuration’s template for new notifications of {{app}}, at once.",
+    "publishOver": "New notifications of {{app}} are worded by it at once, in place of the template that comes with bell.",
     "publishFirst": "{{app}} can send it at once.",
     "customize": "Customize for this app",
     "customized": "A draft was made from it",
-    "configuredHint": "This template is in bell’s configuration and serves every app that has none of its own. Customize it to edit a copy for {{app}}.",
+    "configuredHint": "This template comes with bell and serves every app that has none of its own of this name. Customize it to edit a copy for {{app}}.",
     "texts": "Texts",
     "textsHint": "Placeholders are written {name}. A text missing in a language comes from the default one.",
     "default": "default",
@@ -455,10 +508,10 @@
     "about": "About the template",
     "comma": ", ",
     "figures": {
-      "configured_one": "{{count}} from the configuration",
-      "configured_other": "{{count}} from the configuration",
+      "configured_one": "{{count}} comes with bell",
+      "configured_other": "{{count}} come with bell",
       "live": "Live, of the app",
-      "liveNote": "Take the place of the configuration",
+      "liveNote": "In place of the ones that come with bell",
       "unused": "Not live yet",
       "unusedNote": "Publish a draft to send with it",
       "allUsed": "Every template is in use",
@@ -544,13 +597,13 @@
     "not_configured": "Set up the channel first.",
     "unknown_user": "Check the user ID that the backend sent.",
     "not_allowed": "Nothing to do: they left the organization, or no longer manage its credentials.",
-    "country_not_allowed": "Add the country to sms_countries if it should be.",
+    "country_not_allowed": "Add the country in the settings of the SMS channel if it should be.",
     "undelivered": "Check that the number is in use, then send it again.",
     "expired": "It came too late to be of use."
   },
   "problem": {
     "name": "The name is empty or has a space.",
-    "category": "The configuration has no category \"{{name}}\". Pick another, or add it.",
+    "category": "There is no category \"{{name}}\". Pick another, or add it in the app's settings.",
     "channels": "Pick at least one channel.",
     "channel": "\"{{name}}\" is not a channel that bell knows.",
     "fallbackSame": "{{channel}} falls back to itself. Pick another channel.",
@@ -561,5 +614,351 @@
     "language": "\"{{name}}\" is not a language tag such as zh-CN.",
     "twice": "{{name}} is worded twice. Remove one.",
     "other": "bell found something wrong. The exact message says what."
+  },
+  "part": {
+    "aliyun": "Alibaba Cloud",
+    "tencent": "Tencent Cloud",
+    "twilio": "Twilio",
+    "apns": "Apple (APNs)",
+    "apns_sandbox": "Apple, development builds",
+    "fcm": "Android (FCM)",
+    "wns": "Windows (WNS)",
+    "people": "People",
+    "groups": "Groups",
+    "smtp": "SMTP"
+  },
+  "partHint": {
+    "aliyun": "Sends only texts of approved templates. Each template here names the Alibaba Cloud template to use.",
+    "tencent": "Sends only texts of approved templates. Each template here names the Tencent Cloud template to use.",
+    "twilio": "Sends free text, for numbers outside mainland China.",
+    "apns": "iPhone, iPad and Mac apps from the App Store or TestFlight.",
+    "apns_sandbox": "Apps that Xcode installed on a device.",
+    "fcm": "Android apps with Google services, through Firebase.",
+    "wns": "Windows apps.",
+    "people": "Sends to one person at a time, as an app of the company.",
+    "groups": "Sends to a group chat through a robot that was added to it."
+  },
+  "setting": {
+    "common": {
+      "endpoint": "API address"
+    },
+    "email": {
+      "addr": "Server and port",
+      "security": "Encryption",
+      "from": "Sender",
+      "username": "Account",
+      "password": "Password",
+      "timeout": "Time limit",
+      "local_name": "Host name"
+    },
+    "aliyun": {
+      "access_key_id": "AccessKey ID",
+      "access_key_secret": "AccessKey secret",
+      "sign_name": "Signature",
+      "region_id": "Region"
+    },
+    "tencent": {
+      "secret_id": "SecretId",
+      "secret_key": "SecretKey",
+      "sdk_app_id": "SDK AppID",
+      "sign_name": "Signature",
+      "region": "Region"
+    },
+    "twilio": {
+      "account_sid": "Account SID",
+      "username": "API key SID",
+      "password": "API key secret or auth token",
+      "from": "Sending number",
+      "messaging_service_sid": "Messaging service",
+      "status_callback": "Callback address",
+      "auth_token": "Auth token for callbacks"
+    },
+    "sms": {
+      "countries": "Countries and regions"
+    },
+    "apns": {
+      "team_id": "Team ID",
+      "key_id": "Key ID",
+      "topic": "Bundle ID",
+      "key": "Key",
+      "push_type": "Push type",
+      "token_refresh": "Token lifetime"
+    },
+    "fcm": {
+      "credentials": "Service account key",
+      "project_id": "Project ID",
+      "channel": "Android channel",
+      "validate_only": "Check only, deliver nothing"
+    },
+    "wns": {
+      "tenant_id": "Tenant ID",
+      "client_id": "Client ID",
+      "client_secret": "Client secret",
+      "token_url": "Token address",
+      "scope": "Scope"
+    },
+    "push": {
+      "ttl": "Kept for offline devices"
+    },
+    "webhook": {
+      "url": "Address",
+      "secret": "Signing secret",
+      "previous_secret": "Previous signing secret",
+      "events": "Events besides"
+    },
+    "wecom": {
+      "corp_id": "Company ID",
+      "agent_id": "AgentId",
+      "secret": "App secret"
+    },
+    "dingtalk": {
+      "client_id": "Client ID",
+      "client_secret": "Client secret",
+      "robot_code": "Robot code"
+    },
+    "feishu": {
+      "app_id": "App ID",
+      "app_secret": "App secret",
+      "endpoint": "API address",
+      "accounts_endpoint": "Accounts address"
+    },
+    "wechat": {
+      "app_id": "AppID",
+      "app_secret": "AppSecret"
+    },
+    "groups": {
+      "url": "Robot address",
+      "secret": "Signing secret"
+    }
+  },
+  "settingHint": {
+    "common": {
+      "endpoint": "Leave empty for the usual one."
+    },
+    "email": {
+      "addr": "587 for STARTTLS, 465 for TLS.",
+      "from": "A name and an address that the server lets you send from.",
+      "username": "Leave empty if the server asks for none.",
+      "password": "Many providers want an app password or an authorization code here, not the one you sign in with.",
+      "timeout": "For one message, 30 seconds unless set.",
+      "local_name": "What bell calls itself to the server (EHLO). Set it if the server refuses the usual one."
+    },
+    "aliyun": {
+      "access_key_id": "Of a RAM user that may only send texts.",
+      "sign_name": "An approved one, without the brackets.",
+      "region_id": "cn-hangzhou unless set."
+    },
+    "tencent": {
+      "sdk_app_id": "Of the application in the SMS console, not the account's APPID.",
+      "sign_name": "Needed for mainland China.",
+      "region": "ap-guangzhou unless set."
+    },
+    "twilio": {
+      "username": "Leave empty to sign in with the auth token.",
+      "from": "Fill in this or the messaging service.",
+      "messaging_service_sid": "Twilio then picks the number.",
+      "status_callback": "The public address of bell's /hooks/sms/twilio/<app>, for delivery reports. Empty, bell asks Twilio for them.",
+      "auth_token": "Needed with a callback address when you sign in with an API key."
+    },
+    "sms": {
+      "countries": "Calling codes that texts may go to. Empty is all."
+    },
+    "apns": {
+      "team_id": "Ten characters, under Membership in your Apple developer account.",
+      "key_id": "Of the APNs key.",
+      "key": "The whole content of the .p8 file.",
+      "push_type": "Fits the notification unless set.",
+      "token_refresh": "Between 20 and 59 minutes."
+    },
+    "fcm": {
+      "credentials": "The whole content of the JSON file from Firebase: Project settings, Service accounts.",
+      "project_id": "That of the key unless set.",
+      "channel": "The notification channel in the app."
+    },
+    "wns": {
+      "tenant_id": "Of the app registration in Microsoft Entra.",
+      "token_url": "Leave empty for the usual one."
+    },
+    "push": {
+      "ttl": "A day unless set."
+    },
+    "webhook": {
+      "url": "bell posts each notification here. It must be reachable from the internet.",
+      "secret": "Your endpoint checks the signature with it. Give it to the endpoint now: it is not shown again.",
+      "previous_secret": "Signs too while the endpoint moves to the new one. Remove it after.",
+      "events": "On top of the notifications of this channel."
+    },
+    "wecom": {
+      "corp_id": "Under My Company in the admin console.",
+      "agent_id": "Of the app that you made for this."
+    },
+    "dingtalk": {
+      "client_id": "Once called AppKey.",
+      "client_secret": "Once called AppSecret."
+    },
+    "feishu": {
+      "endpoint": "For Lark: https://open.larksuite.com. Empty is Feishu.",
+      "accounts_endpoint": "For Lark: https://accounts.larksuite.com."
+    },
+    "wechat": {
+      "app_id": "Of a verified service account with template messages."
+    },
+    "groups": {
+      "url": "Copied from the robot in the group.",
+      "secret": "Only if the robot's security settings ask for a signature."
+    }
+  },
+  "choice": {
+    "starttls": "STARTTLS",
+    "tls": "TLS",
+    "none": "None (not safe)",
+    "alert": "Alert",
+    "background": "Background",
+    "voip": "VoIP"
+  },
+  "webhookEvent": {
+    "inbox_created": "A new inbox item",
+    "inbox_updated": "An inbox item changed",
+    "inbox_read": "An inbox item was read",
+    "delivery_finished": "A delivery ended"
+  },
+  "mistake": {
+    "required": "Fill this in.",
+    "again": "The server changed. Enter this again.",
+    "pick": "Pick at least one.",
+    "groups": "Add at least one group.",
+    "one": "Fill in either the sending number or the messaging service.",
+    "both": "Fill in both addresses, or neither.",
+    "server": "Write it as host:port, such as smtp.example.com:587.",
+    "url": "Write a whole address that starts with https://.",
+    "number": "Write digits only.",
+    "phone": "Write it with + and the country code, such as +15005550006.",
+    "duration": "Write a time such as 30s, 5m or 24h."
+  },
+  "channelForm": {
+    "title": "Settings",
+    "hint": "They are checked before they are saved. Saving makes a new version, and any earlier one can be made live again.",
+    "save": "Save and use",
+    "first": "Set up and turn on",
+    "saved": "Saved. All of bell uses it within about a second.",
+    "discard": "Discard changes",
+    "more": "More settings",
+    "provider": "Provider",
+    "parts": "What to send to",
+    "kept": "Saved, {{hint}}",
+    "replace": "Replace",
+    "keep": "Keep the saved one",
+    "remove": "Remove",
+    "generate": "Generate",
+    "removed": "Will be removed when you save.",
+    "restore": "Undo",
+    "groupName": "Name of the group",
+    "groupHint": "Backends send to it by this name: lower-case letters, digits, dots, hyphens and underscores.",
+    "addGroup": "Add group",
+    "removeGroup": "Remove the group {{name}}",
+    "groupBad": "Use lower-case letters, digits, dots, hyphens and underscores.",
+    "groupTwice": "There is a group of this name.",
+    "changed": "Someone changed this channel after you opened it, so nothing was saved.",
+    "off": "The channel is turned off. Saving leaves it off.",
+    "automatic": "Automatic",
+    "optional": "optional"
+  },
+  "channelTest": {
+    "title": "Send a test on {{channel}}",
+    "hint": "Sends a real message with the saved settings, also while the channel is turned off. It counts towards the rate limits, and the audit log records it with the address masked.",
+    "unsaved": "Your unsaved changes are not used. Save first to test them.",
+    "toUser": "The user's ID at ward.",
+    "toPush": "The ID at ward of a user who signed in to the app on a device.",
+    "toInbox": "The user's ID at ward. The message stays in their inbox.",
+    "toWebhook": "A test event goes to the address in the settings.",
+    "template": "Provider's template",
+    "templateHint": "The ID or code of an approved template.",
+    "params": "Its parameters",
+    "paramsHint": "One a line, as name=value, in the order of the template.",
+    "failed": "The test was not sent."
+  },
+  "channelVersions": {
+    "title": "Versions",
+    "hint": "The last 10 are kept.",
+    "none": "No version yet.",
+    "by": "by {{name}}",
+    "import": "Moved here from the configuration file",
+    "see": "See what changes",
+    "rollback": "Use this version",
+    "rollbackTitle": "Go back to version {{version}}?",
+    "rollbackConfirm": "{{app}} sends with the settings and secrets of version {{version}} from now on.",
+    "rolledBack": "Version {{version}} is in use",
+    "same": "The settings are the same but for secrets."
+  },
+  "appSettings": {
+    "description": "What bell keeps of this app. Its name and icon come from ward.",
+    "status": "Notifications",
+    "statusHint": "An app that is turned off sends nothing: its keys and its users' tokens are refused, and what waits is skipped.",
+    "on": "On",
+    "off": "Turned off",
+    "turnOn": "Turn on",
+    "turnOff": "Turn off",
+    "turnOffTitle": "Turn off {{name}}?",
+    "turnedOn": "The app is on",
+    "turnedOff": "The app is off",
+    "language": "Default language",
+    "languageHint": "For users who chose none. Templates that are published from now on must be complete in it; those that are live stay as they are.",
+    "categories": "Categories",
+    "categoriesHint": "Users opt out by category. They cannot opt out of a required one, and quiet hours do not hold it back.",
+    "builtin": "comes with bell",
+    "required": "Required",
+    "newCategory": "New category",
+    "categoryName": "Name of the category",
+    "removeCategory": "Remove the category {{name}}",
+    "categoryBad": "Use lower-case letters, digits, dots, hyphens and underscores.",
+    "categoryTwice": "There is a category of this name.",
+    "limits": "Rate limits",
+    "limitsHint": "What is over a limit is not sent and shows as throttled.",
+    "noLimits": "No limits: everything is sent.",
+    "addLimit": "Add limit",
+    "removeLimit": "Remove limit {{n}}",
+    "per": "Counted per",
+    "perApp": "the whole app",
+    "perRecipient": "each recipient",
+    "most": "At most",
+    "within": "Within",
+    "limitBad": "Give a whole number from 1 on.",
+    "wardKey": "ward key",
+    "wardKeyHint": "A secret key (sk_) of this app at ward. bell looks up users' addresses and devices with it. Without it, email, texts and push go only to addresses that the backend names.",
+    "wardKeySaved": "Saved, {{hint}}",
+    "wardKeyNone": "Not set",
+    "wardKeySet": "Set key",
+    "wardKeyReplace": "Replace",
+    "wardKeyRemove": "Remove",
+    "wardKeyRemoveConfirm": "bell can no longer look up the users of {{name}}: email, texts and push go only to addresses that the backend names.",
+    "wardKeyLabel": "Secret key",
+    "wardKeyChecked": "bell asks ward whether it is this app's before saving it.",
+    "keys": "Keys for backends",
+    "keysHint": "Backends of the app call bell with a bk_ key. bell stores only a digest of it.",
+    "newKey": "New key",
+    "noKeys": "No keys yet. Backends cannot send until there is one.",
+    "keyName": "Name",
+    "keyNameHint": "What uses it, such as shop-api.",
+    "keyAdmin": "May edit templates",
+    "keyAdminHint": "For tools that publish templates. It cannot change channels.",
+    "keyMade": "The key {{name}} is ready",
+    "keyMadeHint": "Give it to the backend as its key for bell.",
+    "revoke": "Revoke",
+    "revokeConfirm": "Whatever uses {{name}} can no longer call bell within about a second.",
+    "revoked": "The key was revoked",
+    "createdBy": "Created",
+    "imported": "from the configuration file",
+    "delete": "Delete app",
+    "deleteHint": "Only an app that was never used can be deleted. Turn off any other.",
+    "deleteTitle": "Delete {{name}} from bell?",
+    "deleteConfirm": "Its keys, channels and templates in bell go too. The app at ward stays.",
+    "deleted": "The app was deleted",
+    "add": "Add app",
+    "addHint": "bell then serves this app of ward, with its inbox on. Its name and icon come from ward.",
+    "id": "App ID",
+    "idHint": "Copy it from the app's page at ward.",
+    "none": "bell serves no app yet",
+    "noneHint": "Add the first app of ward that should send notifications.",
+    "noneViewer": "An administrator can add the first one."
   }
 }

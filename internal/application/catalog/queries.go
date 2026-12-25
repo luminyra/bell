@@ -176,7 +176,7 @@ func (s *Service) previewTemplate(ctx context.Context, q PreviewTemplate) (Previ
 		}
 		content = t.Content
 	}
-	r, problems := s.Files.Compile(q.Name, content)
+	r, problems := s.compile(q.App, q.Name, content)
 	var out Preview
 	for _, p := range problems {
 		out.Problems = append(out.Problems, p.Error())
@@ -241,7 +241,7 @@ func (s *Service) Compiled(ctx context.Context, app, name string, version int, r
 	if t.Revision != revision {
 		return templates.Resolved{}, notify.ErrTemplateChanged
 	}
-	r, problems := s.Files.Compile(name, t.Content)
+	r, problems := s.compile(app, name, t.Content)
 	if r.Set == nil {
 		return r, unpublishable(problems)
 	}

@@ -43,7 +43,7 @@ interface Row {
 }
 
 // Templates lists what words an app's notifications: its templates in the
-// database, and those of the configuration.
+// database, and those that come with bell.
 export function Templates() {
   const { t } = useTranslation();
   const { me } = useSession();

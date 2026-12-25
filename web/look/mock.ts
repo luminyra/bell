@@ -1,18 +1,18 @@
 import type { Connect, Plugin } from "vite";
 
-import type { App, AuditEvent, Channel, ChannelStatus, ConfiguredTemplate, Delivery, NotificationView, Overview, Preferences, Template, TemplateContent } from "../src/lib/api.ts";
+import type { App, AppSettings, AuditEvent, Channel, ChannelSettings, ChannelStatus, ChannelVersion, ConfiguredTemplate, Delivery, NotificationView, Overview, Preferences, Template, TemplateContent } from "../src/lib/api.ts";
 
 // mock answers as bell's admin API does, with made-up data, for looking at
 // the console without a bell or a ward. Changes are accepted and forgotten.
 // The cookie "look" shows the console's other states: empty, error, slow,
-// denied, viewer, who may only read, or fresh, a bell just installed whose
-// app has no email channel.
+// denied, viewer, who may only read, fresh, a bell just installed whose app
+// has no email channel, or none, one that serves no app yet.
 
 const start = Date.now();
 const hour = 3_600_000;
 const at = (hours: number) => new Date(start - hours * hour).toISOString();
 
-const categories = [{ name: "security", required: true }, { name: "billing" }, { name: "orders" }, { name: "digest" }];
+const categories = [{ name: "security", required: true, builtin: true }, { name: "billing", builtin: true }, { name: "approvals", builtin: true }, { name: "digest" }, { name: "orders" }];
 // ward's word on its apps: the first has an icon, and that of the second
 // cannot be had.
 const shop = "01a2a202-8d43-7a49-bd6d-8588e016ad4d";
@@ -21,8 +21,8 @@ const wardApps = (url: URL) => ({ apps: [{ app_id: shop, name: "山隅书店" },
 const wardIcon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#0f766e"/><path d="M12 20l18 5v24l-18-5zM52 20l-18 5v24l18-5z" fill="#fff"/></svg>';
 
 const apps: App[] = [
-  { appId: shop, name: "山隅书店", defaultLocale: "zh-CN", categories },
-  { appId: notes, name: "Fieldnotes", defaultLocale: "en", categories },
+  { appId: shop, name: "山隅书店", defaultLocale: "zh-CN", categories, enabled: true },
+  { appId: notes, name: "Fieldnotes", defaultLocale: "en", categories, enabled: true },
 ];
 
 const text = (locale: string, channel: Channel, title: string, body: string) => (channel === "CHANNEL_EMAIL" ? { locale, channel, subject: title, text: body } : channel === "CHANNEL_SMS" ? { locale, channel, text: `${title}：${body}` } : { locale, channel, title, body });
@@ -130,20 +130,44 @@ function channelsOf(app: string): ChannelStatus[] {
   const list = deliveriesOf(app, at(168));
   return every.map((channel): ChannelStatus => {
     const mine = list.filter((x) => x.d.channel === channel).map((x) => x.d);
-    const setup = channel === "CHANNEL_WEBHOOK" && app === shop ? "CHANNEL_SETUP_DISABLED" : channel === "CHANNEL_INBOX" || channel === "CHANNEL_PUSH" || channel === "CHANNEL_SMS" || (channel === "CHANNEL_EMAIL" && app === shop) ? "CHANNEL_SETUP_ON" : "CHANNEL_SETUP_ABSENT";
+    const setup = channel === "CHANNEL_WEBHOOK" && app === shop ? "CHANNEL_SETUP_DISABLED" : channel === "CHANNEL_FEISHU" && app === shop ? "CHANNEL_SETUP_ON" : channel === "CHANNEL_INBOX" || channel === "CHANNEL_PUSH" || channel === "CHANNEL_SMS" || (channel === "CHANNEL_EMAIL" && app === shop) ? "CHANNEL_SETUP_ON" : "CHANNEL_SETUP_ABSENT";
     const failed = mine.filter((d) => d.state === "DELIVERY_STATE_FAILED");
     return {
       channel, setup, sent: String(mine.filter(sent).length), failed: String(failed.length), pending: String(mine.filter((d) => d.state === "DELIVERY_STATE_PENDING").length),
       ...(setup !== "CHANNEL_SETUP_ABSENT" && {
-        providers: channel === "CHANNEL_SMS" ? ["aliyun"] : channel === "CHANNEL_PUSH" ? ["apns", "fcm"] : undefined,
+        version: setUp[channel]?.version, updateTime: setUp[channel]?.updateTime, groups: channel === "CHANNEL_FEISHU" ? ["ops"] : undefined,
+        ...(channel === "CHANNEL_PUSH" && app === shop && { problem: setUp.CHANNEL_PUSH!.problem, versionInUse: 1 }),
+        providers: channel === "CHANNEL_EMAIL" ? ["smtp"] : channel === "CHANNEL_SMS" ? ["aliyun"] : channel === "CHANNEL_PUSH" ? ["apns", "fcm"] : undefined,
         sender: channel === "CHANNEL_EMAIL" ? "山隅书店 <noreply@example.com>" : channel === "CHANNEL_SMS" ? "山隅书店" : channel === "CHANNEL_WEBHOOK" ? "hooks.example.com" : undefined,
         countries: channel === "CHANNEL_SMS" ? ["+86"] : undefined,
         limits: channel === "CHANNEL_SMS" ? [{ per: "recipient", limit: 5, windowSeconds: "3600" }] : undefined,
       }),
-      lastSentTime: mine.find(sent)?.updateTime, lastFailedTime: failed[0]?.updateTime, lastFailure: failed[0]?.reason,
+      lastSentTime: mine.find(sent)?.updateTime, lastFailedTime: failed[0]?.updateTime, lastFailure: failed[0]?.reason, lastError: failed[0]?.error,
     };
   });
 }
+
+// How the shop's channels are set up. Push has settings that cannot be opened,
+// so that the version before them sends.
+const ago = (days: number) => at(days * 24);
+const setUp: Partial<Record<Channel, ChannelSettings>> = {
+  CHANNEL_INBOX: { channel: "CHANNEL_INBOX", enabled: true, revision: "1", version: 1, latestVersion: 1, createTime: ago(80), updateTime: ago(80) },
+  CHANNEL_EMAIL: { channel: "CHANNEL_EMAIL", enabled: true, revision: "4", version: 3, latestVersion: 3, settings: { addr: "smtp.example.com:587", security: "starttls", from: "山隅书店 <noreply@example.com>", username: "noreply@example.com" }, secretHints: { password: "••••tery" }, createTime: ago(80), updateTime: ago(3) },
+  CHANNEL_SMS: { channel: "CHANNEL_SMS", enabled: true, revision: "2", version: 1, latestVersion: 1, settings: { "aliyun.access_key_id": "LTAI5tExample", "aliyun.sign_name": "山隅书店", countries: "+86" }, secretHints: { "aliyun.access_key_secret": "••••9fQ2" }, createTime: ago(60), updateTime: ago(60) },
+  CHANNEL_PUSH: { channel: "CHANNEL_PUSH", enabled: true, revision: "3", version: 2, latestVersion: 2, settings: { "apns.team_id": "ABCDE12345", "apns.key_id": "XYZ9876543", "apns.topic": "com.example.shop" }, secretHints: { "apns.key": "••••", "fcm.credentials": "••••" }, problem: "The stored secrets cannot be opened with the keys of [secrets] in bell's configuration.", createTime: ago(50), updateTime: ago(1) },
+  CHANNEL_WEBHOOK: { channel: "CHANNEL_WEBHOOK", enabled: false, revision: "2", version: 1, latestVersion: 1, settings: { events: "inbox.*" }, secretHints: { url: "https://hooks.example.com/…", secret: "••••Zk4=" }, createTime: ago(20), updateTime: ago(9) },
+  CHANNEL_FEISHU: { channel: "CHANNEL_FEISHU", enabled: true, revision: "1", version: 1, latestVersion: 1, secretHints: { "groups.ops.url": "https://open.feishu.cn/…", "groups.ops.secret": "••••" }, createTime: ago(12), updateTime: ago(12) },
+};
+const versions = (c: ChannelSettings): ChannelVersion[] =>
+  Array.from({ length: c.latestVersion ?? 1 }, (_, i) => {
+    const version = (c.latestVersion ?? 1) - i;
+    return { version, live: version === c.version, settings: version === c.version ? c.settings : { ...c.settings, ...(c.settings?.addr && { addr: "mail.old.example.com:465", security: "tls" }) }, secretHints: version === c.version ? c.secretHints : { ...c.secretHints, ...(c.secretHints?.password && { password: "••••orse" }) }, createTime: ago(3 + i * 30), createdBy: version === 1 ? "import" : i ? "usr_tomas" : "usr_linxia" };
+  });
+const keys = [
+  { keyId: "k1", name: "shop-api", hint: "bk_••••cdef", createTime: ago(80), createdBy: "import" },
+  { keyId: "k2", name: "template-publisher", hint: "bk_••••71aa", admin: true, createTime: ago(14), createdBy: "usr_linxia" },
+];
+const appSettings = (a: App): AppSettings => ({ app: a, revision: "5", categories: [{ name: "digest" }, { name: "orders" }], limits: a.appId === shop ? [{ channel: "CHANNEL_SMS", per: "recipient", limit: 5, windowSeconds: "3600" }] : [], wardKeyHint: a.appId === shop ? "••••8d1c" : "", createTime: ago(80), updateTime: ago(3) });
 
 function overview(app: string, hours: number): Overview {
   const since = at(hours);
@@ -163,6 +187,8 @@ function overview(app: string, hours: number): Overview {
 
 const preferences: Preferences = { locale: "zh-CN", timeZone: "Asia/Shanghai", quietHours: { start: "22:00", end: "07:00" }, optOuts: [{ category: "digest" }, { category: "orders", channel: "CHANNEL_SMS" }, { category: "security", channel: "CHANNEL_EMAIL" }] };
 const audit: AuditEvent[] = [
+  { id: "a0", appId: shop, time: at(1), actorKind: "user", actorId: "usr_linxia", action: "channel.update", resourceType: "channel", resourceId: "email", outcome: "success", attributes: { version: "3", fields: "addr, password" }, clientIp: "203.0.113.8" },
+  { id: "a4", appId: shop, time: at(1.5), actorKind: "user", actorId: "usr_linxia", action: "key.create", resourceType: "key", resourceId: "k2", outcome: "success", attributes: { name: "template-publisher", admin: "true" } },
   { id: "a1", appId: shop, time: at(2), actorKind: "user", actorId: "usr_linxia", action: "delivery.resend", resourceType: "notification", resourceId: story.notification.id, outcome: "success", clientIp: "203.0.113.8" },
   { id: "a2", appId: shop, time: at(5), actorKind: "user", actorId: "usr_linxia", action: "template.test", resourceType: "template", resourceId: "stock.back", outcome: "failed", reason: "smtp: 535 5.7.8 Authentication failed", attributes: { channel: "email", address: "l***@example.com" } },
   { id: "a3", appId: shop, time: at(52), actorKind: "user", actorId: "usr_tomas", action: "template.publish", resourceType: "template", resourceId: "order.shipped", outcome: "success", attributes: { version: "3", previous: "2" } },
@@ -170,13 +196,13 @@ const audit: AuditEvent[] = [
 
 type Body = Record<string, string | number | undefined>;
 
-function answer(path: string, q: URLSearchParams, body: Body, fresh: boolean): unknown {
+function answer(path: string, q: URLSearchParams, body: Body, fresh: boolean, method = "GET"): unknown {
   const p = decodeURIComponent(path).replace(/^\/v1\/admin\//, "");
   const served = fresh ? apps.slice(0, 1) : apps;
   if (p === "operator") return { userId: "usr_linxia", name: "林夏", admin: true };
   if (p === "apps") return { apps: served };
   if (p === "overview") return fresh ? { since: at(Number(q.get("hours"))) } : overview(q.get("appId") ?? "", Number(q.get("hours") ?? 24));
-  if (p === "configuredTemplates") return { templates: configured };
+  if (p === "builtinTemplates") return { templates: configured };
   if (p === "audit") return { events: fresh ? [] : audit.filter((e) => [["appId", e.appId], ["actorId", e.actorId], ["action", e.action], ["resourceId", e.resourceId]].every(([k, v]) => !q.get(k!) || q.get(k!) === v)) };
   if (p === "notifications:search") {
     const size = Number(body.pageSize ?? 20), skip = Number(body.pageToken || 0);
@@ -184,9 +210,18 @@ function answer(path: string, q: URLSearchParams, body: Body, fresh: boolean): u
     return { notifications: found.slice(skip, skip + size).map((v) => ({ ...v, notification: { ...v.notification, data: undefined } })), nextPageToken: found.length > skip + size ? String(skip + size) : "" };
   }
   if (p.startsWith("notifications/")) return all.find((v) => p.endsWith(v.notification.id));
-  const [, app, rest] = /^apps\/([^/]+)\/(.*)$/.exec(p) ?? [];
+  const [, app, slash, rest] = /^apps\/([^/:]+)(\/?)(.*)$/.exec(p) ?? [];
   if (!served.some((a) => a.appId === app)) return undefined;
+  if (!slash && !rest) return appSettings(served.find((a) => a.appId === app)!);
   if (rest === "channels") return { channels: fresh ? channelsOf(notes).map((c) => ({ channel: c.channel, setup: c.channel === "CHANNEL_INBOX" ? "CHANNEL_SETUP_ON" : "CHANNEL_SETUP_ABSENT" })) : channelsOf(app) };
+  if (rest === "keys") return method === "POST" ? { key: keys[0], secret: "bk_look0123456789abcdef0123456789abcdef" } : { keys: fresh ? [] : keys };
+  if (rest.startsWith("channels/") || rest === ":setWardKey" || rest.startsWith("keys/")) {
+    const [, name = "", tail = ""] = /^channels\/(\w+)(.*)$/.exec(rest) ?? [];
+    const one = app === shop && !fresh ? setUp[name as Channel] : name === "CHANNEL_INBOX" ? setUp.CHANNEL_INBOX : undefined;
+    if (tail === ":test") return { state: "TEST_STATE_FAILED", error: "smtp: 535 5.7.8 Authentication failed" };
+    if (tail === "/versions") return { versions: one ? versions(one) : [] };
+    return method === "GET" ? one : {};
+  }
   if (/^users\/.*\/preferences$/.test(rest)) return rest.includes("usr_none") || fresh ? {} : preferences;
   if (rest === "templates") return { templates: app === shop && !fresh ? own.map((x) => ({ ...x, problems: undefined })) : [] };
   const [, name, tail] = /^templates\/([^/:]+)(.*)$/.exec(rest) ?? [];
@@ -203,7 +238,7 @@ function answer(path: string, q: URLSearchParams, body: Body, fresh: boolean): u
 }
 
 // empty is what a bell answers whose app has sent nothing.
-const empty = (v: object): object => ("since" in v ? { since: (v as Overview).since } : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, Array.isArray(x) && k !== "apps" && k !== "channels" ? [] : x])));
+const empty = (v: object): object => ("since" in v ? { since: (v as Overview).since } : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, Array.isArray(x) && k !== "apps" && k !== "channels" && k !== "categories" ? [] : x])));
 
 const b64 = (v: object) => Buffer.from(JSON.stringify(v)).toString("base64url");
 
@@ -242,8 +277,9 @@ export function mock(): Plugin {
     const gate = rest.endsWith("/operator") || rest.endsWith("/apps");
     if (state === "slow" && !gate) return;
     if (state === "error" && !gate) return json({ title: "Internal Server Error", detail: "pq: connection refused" }, 500);
-    const found = answer(rest, url.searchParams, sentBody ? (JSON.parse(sentBody) as Body) : {}, state === "fresh");
-    if (found === undefined) return json({ type: "BELL_NOT_FOUND", detail: "not found" }, 404);
+    const found = answer(rest, url.searchParams, sentBody ? (JSON.parse(sentBody) as Body) : {}, state === "fresh", req.method);
+    if (found === undefined) return json(/channels\/\w+$/.test(rest) ? { type: "BELL_UNKNOWN_CHANNEL", detail: "The app has not set up that channel." } : { type: "BELL_NOT_FOUND", detail: "not found" }, 404);
+    if (state === "none" && rest.endsWith("/apps")) return json({ apps: [] });
     json(rest.endsWith("/operator") && state === "viewer" ? { ...(found as object), admin: false } : state === "empty" ? empty(found as object) : found);
   };
   return {

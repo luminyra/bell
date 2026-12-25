@@ -19,9 +19,9 @@ type Reporter interface {
 // POST .../hooks/sms/twilio/{app}.
 type TwilioReports struct {
 	Reporter Reporter
-	// Apps maps each app whose Twilio account posts reports to its callback
-	// URL and the auth token that signs them.
-	Apps   map[string]TwilioApp
+	// App returns the callback URL of an app and the auth token that signs
+	// its reports, and false for one whose Twilio account posts none.
+	App    func(id string) (TwilioApp, bool)
 	Logger *slog.Logger
 }
 
@@ -37,7 +37,7 @@ type TwilioApp struct {
 // 204 otherwise.
 func (h *TwilioReports) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	app := r.PathValue("app")
-	cfg, ok := h.Apps[app]
+	cfg, ok := h.App(app)
 	if !ok {
 		http.NotFound(w, r)
 		return

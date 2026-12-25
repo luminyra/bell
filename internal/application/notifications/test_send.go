@@ -23,37 +23,60 @@ type Test struct {
 	Data    map[string]string
 }
 
-// CheckTest reports what keeps t from being sent, as an error matching
-// notify.ErrInvalid: an address that is none of the channel, a channel that
-// the template does not go to or the app has not set up, or a number whose
-// country the app sends no texts to.
-func (s *Service) CheckTest(t Test) error {
-	switch t.Channel {
+// CheckAddress reports whether address is one of c, as an error matching
+// notify.ErrInvalid.
+func CheckAddress(c notify.Channel, address string) error {
+	switch c {
 	case notify.Email:
-		if !validEmail(t.Address) {
+		if !validEmail(address) {
 			return notify.Invalid("address", "The email address is invalid.")
 		}
 	case notify.SMS:
-		if !phone.MatchString(t.Address) {
+		if !phone.MatchString(address) {
 			return notify.Invalid("address", "The phone number must be in E.164 form, such as +8613800138000.")
 		}
 	case notify.WeCom, notify.DingTalk, notify.Feishu, notify.WeChat:
-		if to := notify.ChatAt(t.Address); to.Group == "" && !chatID.MatchString(to.ID) {
+		if to := notify.ChatAt(address); to.Group == "" && !chatID.MatchString(to.ID) {
 			return notify.Invalid("address", "Name a person's ID on the platform, or group: and the name of a group.")
 		}
-	default:
-		return notify.Invalid("channel", "Tests go by email, SMS and the chat channels.")
+	case notify.Push, notify.Inbox:
+		if address == "" || len(address) > MaxUserID {
+			return notify.Invalid("address", "Name a user of the app by their ID.")
+		}
 	}
-	app := s.Apps[t.App]
+	return nil
+}
+
+// Takes reports whether a can send to address on c, as an error matching
+// notify.ErrInvalid: the channel is not set up, or not for people or not for
+// that group, or the app sends no texts to the country of the number.
+func (a App) Takes(c notify.Channel, address string) error {
 	switch {
-	case !slices.Contains(t.Template.Reachable(t.Template.Template), t.Channel):
-		return notify.Invalid("channel", "The template does not go to that channel.")
-	case !app.has(t.Channel):
+	case !a.has(c):
 		return notify.Invalid("channel", "The app has not set up that channel.")
-	case t.Channel.Chat() && !app.Chats[t.Channel].reaches(notify.ChatAt(t.Address)):
+	case c.Chat() && !a.Chats[c].reaches(notify.ChatAt(address)):
 		return notify.Invalid("address", "The app has not set up that channel for people, or has no group robot of that name.")
-	case t.Channel == notify.SMS && !app.texts(t.Address):
+	case c == notify.SMS && !a.texts(address):
 		return notify.Invalid("address", "The app sends no texts to that country.")
+	}
+	return nil
+}
+
+// CheckTest reports what keeps t from being sent, as an error matching
+// notify.ErrInvalid: an address that is none of the channel, a channel that
+// the template does not go to, or one that the app cannot send to the address.
+func (s *Service) CheckTest(t Test) error {
+	if t.Channel != notify.Email && t.Channel != notify.SMS && !t.Channel.Chat() {
+		return notify.Invalid("channel", "Tests of a template go by email, SMS and the chat channels.")
+	}
+	if err := CheckAddress(t.Channel, t.Address); err != nil {
+		return err
+	}
+	if !slices.Contains(t.Template.Reachable(t.Template.Template), t.Channel) {
+		return notify.Invalid("channel", "The template does not go to that channel.")
+	}
+	if err := s.app(t.App).Takes(t.Channel, t.Address); err != nil {
+		return err
 	}
 	return CheckData(t.Data)
 }
@@ -67,7 +90,7 @@ func (s *Service) SendTest(ctx context.Context, t Test) (string, error) {
 	}
 	n := notify.Notification{ID: t.ID, App: t.App, Template: t.Template.Template.Name, Data: t.Data}
 	r := t.Template
-	content, err := r.Render(r.Locale(t.Locale, s.Apps[t.App].DefaultLocale), r.Template, t.Channel, cloneData(n))
+	content, err := r.Render(r.Locale(t.Locale, s.app(t.App).DefaultLocale), r.Template, t.Channel, cloneData(n))
 	if err != nil {
 		return "", err
 	}

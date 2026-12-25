@@ -10,8 +10,10 @@ import (
 	"github.com/luminyra/bell/internal/adapter/ward/wardtest"
 	"github.com/luminyra/bell/internal/application/notifications"
 	"github.com/luminyra/trans/rpc"
-	wardsdk "github.com/luminyra/ward/sdk"
 )
+
+// keys are those of the apps: blog has none.
+func keys(app string) (string, error) { return map[string]string{"shop": "sk_shop"}[app], nil }
 
 // TestWeChatOpenID checks that a user's openid is the one that ward has for
 // the account asked about, and that a user without one has none.
@@ -19,7 +21,7 @@ func TestWeChatOpenID(t *testing.T) {
 	fake := wardtest.Start(t, map[string]string{"sk_shop": "shop"})
 	fake.SetUser("shop", "alice", wardtest.User{OpenIDs: map[string]string{"wx-pay": "o-other", "wx-account": "o-alice"}})
 	fake.SetUser("shop", "bob", wardtest.User{})
-	c, err := ward.Dial(wardsdk.ClientConfig{Address: fake.Addr, SecretKeys: map[string]string{"shop": "sk_shop"}, Insecure: true}, rpc.ClientOptions{}, 5*time.Second)
+	c, err := ward.Dial(fake.Addr, true, rpc.ClientOptions{}, keys, 5*time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +52,7 @@ func TestCredentialAdmins(t *testing.T) {
 	fake.SetOrganization("shop", "org", wardtest.Member{UserID: "ann", Roles: admin}, wardtest.Member{UserID: "bob", Roles: []string{"builder"}},
 		wardtest.Member{UserID: "bot", Roles: admin}, wardtest.Member{UserID: "cat"}, wardtest.Member{UserID: "dan", Roles: admin})
 	fake.SetOrganization("shop", "empty")
-	c, err := ward.Dial(wardsdk.ClientConfig{Address: fake.Addr, SecretKeys: map[string]string{"shop": "sk_shop"}, Insecure: true}, rpc.ClientOptions{}, 5*time.Second)
+	c, err := ward.Dial(fake.Addr, true, rpc.ClientOptions{}, keys, 5*time.Second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +98,7 @@ func TestUnanswered(t *testing.T) {
 	fake := wardtest.Start(t, map[string]string{"sk_shop": "shop"})
 	fake.SetOrganization("shop", "org")
 	calls := func(key string) map[string]error {
-		c, err := ward.Dial(wardsdk.ClientConfig{Address: fake.Addr, SecretKeys: map[string]string{"shop": key}, Insecure: true}, rpc.ClientOptions{}, 5*time.Second)
+		c, err := ward.Dial(fake.Addr, true, rpc.ClientOptions{}, func(string) (string, error) { return key, nil }, 5*time.Second)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -8,9 +8,15 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- Apps and their channels are set up in the console, while bell runs: email, the three SMS providers, push, WeCom, DingTalk, Feishu, WeChat, webhooks and the inbox. A save is checked, in use on every replica within about a second, and one of the last 10 versions can be made live again. A channel can be turned off, deleted and tested with a real message. An app's default language, categories, limits, ward key and backend keys are on its settings page; a new key is shown once. Every change is in the audit log, by the names of the fields.
+- The secrets of channels and the apps' ward keys are sealed in the database with the key of `[secrets]`, which `bell keygen` makes. They can be replaced but not read back, and a secret must be entered again when the server that it is sent to changes. A new key seals everything again at the start.
+- Each replica sends with a copy of the settings in memory. While they cannot be read, or when those of one channel cannot be used, the ones from before stay in use, and the console says why.
+- `bell import OLD.toml [-yes]` moves the apps, keys, channels, limits and templates of an earlier configuration file into the database, once.
+- The console has a page for each channel, a page for the settings of an app, and "Add app". Channels show their success rate and last error.
+- `AdminService` has the methods for apps, keys and channels, and the reasons `BELL_APP_EXISTS`, `BELL_APP_IN_USE`, `BELL_UNKNOWN_CHANNEL`, `BELL_UNKNOWN_KEY`, `BELL_SETTINGS_CHANGED`, `BELL_INTERNAL_ADDRESS`, `BELL_WARD_UNAVAILABLE` and `BELL_BUSY`.
 - `Events.AppID` of the SDK: a receiver that serves one app names it, and events of any other are logged and dropped.
 - bell deletes what it has of a user or a machine that ward deletes: notifications with their deliveries, inbox items, preferences, and events and webhooks that wait. Whatever comes for them later is refused with `BELL_USER_DELETED`. Turn on `[ward.events]`, over NATS JetStream, or `[ward.webhook]`, on the internal listener; without either bell warns at startup. It needs a ward whose events are on their app's subject, `ward.events.<app>.<type>`. A notification to an address alone names no user and is deleted when `retention.notifications` ends, 30 days by default. The README lists all that bell stores of a user and what becomes of it.
-- The console names an app, and shows its icon, as [ward](https://github.com/luminyra/ward) does. It reads them from the browser, at ward's public `/oauth2/apps`, and keeps them for a minute; while ward is out of reach, or is one without icons, the name in bell's configuration and its letters stand there as before. Notifications go on with the configured name. The console's `Content-Security-Policy` needs ward's origin in `img-src`, beside `connect-src`; the nginx image does that by itself.
+- The console names an app, and shows its icon, as [ward](https://github.com/luminyra/ward) does. It reads them from the browser, at ward's public `/oauth2/apps`, and keeps them for a minute; while ward is out of reach, or is one without icons, its letters stand there. Notifications name it as ward does, too. The console's `Content-Security-Policy` needs ward's origin in `img-src`, beside `connect-src`; the nginx image does that by itself.
 - `bell user delete APP [ID...] [-yes]` finds the users and machines whom ward deleted without bell hearing of it, and with `-yes` deletes what bell has of them. It needs the app's `secret_key`.
 - Notices of coffer's approvals, with `[coffer]` (off by default): to those who may approve, whom bell asks ward for with the app's `secret_key`, once more before each delivery, and of the outcome to the person whose agent asked. In English and Simplified Chinese, by email, push and the inbox, in the category `approvals`.
 - Inbox items have `expireTime`, `closeTime` and `outcome`. What asks for an approval changes its words once that is settled, and the event `inbox.updated` says so; the sdk receives it with `InboxUpdated`. Every `coffer.check_every`, a minute by default, bell also closes requests whose time is over and no event said so, and those of people who may no longer decide.
@@ -24,6 +30,74 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Breaking:** `[[apps]]`, `[templates]`, `limits` and `webhooks.allow_private_networks` are gone from the configuration, and bell does not start with them. `[secrets]` is new and required. What an app is called comes from ward's public endpoint `/oauth2/apps`: replace ward first, as bell shows the ID, and adds no app, with a ward that does not have it. To upgrade, stop bell, back up the database and the configuration, run the SQL below in one transaction, write the new configuration, and run `bell import old.toml -config bell.toml`, first as it is, then with `-yes`. Going back takes the backup of both.
+
+  ```sql
+  CREATE TABLE apps (
+  	app_id        TEXT        PRIMARY KEY,
+  	enabled       BOOLEAN     NOT NULL DEFAULT true,
+  	settings      JSONB       NOT NULL DEFAULT '{}',
+  	ward_key      TEXT        NOT NULL DEFAULT '',
+  	ward_key_hint TEXT        NOT NULL DEFAULT '',
+  	revision      BIGINT      NOT NULL DEFAULT 1,
+  	created_at    TIMESTAMPTZ NOT NULL,
+  	updated_at    TIMESTAMPTZ NOT NULL
+  );
+
+  CREATE TABLE app_keys (
+  	id         TEXT        PRIMARY KEY,
+  	app_id     TEXT        NOT NULL REFERENCES apps (app_id) ON DELETE CASCADE,
+  	name       TEXT        NOT NULL,
+  	digest     TEXT        NOT NULL UNIQUE,
+  	hint       TEXT        NOT NULL,
+  	admin      BOOLEAN     NOT NULL DEFAULT false,
+  	created_at TIMESTAMPTZ NOT NULL,
+  	created_by TEXT        NOT NULL DEFAULT ''
+  );
+
+  CREATE INDEX app_keys_app ON app_keys (app_id, created_at, id);
+
+  CREATE TABLE channels (
+  	app_id     TEXT        NOT NULL REFERENCES apps (app_id) ON DELETE CASCADE,
+  	channel    TEXT        NOT NULL,
+  	enabled    BOOLEAN     NOT NULL,
+  	live       INTEGER     NOT NULL,
+  	latest     INTEGER     NOT NULL,
+  	revision   BIGINT      NOT NULL DEFAULT 1,
+  	created_at TIMESTAMPTZ NOT NULL,
+  	updated_at TIMESTAMPTZ NOT NULL,
+  	PRIMARY KEY (app_id, channel)
+  );
+
+  CREATE TABLE channel_versions (
+  	app_id     TEXT        NOT NULL,
+  	channel    TEXT        NOT NULL,
+  	version    INTEGER     NOT NULL,
+  	settings   JSONB       NOT NULL DEFAULT '{}',
+  	secrets    TEXT        NOT NULL DEFAULT '',
+  	hints      JSONB       NOT NULL DEFAULT '{}',
+  	created_at TIMESTAMPTZ NOT NULL,
+  	created_by TEXT        NOT NULL DEFAULT '',
+  	PRIMARY KEY (app_id, channel, version),
+  	FOREIGN KEY (app_id, channel) REFERENCES channels (app_id, channel) ON DELETE CASCADE
+  );
+
+  CREATE TABLE settings_revision (
+  	id       BOOLEAN PRIMARY KEY DEFAULT true CHECK (id),
+  	revision BIGINT  NOT NULL
+  );
+
+  INSERT INTO settings_revision (revision) VALUES (1);
+
+  ALTER TABLE template_versions ADD COLUMN locale TEXT NOT NULL DEFAULT 'en';
+
+  UPDATE cask_migrations SET checksum = '4b889a942c6f34646e39aa81d4dff55727b8fc8ed99947956ff6c2cd48cbb8ca' WHERE version = 1;
+  ```
+- **Breaking:** channels connect only to public addresses, email, SMS, push and chat too, not webhooks alone. List the network of a mail server of your own in `channels.allow_networks`.
+- **Breaking:** templates of an app's own are in the database alone. Those that came from the configuration are imported as version 1. The ones that come with bell stay in the program; `ListConfiguredTemplates` is `ListBuiltinTemplates` now, at `/v1/admin/builtinTemplates`.
+- A template version keeps the default language that its app had when it was published.
+- A webhook has one signing secret and one before it, in place of a list.
+- `AdminService` takes a few calls at a time, so that the console cannot use up the database connections that sending needs.
 - **Breaking:** `0001_init.sql` changes in place: `notifications` gains `thread`, `thread_at` and `organization_id`, `inbox_items` gains `expires_at`, `closed_at` and `outcome`, and `closed_threads` and `deleted_users` are new. A database made by an earlier version fails cask's checksum check. Use a new one, or stop bell, back the database up and run this in one transaction:
 
   ```sql
@@ -70,6 +144,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - The console takes over a language and a scheme from its address only when they come with the answer to its own sign-in.
 - What the console says about a sign-in at ward that failed is in the language of the page.
+- After a restart of PostgreSQL the first requests no longer fail with an internal error: bell does not use a pooled connection that the server has closed, with the driver of `cask/postgres`, and begins a transaction again when its connection is lost meanwhile.
 
 ## [0.11.0] - 2026-12-23
 

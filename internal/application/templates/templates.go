@@ -1,6 +1,6 @@
-// Package templates words notifications: it holds the templates of bell's
-// configuration and their texts, one glot locale file per language, and
-// renders a template's parts for a channel in the recipient's language.
+// Package templates words notifications: it holds templates, those built into
+// bell and those of apps, with their texts in glot's locales, and renders a
+// template's parts for a channel in the recipient's language.
 package templates
 
 import (
@@ -97,6 +97,12 @@ var (
 	// Security is the category of WardCode and WardNotice.
 	Security = Category{Name: "security", Required: true}
 
+	// ChannelTest words the message with which an operator tests a channel.
+	// No opt-out or quiet hours hold it back.
+	ChannelTest = Template{Name: "bell.test", Category: "security", Channels: []notify.Channel{
+		notify.Email, notify.SMS, notify.Push, notify.Inbox, notify.Webhook, notify.WeCom, notify.DingTalk, notify.Feishu,
+	}}
+
 	// The notices of till's events, in the billing category, by mail, push
 	// and the inbox.
 	//
@@ -163,7 +169,7 @@ func billing(name string) Template {
 func builtins() map[string]Template {
 	out := map[string]Template{}
 	for _, t := range []Template{
-		WardCode, WardNotice, TillReceipt, TillRefund, TillPaymentFailed, TillTrialEnding, TillCanceled,
+		ChannelTest, WardCode, WardNotice, TillReceipt, TillRefund, TillPaymentFailed, TillTrialEnding, TillCanceled,
 		CofferRequested, CofferApproved, CofferDenied, CofferExpired, CofferUnused,
 		CofferTodoApproved, CofferTodoDenied, CofferTodoExpired, CofferTodoSuperseded, CofferTodoCanceled, CofferTodoWithdrawn,
 	} {
@@ -178,14 +184,45 @@ type Set struct {
 	keys       keys
 	templates  map[string]Template
 	categories map[string]Category
+	// base is the locale that Compile takes for the default one; empty is
+	// that of the bundle.
+	base string
+}
+
+// Base is what the templates of an app are written against.
+type Base struct {
+	// Locale holds every text of a template. Empty is that of the Set.
+	Locale string
+	// Categories are the app's own, besides the built-in ones. One named as a
+	// built-in one replaces it.
+	Categories []Category
+}
+
+// For returns s for the templates of an app: Compile takes the locale and the
+// categories of b. The texts and templates of s stay as they are.
+func (s *Set) For(b Base) *Set {
+	out := *s
+	out.base, out.categories = b.Locale, maps.Clone(s.categories)
+	for _, c := range b.Categories {
+		out.categories[c.Name] = c
+	}
+	return &out
+}
+
+// Recategorized returns s with the categories of other, for a template that
+// was compiled before they changed.
+func (s *Set) Recategorized(other *Set) *Set {
+	out := *s
+	out.categories = other.categories
+	return &out
 }
 
 // Options configure Load.
 type Options struct {
 	// Default is the locale that holds every text. Empty is en.
 	Default string
-	// Templates and Categories are those of the configuration. A template
-	// or category named as a built-in one replaces it.
+	// Templates and Categories are added to the built-in ones. A template or
+	// category named as a built-in one replaces it.
 	Templates  []Template
 	Categories []Category
 	// OnMissing receives texts that a language lacks. Nil logs them.

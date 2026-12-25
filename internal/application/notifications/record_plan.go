@@ -39,7 +39,7 @@ func (h recordPlan) Handle(ctx context.Context, c RecordPlan) (struct{}, error) 
 		return struct{}{}, s.Store.SetState(ctx, n.ID, notify.NotificationAccepted, notify.NotificationFailed, n.Locale)
 	}
 	who := recipient{contact: c.Contact, prefs: c.Preferences}
-	n.Locale = t.Locale(n.Locale, who.prefs.Locale, s.Apps[n.App].DefaultLocale)
+	n.Locale = t.Locale(n.Locale, who.prefs.Locale, s.app(n.App).DefaultLocale)
 	channels := n.Channels
 	if len(channels) == 0 {
 		channels = t.Template.Channels

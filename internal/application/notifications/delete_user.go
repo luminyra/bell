@@ -49,7 +49,7 @@ func (s *Service) DeleteUser(ctx context.Context, u DeletedUser) error {
 
 // EraseUser is DeleteUser, and says what it deleted.
 func (s *Service) EraseUser(ctx context.Context, u DeletedUser) (Erased, error) {
-	if _, ok := s.Apps[u.App]; !ok {
+	if _, ok := s.Apps.App(u.App); !ok {
 		s.logger().DebugContext(ctx, "deleted user ignored: bell does not serve the app", slog.String("app", u.App))
 		return Erased{}, nil
 	}

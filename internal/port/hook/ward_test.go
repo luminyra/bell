@@ -38,7 +38,7 @@ func TestWardTexts(t *testing.T) {
 	secret := hail.NewSecret()
 	now := time.Date(2026, 12, 20, 8, 0, 0, 0, time.UTC)
 	s := &sender{}
-	h := (&hook.WardTexts{Sender: s, Secrets: []hail.Secret{secret}, Apps: []string{"a"}, Now: func() time.Time { return now }}).Handler()
+	h := (&hook.WardTexts{Sender: s, Secrets: []hail.Secret{secret}, Serves: func(app string) bool { return app == "a" }, Now: func() time.Time { return now }}).Handler()
 	post := func(body string) int {
 		r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/hooks/ward/sms", strings.NewReader(body))
 		hail.SetHeaders(r.Header, "msg_1", time.Now(), []byte(body), secret)

@@ -25,6 +25,13 @@ func addressesOf(n notify.Notification) []string {
 			out = append(out, d.Address)
 		}
 	}
+	return addressForms(out...)
+}
+
+// addressForms lists addresses in the forms in which providers repeat them,
+// the longest first.
+func addressForms(addresses ...string) []string {
+	out := slices.Clone(addresses)
 	for _, a := range out {
 		// Providers repeat numbers without the plus or the calling code.
 		if digits, ok := strings.CutPrefix(a, "+"); ok {

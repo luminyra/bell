@@ -2,10 +2,13 @@ package console
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/luminyra/bell/internal/application/notifications"
 	"github.com/luminyra/bell/internal/domain/notify"
+	"github.com/luminyra/conf/stored"
+	"github.com/luminyra/errs"
 	"github.com/luminyra/wake"
 )
 
@@ -26,7 +29,7 @@ func (q GetOverview) Validate() error {
 
 func (s *Service) overview(ctx context.Context, q GetOverview) (Overview, error) {
 	if q.App != "" {
-		if _, err := s.App(q.App); err != nil {
+		if err := s.serves(ctx, q.App); err != nil {
 			return Overview{}, err
 		}
 	}
@@ -55,7 +58,11 @@ func (s *Service) Overview(ctx context.Context, app string, hours int) (Overview
 type ListChannels struct{ App string }
 
 func (s *Service) channels(ctx context.Context, q ListChannels) ([]ChannelStatus, error) {
-	app, err := s.App(q.App)
+	app, err := s.Settings.App(ctx, q.App)
+	if err != nil {
+		return nil, err
+	}
+	configured, err := s.Settings.Channels(ctx, app.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -63,11 +70,44 @@ func (s *Service) channels(ctx context.Context, q ListChannels) ([]ChannelStatus
 	if err != nil {
 		return nil, err
 	}
-	out := make([]ChannelStatus, len(app.Channels))
-	for i, c := range app.Channels {
-		out[i] = ChannelStatus{Channel: c, Stats: stats[c.Channel]}
+	out := make([]ChannelStatus, len(notify.Channels))
+	for i, c := range notify.Channels {
+		x := ChannelStatus{Channel: c, Stats: stats[c]}
+		for _, l := range app.Limits {
+			if l.Channel == c {
+				x.Limits = append(x.Limits, l)
+			}
+		}
+		for _, have := range configured {
+			if have.Channel.Channel != c {
+				continue
+			}
+			x.Setup, x.Version, x.UpdateTime = Disabled, have.Live, have.UpdateTime
+			if have.Enabled {
+				x.Setup = On
+			}
+			x.Summary = s.Settings.Providers.Describe(have.Version)
+			if s.Live != nil {
+				var problem error
+				if x.InUse, problem = s.Live.Problem(app.ID, c); problem != nil {
+					x.Problem = Problem(problem)
+				}
+			}
+		}
+		out[i] = x
 	}
 	return out, nil
+}
+
+// Problem returns what an operator is told of why settings cannot be used.
+func Problem(err error) string {
+	if public, ok := errs.Public.Outer(err); ok {
+		return public
+	}
+	if errors.Is(err, stored.ErrSealed) {
+		return "The stored secrets cannot be opened with the keys of [secrets] in bell's configuration."
+	}
+	return err.Error()
 }
 
 // Channels lists every channel of app, with how it did lately.
@@ -90,7 +130,7 @@ func (q Search) Validate() error {
 
 func (s *Service) search(ctx context.Context, q Search) (Page, error) {
 	if q.App != "" {
-		if _, err := s.App(q.App); err != nil {
+		if err := s.serves(ctx, q.App); err != nil {
 			return Page{}, err
 		}
 	}

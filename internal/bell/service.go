@@ -14,12 +14,15 @@ import (
 	adminv1 "github.com/luminyra/bell/api/gen/go/bell/admin/v1"
 	bellv1 "github.com/luminyra/bell/api/gen/go/bell/v1"
 	"github.com/luminyra/bell/event"
-	"github.com/luminyra/bell/internal/adapter/channels"
+	"github.com/luminyra/bell/internal/adapter/live"
+	"github.com/luminyra/bell/internal/adapter/persistence"
 	"github.com/luminyra/bell/internal/adapter/persistence/migrations"
+	"github.com/luminyra/bell/internal/adapter/providers"
 	"github.com/luminyra/bell/internal/adapter/ward"
 	"github.com/luminyra/bell/internal/application/catalog"
 	"github.com/luminyra/bell/internal/application/console"
 	"github.com/luminyra/bell/internal/application/notifications"
+	"github.com/luminyra/bell/internal/application/settings"
 	cofferport "github.com/luminyra/bell/internal/port/coffer"
 	"github.com/luminyra/bell/internal/port/hook"
 	"github.com/luminyra/bell/internal/port/rpc"
@@ -38,6 +41,7 @@ import (
 	"github.com/luminyra/obs/oteltrans"
 	"github.com/luminyra/obs/telemetry"
 	"github.com/luminyra/resil"
+	"github.com/luminyra/seal/safe"
 	"github.com/luminyra/srv"
 	"github.com/luminyra/trans"
 	"github.com/luminyra/trans/rest"
@@ -74,7 +78,7 @@ func (s *Service) Run(ctx context.Context) error { return s.lifecycle.Run(ctx) }
 func registerService(c *ioc.Container) {
 	c.Provide(func(c *ioc.Container) (*Service, error) {
 		cfg, logger, db := c.Need[Config](), c.Need[*slog.Logger](), c.Need[*cask.DB]()
-		service := c.Need[*notifications.Service]()
+		service, use := c.Need[*notifications.Service](), c.Need[*live.Settings]()
 		life := cfg.Lifecycle
 		life.Logger = logger
 		announcer := c.Need[membership]().announcer
@@ -94,7 +98,7 @@ func registerService(c *ioc.Container) {
 		if !cfg.Internal.Disabled {
 			routes := map[string]http.Handler{"GET /metrics": c.Need[*telemetry.Instruments]().PrometheusHandler()}
 			if len(cfg.Ward.Texts.Secrets) > 0 {
-				routes["POST "+cfg.Ward.Texts.Path] = wardTexts(cfg, service, logger)
+				routes["POST "+cfg.Ward.Texts.Path] = loaded(use, wardTexts(cfg, service, use, logger))
 			}
 			if w := cfg.Ward.Webhook; w.Configured() {
 				h, err := wardsdk.Webhook{
@@ -104,11 +108,12 @@ func registerService(c *ioc.Container) {
 				if err != nil {
 					return nil, srv.UsageError(fmt.Errorf("ward.webhook: %w", err))
 				}
-				routes["POST "+w.Path] = h
+				routes["POST "+w.Path] = loaded(use, h)
 			}
-			if h := twilioReports(cfg, service, logger); len(h.Apps) > 0 {
-				routes["POST /hooks/sms/twilio/{app}"] = h
-			}
+			routes["POST /hooks/sms/twilio/{app}"] = loaded(use, &hook.TwilioReports{Reporter: service, Logger: logger, App: func(id string) (hook.TwilioApp, bool) {
+				url, token, ok := use.Callback(id)
+				return hook.TwilioApp{URL: url, AuthToken: token}, ok
+			}})
 			internal := lifecycle.InternalServer(cfg.Internal.Addr, routes)
 			addrs["internal"] = internal.Addr
 			lifecycle.Add(srv.Serve("internal", internal))
@@ -124,6 +129,10 @@ func registerService(c *ioc.Container) {
 		}
 		lifecycle.Add(
 			srv.Hook("migrations", func(ctx context.Context) error { return db.Migrate(ctx, migrations.FS) }, nil),
+			srv.Hook("settings", func(ctx context.Context) error {
+				return loadSettings(ctx, c.Need[*persistence.Store](), c.Need[*safe.Keyring](), use, logger)
+			}, nil),
+			srv.Worker("settings-watch", use.Run),
 			srv.Serve("relay", newRelay(c)),
 			srv.Serve("webhooks", dispatcher),
 			srv.Worker("jobs", newJobs(c).run),
@@ -169,7 +178,7 @@ func registerService(c *ioc.Container) {
 					logger.Info("listening", slog.String("listener", name), slog.String("address", a.String()))
 				}
 			}
-			logger.Info("serving", slog.Any("apps", cfg.AppIDs()))
+			logger.Info("serving", slog.Any("apps", use.IDs()))
 			if started != nil {
 				started(bound)
 			}
@@ -179,8 +188,21 @@ func registerService(c *ioc.Container) {
 	})
 }
 
-func wardTexts(cfg Config, service *notifications.Service, logger *slog.Logger) http.Handler {
-	h := &hook.WardTexts{Sender: service, Apps: cfg.AppIDs(), Logger: logger}
+// loaded answers 503 until bell knows its apps: the internal listener is up
+// before the database is ready, and what is of an unknown app is dropped.
+func loaded(use *live.Settings, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !use.Loaded() {
+			w.Header().Set("Retry-After", "5")
+			http.Error(w, "starting", http.StatusServiceUnavailable)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func wardTexts(cfg Config, service *notifications.Service, use *live.Settings, logger *slog.Logger) http.Handler {
+	h := &hook.WardTexts{Sender: service, Serves: use.Serves, Logger: logger}
 	for _, s := range cfg.Ward.Texts.Secrets {
 		if secret, err := hail.ParseSecret(s); err == nil {
 			h.Secrets = append(h.Secrets, secret)
@@ -189,36 +211,10 @@ func wardTexts(cfg Config, service *notifications.Service, logger *slog.Logger) 
 	return h.Handler()
 }
 
-// twilioReports takes the status callbacks of the apps whose Twilio
-// account has a status_callback.
-func twilioReports(cfg Config, service *notifications.Service, logger *slog.Logger) *hook.TwilioReports {
-	h := &hook.TwilioReports{Reporter: service, Apps: map[string]hook.TwilioApp{}, Logger: logger}
-	for _, a := range cfg.Apps {
-		if a.SMS != nil && a.SMS.Twilio != nil && a.SMS.Twilio.StatusCallback != "" {
-			h.Apps[a.ID] = hook.TwilioApp{URL: a.SMS.Twilio.StatusCallback, AuthToken: a.SMS.Twilio.CallbackToken()}
-		}
-	}
-	return h
-}
-
-// smsPollers are the SMS providers to ask about delivery reports: those of
-// Alibaba Cloud and Tencent Cloud, and Twilio's without a status callback.
-func smsPollers(cfg Config, senders *channels.Senders) map[string]notifications.SMSPoller {
-	out := map[string]notifications.SMSPoller{}
-	for _, a := range cfg.Apps {
-		p, ok := senders.Apps[a.ID].SMS.(notifications.SMSPoller)
-		if !ok || a.SMS != nil && a.SMS.Twilio != nil && a.SMS.Twilio.StatusCallback != "" {
-			continue
-		}
-		out[a.ID] = p
-	}
-	return out
-}
-
 // newServer serves bell's API over gRPC and HTTP/JSON.
 func newServer(c *ioc.Container, lifecycle *srv.App) (*rest.Server, error) {
 	cfg, logger := c.Need[Config](), c.Need[*slog.Logger]()
-	auth := rpc.NewAuth(cfg.AppIDs(), cfg.Keys(), cfg.AdminKeys(), c.Need[*wardsdk.Verifier]())
+	auth := &rpc.Auth{Apps: c.Need[*live.Settings](), Verifier: c.Need[*rpc.AppVerifier]()}
 	id := c.Need[membership]().identity
 	var operators *rpc.Operators
 	var httpMiddleware []func(http.Handler) http.Handler
@@ -259,7 +255,7 @@ func newServer(c *ioc.Container, lifecycle *srv.App) (*rest.Server, error) {
 		return nil, err
 	}
 	if operators != nil {
-		admin := &rpc.Admin{Console: c.Need[*console.Service](), Notifications: service, Catalog: c.Need[*catalog.Service]()}
+		admin := &rpc.Admin{Console: c.Need[*console.Service](), Notifications: service, Catalog: c.Need[*catalog.Service](), Settings: c.Need[*settings.Service]()}
 		if err := adminv1.RegisterAdminServiceTrans(server.Gateway(), admin); err != nil {
 			return nil, err
 		}
@@ -272,7 +268,7 @@ func newServer(c *ioc.Container, lifecycle *srv.App) (*rest.Server, error) {
 // bell's.
 func consoleCORS(origins []string) func(http.Handler) http.Handler {
 	cors := trans.CORS(trans.CORSConfig{
-		AllowedOrigins: origins, AllowedMethods: []string{http.MethodGet, http.MethodPost, http.MethodPut},
+		AllowedOrigins: origins, AllowedMethods: []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodDelete},
 		AllowedHeaders: []string{"Authorization", "Content-Type"}, MaxAge: time.Hour,
 	})
 	return func(next http.Handler) http.Handler {
@@ -330,7 +326,7 @@ func newTillConsumer(c *ioc.Container) (*dove.Consumer, error) {
 	return tillport.NewConsumer(c.Need[jetstream.JetStream](), tillport.Config{
 		Stream: t.Stream, SubjectPrefix: t.SubjectPrefix, Group: t.Group, Concurrency: t.Concurrency,
 		Middleware: []dove.Middleware{oteldove.Middleware(c.Need[*telemetry.Instruments]())},
-	}, &tillport.Notices{Sender: c.Need[*notifications.Service](), Apps: cfg.AppIDs(), Events: t.Events, Logger: logger}, logger)
+	}, &tillport.Notices{Sender: c.Need[*notifications.Service](), Serves: c.Need[*live.Settings]().Serves, Events: t.Events, Logger: logger}, logger)
 }
 
 // newCofferConsumer words coffer's events as notices to those who may
@@ -342,7 +338,7 @@ func newCofferConsumer(c *ioc.Container) (*dove.Consumer, error) {
 		Stream: k.Stream, SubjectPrefix: k.SubjectPrefix, Group: k.Group, Concurrency: k.Concurrency,
 		Middleware: []dove.Middleware{oteldove.Middleware(c.Need[*telemetry.Instruments]())},
 	}, &cofferport.Notices{
-		Service: c.Need[*notifications.Service](), Approvers: c.Need[*ward.Client](), Apps: cfg.AppIDs(), Logger: logger,
+		Service: c.Need[*notifications.Service](), Approvers: c.Need[*ward.Client](), Serves: c.Need[*live.Settings]().Serves, Logger: logger,
 	}, logger)
 }
 
@@ -361,28 +357,8 @@ func newWardConsumer(c *ioc.Container) (*dove.Consumer, error) {
 func newDispatcher(c *ioc.Container) (*hail.Dispatcher, error) {
 	cfg, logger, service := c.Need[Config](), c.Need[*slog.Logger](), c.Need[*notifications.Service]()
 	ins := c.Need[*telemetry.Instruments]()
-	endpoints := cfg.endpoints()
-	var send hail.Handler
-	if cfg.Webhooks.AllowPrivateNetworks {
-		// The operator names the URLs; hail's default client refuses
-		// internal addresses.
-		base := http.DefaultTransport.(*http.Transport).Clone()
-		base.MaxIdleConnsPerHost = hail.DefaultInFlight
-		sender := &hail.Sender{UserAgent: "bell", Client: &http.Client{
-			Transport:     base,
-			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-		}}
-		send = sender.Send
-	} else {
-		send = (&hail.Sender{UserAgent: "bell"}).Send
-	}
-	return hail.NewDispatcher(c.Need[*hail.Queue](), hail.ResolverFunc(func(_ context.Context, app string) (hail.Endpoint, error) {
-		if ep, ok := endpoints[app]; ok {
-			return ep, nil
-		}
-		return hail.Endpoint{}, hail.ErrNoEndpoint
-	}), hail.DispatcherConfig{
-		Lifetime: cfg.Webhooks.Lifetime, Timeout: cfg.Webhooks.Timeout, Logger: logger, Send: send,
+	return hail.NewDispatcher(c.Need[*hail.Queue](), hail.ResolverFunc(c.Need[*live.Settings]().Endpoint), hail.DispatcherConfig{
+		Lifetime: cfg.Webhooks.Lifetime, Timeout: cfg.Webhooks.Timeout, Logger: logger, Send: poster(c.Need[*providers.Providers]()).Send,
 		Middleware: []hail.Middleware{otelhail.Middleware(ins)}, Extract: otelhail.Extract(ins),
 		OnOutcome: otelhail.OnOutcome(ins, func(ctx context.Context, o hail.Outcome) {
 			if o.Event.Type != string(event.Notification) {

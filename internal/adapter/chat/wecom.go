@@ -20,9 +20,6 @@ import (
 // WeComConfig configures a WeCom company's own app, which sends to people,
 // and group robots. Either may be left out.
 type WeComConfig struct {
-	// Enabled sends through WeCom. One not enabled sends nothing, and its
-	// other settings are not checked.
-	Enabled bool `toml:"enabled"`
 	// CorpID is the company's ID, AgentID the app's and Secret the app's
 	// secret.
 	CorpID  string `toml:"corp_id"`

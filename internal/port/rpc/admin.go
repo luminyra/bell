@@ -15,6 +15,7 @@ import (
 	"github.com/luminyra/bell/internal/application/catalog"
 	"github.com/luminyra/bell/internal/application/console"
 	"github.com/luminyra/bell/internal/application/notifications"
+	"github.com/luminyra/bell/internal/application/settings"
 	"github.com/luminyra/bell/internal/domain/notify"
 	"github.com/luminyra/wake"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -27,48 +28,12 @@ type Admin struct {
 	Console       *console.Service
 	Notifications *notifications.Service
 	Catalog       *catalog.Service
+	Settings      *settings.Service
 }
 
 func (s *Admin) GetOperator(ctx context.Context, _ *adminv1.GetOperatorRequest) (*adminv1.Operator, error) {
 	op := operatorOf(ctx)
 	return &adminv1.Operator{UserId: op.ID, Name: op.Name, Admin: op.Admin}, nil
-}
-
-func (s *Admin) ListApps(context.Context, *adminv1.ListAppsRequest) (*adminv1.ListAppsResponse, error) {
-	out := &adminv1.ListAppsResponse{}
-	for _, a := range s.Console.Apps {
-		app := &adminv1.App{AppId: a.ID, Name: a.Name, DefaultLocale: a.DefaultLocale}
-		for _, c := range s.Catalog.Files.Categories() {
-			app.Categories = append(app.Categories, &adminv1.Category{Name: c.Name, Required: c.Required})
-		}
-		out.Apps = append(out.Apps, app)
-	}
-	return out, nil
-}
-
-var setups = map[console.Setup]adminv1.ChannelSetup{
-	console.On: adminv1.ChannelSetup_CHANNEL_SETUP_ON, console.Disabled: adminv1.ChannelSetup_CHANNEL_SETUP_DISABLED,
-	console.Absent: adminv1.ChannelSetup_CHANNEL_SETUP_ABSENT,
-}
-
-func (s *Admin) ListChannels(ctx context.Context, r *adminv1.ListChannelsRequest) (*adminv1.ListChannelsResponse, error) {
-	list, err := s.Console.Channels(ctx, r.GetAppId())
-	if err != nil {
-		return nil, err
-	}
-	out := &adminv1.ListChannelsResponse{}
-	for _, c := range list {
-		status := &adminv1.ChannelStatus{
-			Channel: channels[c.Channel.Channel], Setup: setups[c.Setup], Providers: c.Providers, Sender: c.Sender, People: c.People, Groups: c.Groups,
-			Countries: c.Countries, Sent: c.Sent, Failed: c.Failed, Pending: c.Pending,
-			LastSentTime: timestamp(c.LastSent), LastFailedTime: timestamp(c.LastFailed), LastFailure: c.LastFailure,
-		}
-		for _, l := range c.Limits {
-			status.Limits = append(status.Limits, &adminv1.ChannelLimit{Per: l.Per, Limit: number(l.Limit), WindowSeconds: int64(l.Window / time.Second)})
-		}
-		out.Channels = append(out.Channels, status)
-	}
-	return out, nil
 }
 
 func (s *Admin) GetOverview(ctx context.Context, r *adminv1.GetOverviewRequest) (*adminv1.Overview, error) {
@@ -177,9 +142,9 @@ func (s *Admin) notification(ctx context.Context, n notify.Notification) *adminv
 		}
 		out.DataHidden = len(n.Data) > 0
 	}
-	if c := s.Catalog.Files.Category(n.Category); (c.Required || c.Name == "") && len(n.Data) > 0 {
+	if c := s.Catalog.Category(n.App, n.Category); (c.Required || c.Name == "") && len(n.Data) > 0 {
 		// A sign-in code lets whoever reads it in, for as long as it lasts.
-		// A category that the configuration has no more may have been
+		// A category that the app has no more may have been
 		// required.
 		out.DataHidden = true
 	}
@@ -208,11 +173,11 @@ func (s *Admin) ResendDelivery(ctx context.Context, r *adminv1.ResendDeliveryReq
 	return &adminv1.ResendDeliveryResponse{Notification: s.notification(ctx, sent.Notification), DeliveryId: sent.NewID, Duplicate: sent.Duplicate}, nil
 }
 
-func (s *Admin) ListConfiguredTemplates(context.Context, *adminv1.ListConfiguredTemplatesRequest) (*adminv1.ListConfiguredTemplatesResponse, error) {
-	definitions := s.Catalog.Files.Definitions()
-	out := &adminv1.ListConfiguredTemplatesResponse{}
+func (s *Admin) ListBuiltinTemplates(context.Context, *adminv1.ListBuiltinTemplatesRequest) (*adminv1.ListBuiltinTemplatesResponse, error) {
+	definitions := s.Catalog.Builtin.Definitions()
+	out := &adminv1.ListBuiltinTemplatesResponse{}
 	for _, name := range slices.Sorted(maps.Keys(definitions)) {
-		out.Templates = append(out.Templates, &adminv1.ConfiguredTemplate{Name: name, Content: contentOf(definitions[name])})
+		out.Templates = append(out.Templates, &adminv1.BuiltinTemplate{Name: name, Content: contentOf(definitions[name])})
 	}
 	return out, nil
 }
@@ -223,13 +188,13 @@ func (s *Admin) template(t catalog.Template, err error) (*bellv1.Template, error
 }
 
 // app checks that bell serves the app that a request names.
-func (s *Admin) app(id string) (string, error) {
-	a, err := s.Console.App(id)
+func (s *Admin) app(ctx context.Context, id string) (string, error) {
+	a, err := s.Settings.App(ctx, id)
 	return a.ID, err
 }
 
 func (s *Admin) ListTemplates(ctx context.Context, r *adminv1.ListTemplatesRequest) (*adminv1.ListTemplatesResponse, error) {
-	app, err := s.app(r.GetAppId())
+	app, err := s.app(ctx, r.GetAppId())
 	if err != nil {
 		return nil, err
 	}
@@ -241,7 +206,7 @@ func (s *Admin) ListTemplates(ctx context.Context, r *adminv1.ListTemplatesReque
 }
 
 func (s *Admin) GetTemplate(ctx context.Context, r *adminv1.GetTemplateRequest) (*bellv1.Template, error) {
-	app, err := s.app(r.GetAppId())
+	app, err := s.app(ctx, r.GetAppId())
 	if err != nil {
 		return nil, err
 	}
@@ -249,7 +214,7 @@ func (s *Admin) GetTemplate(ctx context.Context, r *adminv1.GetTemplateRequest) 
 }
 
 func (s *Admin) CreateTemplate(ctx context.Context, r *adminv1.CreateTemplateRequest) (*bellv1.Template, error) {
-	app, err := s.app(r.GetAppId())
+	app, err := s.app(ctx, r.GetAppId())
 	if err != nil {
 		return nil, err
 	}
@@ -261,7 +226,7 @@ func (s *Admin) CreateTemplate(ctx context.Context, r *adminv1.CreateTemplateReq
 }
 
 func (s *Admin) UpdateTemplate(ctx context.Context, r *adminv1.UpdateTemplateRequest) (*bellv1.Template, error) {
-	app, err := s.app(r.GetAppId())
+	app, err := s.app(ctx, r.GetAppId())
 	if err != nil {
 		return nil, err
 	}
@@ -273,7 +238,7 @@ func (s *Admin) UpdateTemplate(ctx context.Context, r *adminv1.UpdateTemplateReq
 }
 
 func (s *Admin) PreviewTemplate(ctx context.Context, r *adminv1.PreviewTemplateRequest) (*bellv1.PreviewTemplateResponse, error) {
-	app, err := s.app(r.GetAppId())
+	app, err := s.app(ctx, r.GetAppId())
 	if err != nil {
 		return nil, err
 	}
@@ -285,7 +250,7 @@ func (s *Admin) PreviewTemplate(ctx context.Context, r *adminv1.PreviewTemplateR
 }
 
 func (s *Admin) PublishTemplate(ctx context.Context, r *adminv1.PublishTemplateRequest) (*bellv1.Template, error) {
-	app, err := s.app(r.GetAppId())
+	app, err := s.app(ctx, r.GetAppId())
 	if err != nil {
 		return nil, err
 	}
@@ -293,7 +258,7 @@ func (s *Admin) PublishTemplate(ctx context.Context, r *adminv1.PublishTemplateR
 }
 
 func (s *Admin) RollbackTemplate(ctx context.Context, r *adminv1.RollbackTemplateRequest) (*bellv1.Template, error) {
-	app, err := s.app(r.GetAppId())
+	app, err := s.app(ctx, r.GetAppId())
 	if err != nil {
 		return nil, err
 	}
@@ -301,7 +266,7 @@ func (s *Admin) RollbackTemplate(ctx context.Context, r *adminv1.RollbackTemplat
 }
 
 func (s *Admin) ListTemplateVersions(ctx context.Context, r *adminv1.ListTemplateVersionsRequest) (*adminv1.ListTemplateVersionsResponse, error) {
-	app, err := s.app(r.GetAppId())
+	app, err := s.app(ctx, r.GetAppId())
 	if err != nil {
 		return nil, err
 	}
@@ -313,7 +278,7 @@ func (s *Admin) ListTemplateVersions(ctx context.Context, r *adminv1.ListTemplat
 }
 
 func (s *Admin) GetTemplateVersion(ctx context.Context, r *adminv1.GetTemplateVersionRequest) (*bellv1.TemplateVersion, error) {
-	app, err := s.app(r.GetAppId())
+	app, err := s.app(ctx, r.GetAppId())
 	if err != nil {
 		return nil, err
 	}
@@ -344,7 +309,7 @@ func (s *Admin) SendTest(ctx context.Context, r *adminv1.SendTestRequest) (*admi
 }
 
 func (s *Admin) GetPreferences(ctx context.Context, r *adminv1.GetPreferencesRequest) (*bellv1.Preferences, error) {
-	app, err := s.app(r.GetAppId())
+	app, err := s.app(ctx, r.GetAppId())
 	if err != nil {
 		return nil, err
 	}

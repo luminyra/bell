@@ -35,7 +35,7 @@ func TestConsumerRetriesForHours(t *testing.T) {
 // data.appId, is not taken for one of an app bell does not serve: it fails,
 // for the log at its default level, and is tried again.
 func TestEventWithoutAppFails(t *testing.T) {
-	n := &Notices{Sender: make(sends, 1), Apps: []string{"shop"}}
+	n := &Notices{Sender: make(sends, 1), Serves: func(app string) bool { return app == "shop" }}
 	body := []byte(`{"id":"e1","type":"payment.succeeded","app_id":"shop","payment":{"id":"pay","customer_id":"u1"}}`)
 	err := n.Handlers().Dove()(t.Context(), dove.Message{ID: "e1", Topic: "till.events.shop.payment.succeeded", Payload: body})
 	if err == nil || resil.IsStop(err) {
@@ -70,7 +70,7 @@ func TestConsumerSubscribesAgain(t *testing.T) {
 	js, _ := jetstream.New(nc)
 	got := make(sends, 1)
 	c, err := NewConsumer(js, Config{Stream: "TILL_EVENTS", SubjectPrefix: "till.events", Group: "bell"},
-		&Notices{Sender: got, Apps: []string{"shop"}}, slog.New(slog.DiscardHandler))
+		&Notices{Sender: got, Serves: func(app string) bool { return app == "shop" }}, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}

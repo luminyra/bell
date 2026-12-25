@@ -24,7 +24,7 @@ func TestVersionKept(t *testing.T) {
 	if !ok {
 		t.Fatal("templates")
 	}
-	c := &catalog.Service{Store: s.Store.(*persistence.Store), Files: files}
+	c := &catalog.Service{Store: s.Store.(*persistence.Store), Builtin: files}
 	s.Templates = c
 	to := func(subject string, fallback notify.Channel) templates.Definition {
 		return templates.Definition{
@@ -92,7 +92,7 @@ func TestVersionKept(t *testing.T) {
 func TestRetryAfterWithdrawal(t *testing.T) {
 	s, _ := setup(t)
 	ctx := t.Context()
-	c := &catalog.Service{Store: s.Store.(*persistence.Store), Files: s.Templates.(*templates.Set)}
+	c := &catalog.Service{Store: s.Store.(*persistence.Store), Builtin: s.Templates.(*templates.Set)}
 	s.Templates = c
 	to := func(ch notify.Channel, text templates.Text) templates.Definition {
 		return templates.Definition{Category: "c", Channels: []notify.Channel{ch}, Texts: map[string]map[notify.Channel]templates.Text{"en": {ch: text}}}

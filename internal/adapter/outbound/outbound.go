@@ -12,10 +12,11 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"time"
+	"sync"
 
 	"github.com/luminyra/bell/event"
 	"github.com/luminyra/bell/internal/application/notifications"
+	"github.com/luminyra/bell/internal/application/settings"
 	"github.com/luminyra/bell/internal/domain/notify"
 	"github.com/luminyra/cask"
 	"github.com/luminyra/dove"
@@ -142,51 +143,57 @@ func itemData(it notify.InboxItem, unread int64) event.InboxItemData {
 	}
 }
 
-// Limit is how many notifications one channel sends per window, to one
-// recipient or for one app.
-type Limit struct {
-	Channel notify.Channel `toml:"channel"`
-	// Per is recipient or app.
-	Per    string        `toml:"per"`
-	Limit  int           `toml:"limit"`
-	Window time.Duration `toml:"window"`
-}
-
 // Limits implements notifications.Limiter with a shared limiter per limit,
-// whose counters every replica shares through store.
+// whose counters every replica shares through a store.
 type Limits struct {
-	limits map[notify.Channel][]limiter
-}
+	store        resil.CounterStore
+	of           func(app string) []settings.Limit
+	onStoreError func(error)
 
-type limiter struct {
-	perApp bool
-	*resil.SharedLimiter
+	mu       sync.Mutex
+	limiters map[settings.Limit]*resil.SharedLimiter
 }
 
 var _ notifications.Limiter = (*Limits)(nil)
 
-// NewLimits returns the limiters of limits, counting in store.
-func NewLimits(store resil.CounterStore, limits []Limit, onStoreError func(error)) (*Limits, error) {
-	l := &Limits{limits: map[notify.Channel][]limiter{}}
-	for _, x := range limits {
-		name := "bell." + string(x.Channel) + "." + x.Per + "." + x.Window.String()
-		shared, err := resil.NewSharedLimiter(store, name, resil.SharedLimiterConfig{Limit: x.Limit, Window: x.Window, OnStoreError: onStoreError})
-		if err != nil {
-			return nil, err
-		}
-		l.limits[x.Channel] = append(l.limits[x.Channel], limiter{perApp: x.Per == "app", SharedLimiter: shared})
+// NewLimits returns the limiters of the limits that of returns for an app,
+// counting in store.
+func NewLimits(store resil.CounterStore, of func(app string) []settings.Limit, onStoreError func(error)) *Limits {
+	return &Limits{store: store, of: of, onStoreError: onStoreError, limiters: map[settings.Limit]*resil.SharedLimiter{}}
+}
+
+// limiter returns the one of x. The apps that have the same limit share it,
+// each counting on its own.
+func (l *Limits) limiter(x settings.Limit) (*resil.SharedLimiter, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if shared, ok := l.limiters[x]; ok {
+		return shared, nil
 	}
-	return l, nil
+	name := "bell." + string(x.Channel) + "." + x.Per + "." + x.Window.String()
+	shared, err := resil.NewSharedLimiter(l.store, name, resil.SharedLimiterConfig{Limit: x.Limit, Window: x.Window, OnStoreError: l.onStoreError})
+	if err == nil {
+		l.limiters[x] = shared
+	}
+	return shared, err
 }
 
 // Allow takes one from each limit of c and reports whether all had one.
 func (l *Limits) Allow(ctx context.Context, app string, c notify.Channel, recipient string) bool {
-	for _, x := range l.limits[c] {
+	for _, x := range l.of(app) {
+		if x.Channel != c {
+			continue
+		}
+		limiter, err := l.limiter(x)
+		if err != nil {
+			l.onStoreError(err) // a limit that was checked when it was saved.
+			continue
+		}
 		key := app + "\x00" + recipient
-		if x.perApp {
+		if x.Per == "app" {
 			key = app
 		}
-		if !x.Allow(ctx, key) {
+		if !limiter.Allow(ctx, key) {
 			return false
 		}
 	}

@@ -89,6 +89,8 @@ type statsPO struct {
 	LastSent    sql.NullTime   `db:"last_sent"`
 	LastFailed  sql.NullTime   `db:"last_failed"`
 	LastFailure sql.NullString `db:"last_failure"`
+	LastError   sql.NullString `db:"last_error"`
+	LastAddress sql.NullString `db:"last_address"`
 }
 
 // Stats counts the deliveries created since since by channel, of app unless
@@ -102,7 +104,9 @@ func (s *Store) Stats(ctx context.Context, app string, since time.Time) (map[not
 			count(*) FILTER (WHERE d.state IN ('skipped', 'throttled', 'expired')) AS not_sent,
 			max(d.updated_at) FILTER (WHERE d.state IN ('sent', 'delivered')) AS last_sent,
 			max(d.updated_at) FILTER (WHERE d.state = 'failed') AS last_failed,
-			(array_agg(d.reason ORDER BY d.updated_at DESC) FILTER (WHERE d.state = 'failed'))[1] AS last_failure
+			(array_agg(d.reason ORDER BY d.updated_at DESC) FILTER (WHERE d.state = 'failed'))[1] AS last_failure,
+			(array_agg(d.error ORDER BY d.updated_at DESC) FILTER (WHERE d.state = 'failed'))[1] AS last_error,
+			(array_agg(d.address ORDER BY d.updated_at DESC) FILTER (WHERE d.state = 'failed'))[1] AS last_address
 		FROM deliveries d JOIN notifications n ON n.id = d.notification_id
 		WHERE d.created_at >= @since AND (@app = '' OR n.app_id = @app)
 		GROUP BY d.channel`, cask.Args{"app": app, "since": since})
@@ -114,6 +118,7 @@ func (s *Store) Stats(ctx context.Context, app string, since time.Time) (map[not
 		out[notify.Channel(po.Channel)] = console.Stats{
 			Sent: po.Sent, Failed: po.Failed, Pending: po.Pending, NotSent: po.NotSent,
 			LastSent: moment(po.LastSent), LastFailed: moment(po.LastFailed), LastFailure: po.LastFailure.String,
+			LastError: po.LastError.String, LastAddress: po.LastAddress.String,
 		}
 	}
 	return out, nil

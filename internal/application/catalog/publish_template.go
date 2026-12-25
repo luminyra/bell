@@ -9,8 +9,7 @@ import (
 )
 
 // PublishTemplate makes the draft of a template at Revision a version, the
-// next number, and that version live. The draft must be sound, as a template
-// of the configuration must, and still be at Revision, else it is
+// next number, and that version live. The draft must be sound and still be at Revision, else it is
 // notify.ErrTemplateChanged. A revision published before gets no second
 // version: its own becomes live again.
 type PublishTemplate struct {
@@ -37,7 +36,7 @@ func (h publishTemplate) Handle(ctx context.Context, c PublishTemplate) (Templat
 	if t.Revision != c.Revision {
 		return Template{}, notify.ErrTemplateChanged
 	}
-	if _, problems := h.s.Files.Compile(t.Name, t.Content); len(problems) > 0 {
+	if _, problems := h.s.compile(t.App, t.Name, t.Content); len(problems) > 0 {
 		return Template{}, unpublishable(problems)
 	}
 	now := h.s.now()
@@ -45,7 +44,7 @@ func (h publishTemplate) Handle(ctx context.Context, c PublishTemplate) (Templat
 	switch {
 	case errors.Is(err, notify.ErrUnknownTemplate):
 		t.Latest++
-		v = Version{App: t.App, Name: t.Name, Number: t.Latest, Content: t.Content, Revision: t.Revision, CreateTime: now}
+		v = Version{App: t.App, Name: t.Name, Number: t.Latest, Content: t.Content, Locale: h.s.Locale(t.App), Revision: t.Revision, CreateTime: now}
 		if err := h.s.Store.AddVersion(ctx, v); err != nil {
 			return Template{}, err
 		}

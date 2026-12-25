@@ -263,16 +263,31 @@ var (
 	ErrNoDevices = errors.New("notifications: no devices")
 )
 
-// App is what the service knows of an app's configuration.
+// Apps are the apps that bell serves, as they are set up now.
+type Apps interface {
+	// App returns an app, and false for one that bell does not serve. One that
+	// is turned off is still served, without any channel.
+	App(id string) (App, bool)
+}
+
+// AppMap is Apps that do not change.
+type AppMap map[string]App
+
+// App returns an app.
+func (m AppMap) App(id string) (App, bool) { a, ok := m[id]; return a, ok }
+
+// App is what the service knows of an app's settings.
 type App struct {
 	// DefaultLocale words notifications for users who chose no language.
 	DefaultLocale string
-	// The channels the app has a provider for. The inbox always works.
+	// The channels that the app has set up and turned on.
 	Email, SMS, Push, Webhook bool
+	// NoInbox says that the app has turned its inbox off.
+	NoInbox bool
 	// SMSCountries, when not empty, are the calling codes, such as +86,
 	// that texts may go to.
 	SMSCountries []string
-	// Chats are the chat channels that are configured.
+	// Chats are the chat channels that are set up and turned on.
 	Chats map[notify.Channel]ChatApp
 }
 
@@ -311,10 +326,12 @@ func (a App) has(c notify.Channel) bool {
 		return a.Push
 	case notify.Webhook:
 		return a.Webhook
+	case notify.Inbox:
+		return !a.NoInbox
 	}
 	if c.Chat() {
 		_, ok := a.Chats[c]
 		return ok
 	}
-	return true
+	return false
 }

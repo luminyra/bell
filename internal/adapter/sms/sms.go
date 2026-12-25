@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -84,6 +85,10 @@ func New(c Config, client *http.Client) (Sender, error) {
 func do(client *http.Client, req *http.Request) (int, []byte, error) {
 	resp, err := client.Do(req)
 	if err != nil {
+		// Without the URL, which names the account at Twilio.
+		if e, ok := errors.AsType[*url.Error](err); ok {
+			err = e.Err
+		}
 		return 0, nil, fmt.Errorf("sms: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()

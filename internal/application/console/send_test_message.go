@@ -37,20 +37,39 @@ type TestRequest struct {
 }
 
 // digest identifies what is asked.
-func (r TestRequest) digest() (string, error) {
-	b, err := json.Marshal(r)
+func digest(request any) (string, error) {
+	b, err := json.Marshal(request)
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:]), err
 }
 
 var requestID = regexp.MustCompile(`^[A-Za-z0-9-]{1,64}$`)
 
+func (r TestRequest) start(id string) (StartTest, error) {
+	c := StartTest{RequestID: id, App: r.App, Action: audit.TestTemplate, Type: audit.Template, ID: r.Name, Attrs: map[string]any{
+		"channel": string(r.Channel), "address": notify.Mask(r.Address), "request": id,
+	}}
+	if r.Version > 0 {
+		c.Attrs["version"] = r.Version
+	} else {
+		c.Attrs["revision"] = r.Revision
+	}
+	var err error
+	c.Digest, err = digest(r)
+	return c, err
+}
+
 // StartTest claims a request ID for a test and records that an operator is
 // about to send it. A request ID claimed before for the same test returns
 // what came of it; one claimed for another is notify.ErrInvalid.
 type StartTest struct {
 	RequestID string
-	TestRequest
+	App       string
+	// Digest identifies what is asked.
+	Digest string
+	// Action, Type, ID and Attrs are what the audit log says of it.
+	Action, Type, ID string
+	Attrs            map[string]any
 }
 
 // Started is a claimed test, or the earlier one with Duplicate.
@@ -70,16 +89,12 @@ func (c StartTest) Validate() error {
 type startTest struct{ s *Service }
 
 func (h startTest) Handle(ctx context.Context, c StartTest) (Started, error) {
-	digest, err := c.digest()
-	if err != nil {
-		return Started{}, err
-	}
-	t := TestRecord{App: c.App, RequestID: c.RequestID, Digest: digest, State: TestPending, CreateTime: h.s.now()}
+	t := TestRecord{App: c.App, RequestID: c.RequestID, Digest: c.Digest, State: TestPending, CreateTime: h.s.now()}
 	t, duplicate, err := h.s.Store.ClaimTest(ctx, t)
 	switch {
 	case err != nil:
 		return Started{}, err
-	case duplicate && t.Digest != digest:
+	case duplicate && t.Digest != c.Digest:
 		return Started{}, notify.Invalid("request_id", "The request ID was used for another test.")
 	case duplicate:
 		return Started{Test: t, Duplicate: true}, nil
@@ -110,25 +125,19 @@ func (h finishTest) Handle(ctx context.Context, c FinishTest) (struct{}, error) 
 }
 
 func (s *Service) recordTest(ctx context.Context, c StartTest, outcome wake.Outcome, reason string) error {
-	attrs := map[string]any{"channel": string(c.Channel), "address": notify.Mask(c.Address), "request": c.RequestID}
-	if c.Version > 0 {
-		attrs["version"] = c.Version
-	} else {
-		attrs["revision"] = c.Revision
-	}
-	return audit.RecordOutcome(ctx, s.Audit, c.App, audit.TestTemplate, audit.Template, c.Name, outcome, reason, attrs)
+	return audit.RecordOutcome(ctx, s.Audit, c.App, c.Action, c.Type, c.ID, outcome, reason, c.Attrs)
 }
 
-// SendTest sends a template once, as id, and returns what came of it. The
-// call to the provider is outside any transaction: the claim commits first,
-// so that a repeated or concurrent request sends nothing, and the outcome is
-// recorded after it, even if the caller has gone.
+// SendTest sends a template once, as id, and returns what came of it.
 func (s *Service) SendTest(ctx context.Context, id string, r TestRequest) (TestRecord, error) {
-	start := StartTest{RequestID: id, TestRequest: r}
+	start, err := r.start(id)
+	if err != nil {
+		return TestRecord{}, err
+	}
 	if err := start.Validate(); err != nil {
 		return TestRecord{}, err
 	}
-	if _, err := s.App(r.App); err != nil {
+	if err := s.serves(ctx, r.App); err != nil {
 		return TestRecord{}, err
 	}
 	template, err := s.Catalog.Compiled(ctx, r.App, r.Name, r.Version, r.Revision)
@@ -141,6 +150,14 @@ func (s *Service) SendTest(ctx context.Context, id string, r TestRequest) (TestR
 	if err := s.Notifications.CheckTest(message); err != nil {
 		return TestRecord{}, err
 	}
+	return s.test(ctx, start, func(ctx context.Context) (string, error) { return s.Notifications.SendTest(ctx, message) })
+}
+
+// test claims start, sends and records what came of it. The call to the
+// provider is outside any transaction: the claim commits first, so that a
+// repeated or concurrent request sends nothing, and the outcome is recorded
+// after it, even if the caller has gone.
+func (s *Service) test(ctx context.Context, start StartTest, send func(context.Context) (string, error)) (TestRecord, error) {
 	started, err := s.useCases().startTest.Handle(ctx, start)
 	if err != nil || started.Duplicate {
 		return started.Test, err
@@ -151,7 +168,7 @@ func (s *Service) SendTest(ctx context.Context, id string, r TestRequest) (TestR
 	sending, cancel := context.WithTimeout(ctx, testTimeout)
 	defer cancel()
 	t, reason := started.Test, ""
-	t.ProviderID, err = s.Notifications.SendTest(sending, message)
+	t.ProviderID, err = send(sending)
 	t.State = TestSent
 	if err != nil {
 		t.State, t.Error, reason = TestFailed, plain(err.Error()), testReason(err)
@@ -160,7 +177,7 @@ func (s *Service) SendTest(ctx context.Context, id string, r TestRequest) (TestR
 		}
 	}
 	if _, err := s.useCases().finishTest.Handle(ctx, FinishTest{Start: start, Test: t, Reason: reason}); err != nil {
-		s.logger().ErrorContext(ctx, "outcome of a test not recorded", slog.String("app", r.App), slog.String("template", r.Name), slog.Any("error", err))
+		s.logger().ErrorContext(ctx, "outcome of a test not recorded", slog.String("app", start.App), slog.String("action", start.Action), slog.Any("error", err))
 		return t, err
 	}
 	return t, nil

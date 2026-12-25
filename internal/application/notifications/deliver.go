@@ -75,6 +75,10 @@ func (h deliverNotification) attempt(ctx context.Context, n notify.Notification,
 	if n.Expired(s.now()) {
 		return finish(notify.Expired, notify.ReasonExpired, "")
 	}
+	if !s.app(n.App).has(d.Channel) {
+		// It was turned off, or the app was, since the delivery was planned.
+		return finish(notify.Skipped, notify.ReasonNotConfigured, "")
+	}
 	if n.Organization != "" {
 		// Quiet hours, or attempts that failed, may have held it back while
 		// its recipient lost the right to see it.

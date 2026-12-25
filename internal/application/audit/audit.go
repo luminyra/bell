@@ -20,12 +20,29 @@ const (
 	RollbackTemplate = "template.rollback"
 	TestTemplate     = "template.test"
 	ResendDelivery   = "delivery.resend"
+
+	CreateApp       = "app.create"
+	UpdateApp       = "app.update"
+	SetWardKey      = "app.ward_key"
+	DeleteApp       = "app.delete"
+	CreateKey       = "key.create"
+	RevokeKey       = "key.revoke"
+	CreateChannel   = "channel.create"
+	UpdateChannel   = "channel.update"
+	EnableChannel   = "channel.enable"
+	DisableChannel  = "channel.disable"
+	RollbackChannel = "channel.rollback"
+	DeleteChannel   = "channel.delete"
+	TestChannel     = "channel.test"
 )
 
 // The types of resources.
 const (
 	Template     = "template"
 	Notification = "notification"
+	App          = "app"
+	Key          = "key"
+	Channel      = "channel"
 )
 
 // Recorder records events; *wake.Recorder is one.

@@ -3,15 +3,16 @@
 // publishing them as numbered versions and rolling back to one. It also
 // finds the template that words a notification, for package notifications.
 //
-// An app's template in the database takes the place of the configuration's
-// template of the same name, texts included, for that app and while a
-// version of it is live. A draft words nothing until it is published. A
+// An app's template in the database takes the place of the built-in template
+// of the same name, texts included, for that app and while a version of it is
+// live. A draft words nothing until it is published. A
 // published version never changes, so the replicas keep the versions they
 // read in memory; which one is live is read from the database each time.
 package catalog
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -64,6 +65,9 @@ type Version struct {
 	Name    string
 	Number  int
 	Content templates.Definition
+	// Locale is the default locale it was published with, which words what
+	// its other locales lack.
+	Locale string
 	// Revision is that of the draft it was published from.
 	Revision   int64
 	CreateTime time.Time
@@ -101,9 +105,11 @@ type Store interface {
 // Service is the use cases.
 type Service struct {
 	Store Store
-	// Files are the templates of the configuration, whose categories and
-	// default locale hold for those of the database too.
-	Files *templates.Set
+	// Builtin are the templates that come with bell.
+	Builtin *templates.Set
+	// Base returns the default locale and the categories of an app's
+	// templates. Nil gives every app those of Builtin.
+	Base func(app string) templates.Base
 	// Layers are the outermost layers of every use case.
 	Layers []writ.Layer
 	// Commit runs each command in a transaction. Nil runs it in one of the
@@ -181,8 +187,38 @@ func (s *Service) logger() *slog.Logger {
 	return slog.Default()
 }
 
+// base returns the default locale and the categories of app.
+func (s *Service) base(app string) templates.Base {
+	if s.Base == nil {
+		return templates.Base{}
+	}
+	return s.Base(app)
+}
+
+// Locale returns the default locale of app.
+func (s *Service) Locale(app string) string {
+	return cmp.Or(s.base(app).Locale, s.Builtin.Locale())
+}
+
+// compile returns content as app's template named name, and its problems.
+func (s *Service) compile(app, name string, content templates.Definition) (templates.Resolved, []error) {
+	return s.Builtin.For(s.base(app)).Compile(name, content)
+}
+
+// Category returns the category of app named name, without a name when the
+// app has none of that name.
+func (s *Service) Category(app, name string) templates.Category {
+	return s.Builtin.For(s.base(app)).Category(name)
+}
+
+// Categories returns the categories of app, the built-in ones included, by
+// name.
+func (s *Service) Categories(app string) []templates.Category {
+	return s.Builtin.For(s.base(app)).Categories()
+}
+
 // Live returns the live version of app's template named name, else the
-// template of the configuration.
+// built-in template.
 func (s *Service) Live(ctx context.Context, app, name string) (templates.Resolved, error) {
 	version, err := s.Store.LiveVersion(ctx, app, name)
 	if err != nil {
@@ -191,27 +227,31 @@ func (s *Service) Live(ctx context.Context, app, name string) (templates.Resolve
 	return s.At(ctx, app, name, version)
 }
 
-// At returns a version of app's template named name, or that of the
-// configuration for version 0.
+// At returns a version of app's template named name, or the built-in one for
+// version 0.
 func (s *Service) At(ctx context.Context, app, name string, version int) (templates.Resolved, error) {
+	now := s.Builtin.For(s.base(app))
 	if version == 0 {
-		return s.Files.At(ctx, app, name, 0)
+		return now.At(ctx, app, name, 0)
 	}
 	k := key{app, name, version}
 	s.mu.Lock()
 	r, ok := s.cached[k]
 	s.mu.Unlock()
 	if ok {
+		r.Set = r.Recategorized(now)
 		return r, nil
 	}
 	v, err := s.Store.Version(ctx, app, name, version)
 	if err != nil {
 		return templates.Resolved{}, err
 	}
-	r, problems := s.Files.Compile(name, v.Content)
+	base := s.base(app)
+	base.Locale = v.Locale
+	r, problems := s.Builtin.For(base).Compile(name, v.Content)
 	if len(problems) > 0 {
-		// It was sound when published: the configuration has changed.
-		s.logger().WarnContext(ctx, "published template does not fit the configuration", slog.String("app", app), slog.String("template", name),
+		// It was sound when published: its category has gone since.
+		s.logger().WarnContext(ctx, "published template has problems", slog.String("app", app), slog.String("template", name),
 			slog.Int("version", version), slog.Any("error", errors.Join(problems...)))
 	}
 	if r.Set == nil {
@@ -238,9 +278,10 @@ func (s *Service) audit(ctx context.Context, t Template, action string, attrs ma
 	return audit.Record(ctx, s.Audit, t.App, action, audit.Template, t.Name, attrs)
 }
 
-// Problems returns what keeps content from being published as name.
-func (s *Service) Problems(name string, content templates.Definition) []string {
-	_, problems := s.Files.Compile(name, content)
+// Problems returns what keeps content from being published as app's template
+// named name.
+func (s *Service) Problems(app, name string, content templates.Definition) []string {
+	_, problems := s.compile(app, name, content)
 	out := make([]string, len(problems))
 	for i, p := range problems {
 		out[i] = p.Error()

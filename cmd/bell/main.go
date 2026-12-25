@@ -6,13 +6,17 @@
 //	                              find the users whom ward deleted without bell
 //	                              hearing of it, and with -yes delete what bell
 //	                              keeps of them
+//	bell import OLD.toml [-yes] [-templates DIR] [-config bell.toml]
+//	                              move the apps, channels and templates of a
+//	                              configuration file from before they were in the
+//	                              database into it, once
+//	bell keygen                   print a new key for [secrets]
 //	bell version                  print the version
 package main
 
 import (
 	"context"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"os"
@@ -39,6 +43,10 @@ func run(ctx context.Context, args []string, stdout io.Writer, lookup func(strin
 			return srv.UsageError(errors.New("usage: bell user delete APP [ID...] [-yes] [-config bell.toml]"))
 		}
 		return bell.DeleteUsers(ctx, args[2:], bell.Options{Version: srv.Version(), Lookup: lookup}, stdout)
+	case "import":
+		return bell.Import(ctx, args[1:], bell.Options{Version: srv.Version(), Lookup: lookup}, stdout)
+	case "keygen":
+		return bell.Keygen(stdout)
 	case "version":
 		_, err := fmt.Fprintln(stdout, srv.Version())
 		return err
@@ -47,16 +55,9 @@ func run(ctx context.Context, args []string, stdout io.Writer, lookup func(strin
 }
 
 func check(args []string, stdout io.Writer, lookup func(string) (string, bool)) error {
-	cfg, err := bell.Load(args, lookup, stdout)
-	if errors.Is(err, flag.ErrHelp) {
+	if _, err := bell.Load(args, lookup, stdout); err != nil {
 		return err
 	}
-	if err != nil {
-		return err
-	}
-	if err := bell.CheckTemplates(cfg); err != nil {
-		return err
-	}
-	_, err = fmt.Fprintf(stdout, "configuration ok: %d apps\n", len(cfg.Apps))
+	_, err := fmt.Fprintln(stdout, "configuration ok")
 	return err
 }

@@ -11,6 +11,12 @@ import (
 	"google.golang.org/grpc/metadata"
 )
 
+// shop is the only app that bell serves, without a key.
+type shop struct{}
+
+func (shop) Serves(app string) bool          { return app == "shop" }
+func (shop) Key(string) (string, bool, bool) { return "", false, false }
+
 // A user behind a gateway is the one whose identity it signed, unchanged
 // since; the header that names a backend's user does not name them.
 func TestGatewayIdentity(t *testing.T) {
@@ -37,7 +43,7 @@ func TestGatewayIdentity(t *testing.T) {
 	}
 	md.Set(UserHeader, "bob")
 
-	auth := NewAuth([]string{"shop"}, nil, nil, verifier(base64.StdEncoding.EncodeToString(secret)))
+	auth := &Auth{Apps: shop{}, Verifier: verifier(base64.StdEncoding.EncodeToString(secret))}
 	ctx, err := auth.Authenticate(metadata.NewIncomingContext(t.Context(), md), "")
 	if err != nil {
 		t.Fatal(err)
@@ -53,7 +59,7 @@ func TestGatewayIdentity(t *testing.T) {
 	}
 
 	// Without gateway secrets, the headers mean nothing.
-	if _, err := NewAuth([]string{"shop"}, nil, nil, verifier()).Authenticate(metadata.NewIncomingContext(t.Context(), md), ""); err == nil {
+	if _, err := (&Auth{Apps: shop{}, Verifier: verifier()}).Authenticate(metadata.NewIncomingContext(t.Context(), md), ""); err == nil {
 		t.Error("an identity was read without a gateway secret")
 	}
 	forged := md.Copy()

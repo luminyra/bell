@@ -66,7 +66,7 @@ func handle(t *testing.T, b *bell, typ event.Type, change func(*event.ApprovalDa
 	if err != nil {
 		t.Fatal(err)
 	}
-	n := &coffer.Notices{Service: b, Approvers: b, Apps: []string{"shop"}, Now: func() time.Time { return at }, Logger: slog.New(slog.DiscardHandler)}
+	n := &coffer.Notices{Service: b, Approvers: b, Serves: func(app string) bool { return app == "shop" }, Now: func() time.Time { return at }, Logger: slog.New(slog.DiscardHandler)}
 	return n.Handlers().Handle(t.Context(), "evt", body)
 }
 

@@ -32,7 +32,7 @@ func replicas(t *testing.T, n int) []*catalog.Service {
 	store := persistence.New(casktest.Open(t, "BELL_TEST_DATABASE_URL", migrations.FS))
 	out := make([]*catalog.Service, n)
 	for i := range out {
-		out[i] = &catalog.Service{Store: store, Files: files}
+		out[i] = &catalog.Service{Store: store, Builtin: files}
 	}
 	return out
 }
@@ -193,7 +193,7 @@ func TestRefused(t *testing.T) {
 	if n, err := s.Store.LiveVersion(ctx, "a", "t"); err != nil || n != 0 {
 		t.Errorf("live: %d %v", n, err)
 	}
-	if len(s.Problems("t", bad)) == 0 {
+	if len(s.Problems("a", "t", bad)) == 0 {
 		t.Error("no problems")
 	}
 }

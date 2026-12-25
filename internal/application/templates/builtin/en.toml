@@ -1,5 +1,17 @@
-# The texts of bell's built-in templates. A locale file of the
-# configuration replaces any of them.
+# The texts of bell's built-in templates. An app replaces one with a template
+# of the same name in the database.
+
+# The message with which an operator tests a channel.
+
+[bell.test]
+email = { subject = "Test of {app}", text = "This is a test from the bell console. The email channel of {app} works." }
+sms = { text = "{app}: a test from the bell console. Texts work." }
+push = { title = "Test of {app}", body = "Push notifications work." }
+inbox = { title = "Test of {app}", body = "The inbox works." }
+webhook = { title = "Test of {app}", body = "The webhook works." }
+wecom = { text = "{app}: a test from the bell console. This channel works." }
+dingtalk = { text = "{app}: a test from the bell console. This channel works." }
+feishu = { text = "{app}: a test from the bell console. This channel works." }
 
 [ward.sms.code.sms]
 text = "{app}: your code is {code}. It expires in {minutes} minutes. Do not share it."

@@ -65,6 +65,8 @@ const routeTree = root.addChildren([
     component: lazyRouteComponent(() => import("@/features/templates/template-detail"), "TemplateDetail"),
   }),
   createRoute({ getParentRoute, path: "/apps/$app/channels", component: lazyRouteComponent(() => import("@/features/channels"), "Channels") }),
+  createRoute({ getParentRoute, path: "/apps/$app/channels/$channel", component: lazyRouteComponent(() => import("@/features/channels/channel-detail"), "ChannelDetail") }),
+  createRoute({ getParentRoute, path: "/apps/$app/settings", component: lazyRouteComponent(() => import("@/features/app-settings"), "AppSettingsPage") }),
   createRoute({
     getParentRoute,
     path: "/apps/$app/preferences",

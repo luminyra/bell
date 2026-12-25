@@ -7,51 +7,42 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"io/fs"
-	"maps"
 	"net/netip"
 	"os"
-	"slices"
 	"syscall"
 	"time"
 
-	"github.com/luminyra/beam/platforms"
-	"github.com/luminyra/bell/internal/adapter/chat"
-	"github.com/luminyra/bell/internal/adapter/outbound"
-	"github.com/luminyra/bell/internal/adapter/sms"
-	"github.com/luminyra/bell/internal/application/notifications"
-	"github.com/luminyra/bell/internal/application/templates"
-	"github.com/luminyra/bell/internal/domain/notify"
 	"github.com/luminyra/cask"
 	"github.com/luminyra/codec/toml"
 	"github.com/luminyra/conf"
 	"github.com/luminyra/conf/consul"
 	discovery "github.com/luminyra/disc/consul"
 	dovenats "github.com/luminyra/dove/nats"
-	"github.com/luminyra/dove/smtp"
-	"github.com/luminyra/hail"
 	"github.com/luminyra/obs/telemetry"
 	"github.com/luminyra/seal"
+	"github.com/luminyra/seal/safe"
 	"github.com/luminyra/seal/workload"
 	"github.com/luminyra/sl"
 	"github.com/luminyra/srv"
 )
 
-// Config is the whole configuration. bell reads it at start; a change while
+// Config is what bell needs to start. The apps, their keys and their channels
+// are in the database, where the console changes them. bell reads it at start; a change while
 // it runs is logged and waits for the next start.
 type Config struct {
-	// Apps are the ward apps bell serves, each with its keys and providers.
-	Apps []App `toml:"apps" reload:"restart"`
-	Auth Auth  `toml:"auth" env:"AUTH" reload:"restart"`
-	Ward Ward  `toml:"ward" env:"WARD" reload:"restart"`
+	// Secrets are the keys that seal what bell keeps of others' secrets.
+	Secrets safe.Config `toml:"secrets" env:"SECRETS" reload:"restart"`
+	// Channels is what holds for the channels of every app. Their settings
+	// are in the database.
+	Channels Channels `toml:"channels" env:"CHANNELS" reload:"restart"`
+	Auth     Auth     `toml:"auth" env:"AUTH" reload:"restart"`
+	Ward     Ward     `toml:"ward" env:"WARD" reload:"restart"`
 	// Console serves the API of bell's web console to its operators.
-	Console   Console          `toml:"console" env:"CONSOLE" reload:"restart"`
-	Templates Templates        `toml:"templates" reload:"restart"`
-	Limits    []outbound.Limit `toml:"limits" reload:"restart"`
-	Database  cask.PoolConfig  `toml:"database" env:"DATABASE" reload:"restart"`
-	Delivery  Delivery         `toml:"delivery" env:"DELIVERY" reload:"restart"`
-	Webhooks  Webhooks         `toml:"webhooks" env:"WEBHOOKS" reload:"restart"`
-	Events    Events           `toml:"events" env:"EVENTS" reload:"restart"`
+	Console  Console         `toml:"console" env:"CONSOLE" reload:"restart"`
+	Database cask.PoolConfig `toml:"database" env:"DATABASE" reload:"restart"`
+	Delivery Delivery        `toml:"delivery" env:"DELIVERY" reload:"restart"`
+	Webhooks Webhooks        `toml:"webhooks" env:"WEBHOOKS" reload:"restart"`
+	Events   Events          `toml:"events" env:"EVENTS" reload:"restart"`
 	// Till words till's events as notices to its customers.
 	Till Till `toml:"till" env:"TILL" reload:"restart"`
 	// Coffer words coffer's events as notices to those who may approve, and
@@ -78,167 +69,28 @@ type Config struct {
 	Identity workload.Config `toml:"identity" env:"IDENTITY" reload:"restart"`
 }
 
-// App is a ward app that bell serves.
-type App struct {
-	// ID is the app's ID, the aud of its access tokens.
-	ID string `toml:"id"`
-	// Name is what the console calls the app. Empty is its ID.
-	Name string `toml:"name"`
-	// Keys are the bk_ keys its backends call bell with. List the old and
-	// the new one while a key rotates.
-	Keys []string `toml:"keys" secret:"true"`
-	// AdminKeys are bk_ keys that may also edit the app's templates in the
-	// database, for a console or a deployment. Empty, no one may.
-	AdminKeys []string `toml:"admin_keys" secret:"true"`
-	// SecretKey is one of the app's ward secret keys (sk_...), with which
-	// bell reads users' verified addresses and push tokens. Without it,
-	// users get no mail, texts or push notifications unless Send names an
-	// address.
-	SecretKey string `toml:"secret_key" secret:"true"`
-	// DefaultLocale words notifications for users who chose no language.
-	// Empty is templates.default_locale.
-	DefaultLocale string `toml:"default_locale"`
-	// Email sends the app's mail. Empty sends none.
-	Email *Email `toml:"email"`
-	// SMS sends the app's texts. Empty sends none.
-	SMS *sms.Config `toml:"sms"`
-	// SMSCountries, when not empty, are the calling codes texts may go to,
-	// such as "+86".
-	SMSCountries []string `toml:"sms_countries"`
-	Push         AppPush  `toml:"push"`
-	// Webhook is the app's endpoint, for the webhook channel and the events
-	// it takes. Empty, or not enabled, sends no webhook.
-	Webhook *AppWebhook `toml:"webhook"`
-	// WeCom, DingTalk and Feishu send messages to people and groups of a
-	// company, and WeChat the template messages of an Official Account.
-	// Empty, or not enabled, sends none.
-	WeCom    *chat.WeComConfig    `toml:"wecom"`
-	DingTalk *chat.DingTalkConfig `toml:"dingtalk"`
-	Feishu   *chat.FeishuConfig   `toml:"feishu"`
-	WeChat   *chat.WeChatConfig   `toml:"wechat"`
+// Scheme starts bell's sealed values: "benc1:<key ID>:<base64url>", the text
+// form of seal/safe under bell's own label.
+const Scheme = "benc1"
+
+// keyring returns the keys that seal the secrets of channels and the apps'
+// ward keys in the database: the current one seals, and it and the previous
+// ones open.
+func (c *Config) keyring() (*safe.Keyring, error) {
+	ring, err := c.Secrets.Keyring()
+	if err != nil {
+		return nil, fmt.Errorf("secrets.%w", err)
+	}
+	return ring.WithScheme(Scheme), nil
 }
 
-// chatPlatform is one of an app's chat channels that is enabled.
-type chatPlatform struct {
-	channel  notify.Channel
-	app      notifications.ChatApp
-	validate func() error
-	open     func(chat.Options) (chat.Sender, error)
-}
-
-// chats returns the enabled chat channels of a.
-func (a App) chats() []chatPlatform {
-	var out []chatPlatform
-	if c := a.WeCom; c != nil && c.Enabled {
-		out = append(out, chatPlatform{
-			notify.WeCom, notifications.ChatApp{People: c.People(), Groups: slices.Sorted(maps.Keys(c.Groups))}, c.Validate,
-			func(o chat.Options) (chat.Sender, error) { return chat.NewWeCom(*c, o) },
-		})
-	}
-	if c := a.DingTalk; c != nil && c.Enabled {
-		out = append(out, chatPlatform{
-			notify.DingTalk, notifications.ChatApp{People: c.People(), Groups: slices.Sorted(maps.Keys(c.Groups))}, c.Validate,
-			func(o chat.Options) (chat.Sender, error) { return chat.NewDingTalk(*c, o) },
-		})
-	}
-	if c := a.Feishu; c != nil && c.Enabled {
-		out = append(out, chatPlatform{
-			notify.Feishu, notifications.ChatApp{People: c.People(), Groups: slices.Sorted(maps.Keys(c.Groups))}, c.Validate,
-			func(o chat.Options) (chat.Sender, error) { return chat.NewFeishu(*c, o) },
-		})
-	}
-	if c := a.WeChat; c != nil && c.Enabled {
-		out = append(out, chatPlatform{
-			notify.WeChat, notifications.ChatApp{People: true, Account: c.AppID}, c.Validate,
-			func(o chat.Options) (chat.Sender, error) { return chat.NewWeChat(*c, o) },
-		})
-	}
-	return out
-}
-
-// webhook returns the app's endpoint if it is enabled, else nil.
-func (a App) webhook() *AppWebhook {
-	if a.Webhook == nil || !a.Webhook.Enabled {
-		return nil
-	}
-	return a.Webhook
-}
-
-// Email locates an app's mail server. Settings left empty take their
-// defaults, which configuration tags do not reach inside the list of apps.
-type Email struct {
-	// Addr is host:port.
-	Addr string `toml:"addr"`
-	// Security is starttls, tls or none. Empty is starttls.
-	Security smtp.Security `toml:"security"`
-	// Username, when set, logs in; Password is its password.
-	Username string `toml:"username"`
-	Password string `toml:"password" secret:"true"`
-	// From is the sender, such as "Shop <no-reply@shop.example>".
-	From string `toml:"from"`
-	// Timeout bounds each delivery. Zero is 30 seconds.
-	Timeout time.Duration `toml:"timeout"`
-	// LocalName is the host name sent in EHLO. Empty is the machine's.
-	LocalName string `toml:"local_name"`
-}
-
-// SMTP returns the mailer's configuration, with the defaults filled in.
-func (e Email) SMTP() smtp.Config {
-	c := smtp.Config{Addr: e.Addr, Security: e.Security, Username: e.Username, Password: e.Password, From: e.From, Timeout: e.Timeout, LocalName: e.LocalName}
-	if c.Security == "" {
-		c.Security = smtp.StartTLS
-	}
-	if c.Timeout <= 0 {
-		c.Timeout = 30 * time.Second
-	}
-	return c
-}
-
-// AppPush configures the push services of an app, as lark's do. Each
-// provider is optional.
-type AppPush struct {
-	platforms.Config
-	// TTL is how long push services keep a notification for an offline
-	// device. Zero is a day.
-	TTL time.Duration `toml:"ttl"`
-}
-
-// AppWebhook is an app's webhook endpoint.
-type AppWebhook struct {
-	// Enabled sends to the endpoint. One not enabled gets nothing, and its
-	// other settings are not checked.
-	Enabled bool   `toml:"enabled"`
-	URL     string `toml:"url"`
-	// Secrets sign each request, as Standard Webhooks describes: whsec_
-	// secrets, each of which the endpoint may verify with.
-	Secrets []string `toml:"secrets" secret:"true"`
-	// Events are the event types the endpoint takes besides the
-	// notifications of the webhook channel, such as delivery.finished or
-	// inbox.*.
-	Events []string `toml:"events"`
-}
-
-// Endpoint returns the hail endpoint of w.
-func (w AppWebhook) Endpoint() hail.Endpoint {
-	ep := hail.Endpoint{URL: w.URL, Types: append([]string{"notification"}, w.Events...)}
-	for _, s := range w.Secrets {
-		if secret, err := hail.ParseSecret(s); err == nil {
-			ep.Secrets = append(ep.Secrets, secret)
-		}
-	}
-	return ep
-}
-
-// endpoints returns the enabled webhook endpoints of the apps by app ID.
-// Only they are sent to.
-func (c *Config) endpoints() map[string]hail.Endpoint {
-	out := map[string]hail.Endpoint{}
-	for _, a := range c.Apps {
-		if w := a.webhook(); w != nil {
-			out[a.ID] = w.Endpoint()
-		}
-	}
-	return out
+// Channels is what holds for the channels of every app.
+type Channels struct {
+	// AllowNetworks are the internal networks that channels may call, such as
+	// that of a mail server of one's own. bell refuses every other address
+	// that is not public, since channels are set up in the console: whoever may
+	// do that could otherwise have bell call what only bell can reach.
+	AllowNetworks []netip.Prefix `toml:"allow_networks" env:"ALLOW_NETWORKS"`
 }
 
 // Auth says how users are authenticated: by ward's access tokens, and by the
@@ -258,7 +110,9 @@ type Auth struct {
 // Ward is where bell looks users up, and where ward's texts come from.
 type Ward struct {
 	// Address is ward's gRPC address, host:port, or disc:///ward with
-	// discovery.enabled. Required when an app has a secret key.
+	// discovery.enabled. Without it, apps have no ward key: bell looks no
+	// users up, and sends mail, texts and push notifications only to the
+	// addresses that Send names.
 	Address string `toml:"address" env:"ADDRESS"`
 	// Insecure calls ward without TLS, inside a private network only.
 	Insecure bool          `toml:"insecure" env:"INSECURE"`
@@ -291,7 +145,7 @@ type WardWebhook struct {
 	// Path is where ward posts: http://<bell>:<internal port><path>.
 	Path string `toml:"path" env:"PATH" default:"/hooks/ward"`
 	// Secrets are the whsec_ secrets of webhooks that take the events of
-	// every app bell serves.
+	// every app that bell serves.
 	Secrets []string `toml:"secrets" env:"SECRETS" secret:"true"`
 	// AppSecrets are the whsec_ secrets of each app's own webhooks, by app
 	// ID.
@@ -341,20 +195,6 @@ type Console struct {
 	CORSOrigins []string `toml:"cors_origins" env:"CORS_ORIGINS"`
 }
 
-// Templates configures the templates and their texts.
-type Templates struct {
-	// Dir holds a TOML or JSON file of texts per locale, such as en.toml and
-	// zh-CN.toml. Empty uses only the built-in texts.
-	Dir string `toml:"dir"`
-	// DefaultLocale holds every text, and words what no other locale can.
-	DefaultLocale string `toml:"default_locale" default:"en"`
-	// Categories group templates for users' opt-outs. security, billing and
-	// approvals are built in, the first required.
-	Categories []templates.Category `toml:"categories"`
-	// List are the templates.
-	List []templates.Template `toml:"list"`
-}
-
 // Delivery tunes the relay that plans and delivers.
 type Delivery struct {
 	// Interval is how often the relay looks for work. The replica that
@@ -379,10 +219,6 @@ type Webhooks struct {
 	// Lifetime is how long a webhook that keeps failing is tried.
 	Lifetime time.Duration `toml:"lifetime" env:"LIFETIME" default:"24h"`
 	Timeout  time.Duration `toml:"timeout" env:"TIMEOUT" default:"10s"`
-	// AllowPrivateNetworks lets the apps' webhook URLs reach private,
-	// loopback and link-local addresses, for apps on bell's own network.
-	// Off, such addresses are refused against server-side request forgery.
-	AllowPrivateNetworks bool `toml:"allow_private_networks" env:"ALLOW_PRIVATE_NETWORKS"`
 }
 
 // Events publishes inbox and delivery events to NATS JetStream.
@@ -529,44 +365,6 @@ func WatchConfig(args []string, lookup func(string) (string, bool), out io.Write
 	return live, err
 }
 
-// AppIDs returns the IDs of the apps.
-func (c *Config) AppIDs() []string {
-	ids := make([]string, len(c.Apps))
-	for i, a := range c.Apps {
-		ids[i] = a.ID
-	}
-	return ids
-}
-
-// SecretKeys returns the ward secret key of each app that has one.
-func (c *Config) SecretKeys() map[string]string {
-	out := map[string]string{}
-	for _, a := range c.Apps {
-		if a.SecretKey != "" {
-			out[a.ID] = a.SecretKey
-		}
-	}
-	return out
-}
-
-// Keys returns the backend keys of each app.
-func (c *Config) Keys() map[string][]string {
-	out := map[string][]string{}
-	for _, a := range c.Apps {
-		out[a.ID] = a.Keys
-	}
-	return out
-}
-
-// AdminKeys returns the admin keys of each app.
-func (c *Config) AdminKeys() map[string][]string {
-	out := map[string][]string{}
-	for _, a := range c.Apps {
-		out[a.ID] = a.AdminKeys
-	}
-	return out
-}
-
 // relays returns the database connections that the relays may hold at once.
 func (c *Config) relays() int {
 	n := c.Delivery.Concurrency
@@ -574,42 +372,4 @@ func (c *Config) relays() int {
 		n += c.Events.Concurrency
 	}
 	return n
-}
-
-// templateOptions are the options of templates.Load.
-func (c *Config) templateOptions() templates.Options {
-	return templates.Options{Default: c.Templates.DefaultLocale, Templates: c.Templates.List, Categories: c.Templates.Categories}
-}
-
-// apps returns what the use cases know of each app, whose providers o may
-// give.
-func (c *Config) apps(o Options) map[string]notifications.App {
-	out := map[string]notifications.App{}
-	for _, a := range c.Apps {
-		chats := map[notify.Channel]notifications.ChatApp{}
-		for _, x := range a.chats() {
-			chats[x.channel] = x.app
-		}
-		out[a.ID] = notifications.App{
-			DefaultLocale: a.DefaultLocale,
-			Email:         a.Email != nil || o.Mailers[a.ID] != nil,
-			SMS:           a.SMS != nil || o.SMS[a.ID] != nil,
-			Push:          a.Push.Configured() || o.Push[a.ID] != nil,
-			Webhook:       a.webhook() != nil, SMSCountries: a.SMSCountries,
-			Chats: chats,
-		}
-	}
-	return out
-}
-
-// CheckTemplates loads the templates and texts of cfg, for bell check.
-func CheckTemplates(cfg Config) error {
-	var sources []fs.FS
-	if cfg.Templates.Dir != "" {
-		sources = append(sources, os.DirFS(cfg.Templates.Dir))
-	}
-	if _, err := templates.Load(cfg.templateOptions(), sources...); err != nil {
-		return srv.UsageError(fmt.Errorf("templates: %w", err))
-	}
-	return nil
 }

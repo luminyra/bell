@@ -1,6 +1,79 @@
 -- bell's schema. Until 1.0 this file changes in place: drop and recreate the
 -- database on upgrade.
 
+-- The ward apps that bell serves. What ward calls an app is asked of ward, not
+-- kept here. settings is a JSON object of the default locale, the categories
+-- and the rate limits; ward_key is one of the app's sk_ keys, sealed with the
+-- key of bell's [secrets] and bound to the app, and ward_key_hint its end.
+-- revision counts the changes.
+CREATE TABLE apps (
+	app_id        TEXT        PRIMARY KEY,
+	enabled       BOOLEAN     NOT NULL DEFAULT true,
+	settings      JSONB       NOT NULL DEFAULT '{}',
+	ward_key      TEXT        NOT NULL DEFAULT '',
+	ward_key_hint TEXT        NOT NULL DEFAULT '',
+	revision      BIGINT      NOT NULL DEFAULT 1,
+	created_at    TIMESTAMPTZ NOT NULL,
+	updated_at    TIMESTAMPTZ NOT NULL
+);
+
+-- The bk_ keys of the apps' backends, of which only the SHA-256 is kept, in
+-- hex, and the end, to tell them apart. An admin key may also edit the app's
+-- templates.
+CREATE TABLE app_keys (
+	id         TEXT        PRIMARY KEY,
+	app_id     TEXT        NOT NULL REFERENCES apps (app_id) ON DELETE CASCADE,
+	name       TEXT        NOT NULL,
+	digest     TEXT        NOT NULL UNIQUE,
+	hint       TEXT        NOT NULL,
+	admin      BOOLEAN     NOT NULL DEFAULT false,
+	created_at TIMESTAMPTZ NOT NULL,
+	created_by TEXT        NOT NULL DEFAULT ''
+);
+
+CREATE INDEX app_keys_app ON app_keys (app_id, created_at, id);
+
+-- The channels that each app has set up: live is the version in use, latest
+-- the last one saved, and revision counts the changes of the row.
+CREATE TABLE channels (
+	app_id     TEXT        NOT NULL REFERENCES apps (app_id) ON DELETE CASCADE,
+	channel    TEXT        NOT NULL,
+	enabled    BOOLEAN     NOT NULL,
+	live       INTEGER     NOT NULL,
+	latest     INTEGER     NOT NULL,
+	revision   BIGINT      NOT NULL DEFAULT 1,
+	created_at TIMESTAMPTZ NOT NULL,
+	updated_at TIMESTAMPTZ NOT NULL,
+	PRIMARY KEY (app_id, channel)
+);
+
+-- The settings of a channel, a version for each time they were saved, of which
+-- the last ten are kept. settings is a JSON object of the names and values
+-- that are no secret. secrets is one of those that are, sealed with the key of
+-- bell's [secrets] and bound to the app, the channel and the version; hints
+-- says of each by name what may be shown of it, such as its end.
+CREATE TABLE channel_versions (
+	app_id     TEXT        NOT NULL,
+	channel    TEXT        NOT NULL,
+	version    INTEGER     NOT NULL,
+	settings   JSONB       NOT NULL DEFAULT '{}',
+	secrets    TEXT        NOT NULL DEFAULT '',
+	hints      JSONB       NOT NULL DEFAULT '{}',
+	created_at TIMESTAMPTZ NOT NULL,
+	created_by TEXT        NOT NULL DEFAULT '',
+	PRIMARY KEY (app_id, channel, version),
+	FOREIGN KEY (app_id, channel) REFERENCES channels (app_id, channel) ON DELETE CASCADE
+);
+
+-- One row, which every change of the four tables above counts up, so that the
+-- replicas see that there is one. Its lock lets one change at a time happen.
+CREATE TABLE settings_revision (
+	id       BOOLEAN PRIMARY KEY DEFAULT true CHECK (id),
+	revision BIGINT  NOT NULL
+);
+
+INSERT INTO settings_revision (revision) VALUES (1);
+
 -- What backends asked to send. user_id, email, phone and chats are the
 -- recipient as the request named it, chats a JSON object of {id} or {group}
 -- by chat channel; channels are those it asked for, empty for the
@@ -13,7 +86,7 @@ CREATE TABLE notifications (
 	phone           TEXT        NOT NULL DEFAULT '',
 	chats           JSONB       NOT NULL DEFAULT '{}',
 	template        TEXT        NOT NULL,
-	-- The version of the template in the database; 0 is the configuration's.
+	-- The version of the template in the database; 0 is a built-in one.
 	template_version INTEGER    NOT NULL DEFAULT 0,
 	category        TEXT        NOT NULL,
 	data            JSONB       NOT NULL DEFAULT '{}',
@@ -137,8 +210,8 @@ CREATE TABLE deleted_users (
 	deleted_at TIMESTAMPTZ NOT NULL
 );
 
--- An app's templates, which come before those of the configuration once a
--- version is live. content is the draft, at revision; live is the published
+-- An app's templates, which come before the built-in ones once a version is
+-- live. content is the draft, at revision; live is the published
 -- version in use, 0 for none, and latest the last one published.
 CREATE TABLE templates (
 	app_id     TEXT        NOT NULL,
@@ -153,7 +226,8 @@ CREATE TABLE templates (
 );
 
 -- The published versions of the templates, which never change. revision is
--- that of the draft each was published from.
+-- that of the draft each was published from, and locale the app's default one
+-- then, which words what the others lack.
 CREATE TABLE template_versions (
 	app_id     TEXT        NOT NULL,
 	name       TEXT        NOT NULL,
@@ -161,6 +235,7 @@ CREATE TABLE template_versions (
 	revision   BIGINT      NOT NULL,
 	content    JSONB       NOT NULL,
 	created_at TIMESTAMPTZ NOT NULL,
+	locale     TEXT        NOT NULL DEFAULT 'en',
 	PRIMARY KEY (app_id, name, version),
 	UNIQUE (app_id, name, revision),
 	FOREIGN KEY (app_id, name) REFERENCES templates (app_id, name)

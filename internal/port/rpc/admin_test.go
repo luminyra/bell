@@ -69,7 +69,7 @@ func TestDataHidden(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &Admin{Catalog: &catalog.Service{Files: set}}
+	s := &Admin{Catalog: &catalog.Service{Builtin: set}}
 	ctx := context.WithValue(t.Context(), operatorKey{}, Operator{ID: "u", Admin: true})
 	for category, hidden := range map[string]bool{"orders": false, "security": true, "gone": true} {
 		n := s.notification(ctx, notify.Notification{Category: category, Data: map[string]string{"code": "123456"}})

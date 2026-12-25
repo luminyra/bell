@@ -110,7 +110,7 @@ func setup(t *testing.T, events bool) fixture {
 	}
 	return fixture{db: db, work: work, event: box, service: &notifications.Service{
 		Store: persistence.New(db), Directory: directory{}, Senders: senders{}, Templates: set,
-		Apps: map[string]notifications.App{"a": {}}, Commit: e.Commit(db, work, eventBox),
+		Apps: notifications.AppMap{"a": {}}, Commit: e.Commit(db, work, eventBox),
 	}}
 }
 

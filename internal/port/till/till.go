@@ -52,8 +52,8 @@ type Sender interface {
 // Notices words till's events as notifications.
 type Notices struct {
 	Sender Sender
-	// Apps are the apps bell serves; events of others are dropped.
-	Apps []string
+	// Serves reports whether bell serves an app; events of others are dropped.
+	Serves func(app string) bool
 	// Events are the types to word, as patterns; empty is every one of
 	// Types.
 	Events []string
@@ -119,7 +119,7 @@ func (n *Notices) send(ctx context.Context, id string, t event.Type, app, custom
 	switch {
 	case !t.MatchesAny(n.Events):
 		return nil
-	case !slices.Contains(n.Apps, app):
+	case !n.Serves(app):
 		log.DebugContext(ctx, "till event dropped: bell does not serve the app")
 		return nil
 	case customer == "" || id == "":

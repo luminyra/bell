@@ -1,6 +1,6 @@
-import { Bell, FileText, LayoutDashboard, type LucideIcon, RadioTower, ScrollText, SlidersHorizontal } from "lucide-react";
+import { Bell, FileText, LayoutDashboard, type LucideIcon, RadioTower, ScrollText, Settings2, SlidersHorizontal } from "lucide-react";
 
-export type Page = "overview" | "audit" | "notifications" | "templates" | "channels" | "preferences";
+export type Page = "overview" | "audit" | "notifications" | "templates" | "channels" | "preferences" | "settings";
 
 export interface NavItem {
   path: string;
@@ -19,6 +19,7 @@ const appPages: [string, Page, LucideIcon][] = [
   ["templates", "templates", FileText],
   ["channels", "channels", RadioTower],
   ["preferences", "preferences", SlidersHorizontal],
+  ["settings", "settings", Settings2],
 ];
 
 // nav lists the console's pages: those about every app, and those of the

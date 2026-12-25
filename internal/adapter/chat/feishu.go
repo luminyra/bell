@@ -21,9 +21,6 @@ import (
 // FeishuConfig configures a company's own Feishu or Lark app, whose bot
 // sends to people, and custom group robots. Either may be left out.
 type FeishuConfig struct {
-	// Enabled sends through Feishu. One not enabled sends nothing, and its
-	// other settings are not checked.
-	Enabled   bool   `toml:"enabled"`
 	AppID     string `toml:"app_id"`
 	AppSecret string `toml:"app_secret" secret:"true"`
 	// Endpoint is the API's URL, and AccountsEndpoint that of the access

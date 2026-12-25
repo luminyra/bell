@@ -9,9 +9,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/luminyra/bell/internal/adapter/channels"
-	"github.com/luminyra/bell/internal/adapter/sms"
-	"github.com/luminyra/bell/internal/adapter/ward"
+	"github.com/luminyra/bell/internal/adapter/providers"
+	"github.com/luminyra/bell/internal/domain/notify"
 	"github.com/luminyra/conf"
 	"github.com/luminyra/ioc"
 	"github.com/luminyra/obs/telemetry"
@@ -29,13 +28,9 @@ type Options struct {
 	// Started, when set, is called once every listener accepts, with the
 	// bound address of each: "http", "grpc" and "internal".
 	Started func(map[string]net.Addr)
-	// The providers of each app, by app ID, in place of those the
-	// configuration makes, such as fakes in tests.
-	Mailers map[string]channels.Mailer
-	SMS     map[string]sms.Sender
-	Push    map[string]channels.PushSender
-	// Ward, when set, replaces the ward that ward.address names.
-	Ward ward.API
+	// Opened, when set, may change a channel of an app that was opened, such as
+	// to a fake of a test.
+	Opened func(app string, c notify.Channel, o *providers.Opened)
 }
 
 // Run serves until ctx ends. args are the command-line arguments.

@@ -24,7 +24,7 @@ func TestTwilioReports(t *testing.T) {
 	const cb = "https://bell.example.com/hooks/sms/twilio/a"
 	rep := &reporter{}
 	mux := http.NewServeMux()
-	mux.Handle("POST /hooks/sms/twilio/{app}", &hook.TwilioReports{Reporter: rep, Apps: map[string]hook.TwilioApp{"a": {URL: cb, AuthToken: "tok"}}})
+	mux.Handle("POST /hooks/sms/twilio/{app}", &hook.TwilioReports{Reporter: rep, App: func(id string) (hook.TwilioApp, bool) { return hook.TwilioApp{URL: cb, AuthToken: "tok"}, id == "a" }})
 	post := func(app string, form url.Values, sig string) int {
 		req := httptest.NewRequest(http.MethodPost, "/hooks/sms/twilio/"+app, strings.NewReader(form.Encode()))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")

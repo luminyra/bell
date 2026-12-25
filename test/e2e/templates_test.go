@@ -40,7 +40,7 @@ func TestTemplates(t *testing.T) {
 	}
 	titles := func() []string {
 		t.Helper()
-		n, _, err := e.client.Send(ctx, bellsdk.Message{UserID: "alice", Template: "order.shipped", Channels: []bellsdk.Channel{bellsdk.ChannelInbox}, Data: map[string]string{"order": "1"}})
+		n, _, err := e.client.Send(ctx, bellsdk.Message{UserID: "alice", Template: "till.subscription.canceled", Channels: []bellsdk.Channel{bellsdk.ChannelInbox}, Data: map[string]string{"plan": "1", "order": "1"}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -51,11 +51,11 @@ func TestTemplates(t *testing.T) {
 		}
 		return []string{page.GetItems()[0].GetTitle(), strconv.Itoa(int(n.GetTemplateVersion()))}
 	}
-	if got := titles(); !slices.Equal(got, []string{"Order 1 shipped", "0"}) {
-		t.Errorf("the file's: %q", got)
+	if got := titles(); !slices.Equal(got, []string{"Your 1 subscription has ended", "0"}) {
+		t.Errorf("the built-in: %q", got)
 	}
 
-	d, err := admin.Templates.CreateTemplate(ctx, &bellv1.CreateTemplateRequest{Name: "order.shipped", Content: content("Parcel {order}")})
+	d, err := admin.Templates.CreateTemplate(ctx, &bellv1.CreateTemplateRequest{Name: "till.subscription.canceled", Content: content("Parcel {order}")})
 	if err != nil || d.GetRevision() != 1 || len(d.GetProblems()) != 0 || d.GetContent().GetTexts()[1].GetLocale() != "zh-CN" ||
 		d.GetContent().GetWechat().GetUrl() != "link" || len(d.GetContent().GetFallbacks()) != 1 || len(d.GetContent().GetSms().GetParams()) != 1 {
 		t.Fatal(d, err)
@@ -65,7 +65,7 @@ func TestTemplates(t *testing.T) {
 		Locale   string
 		Channels []struct{ Channel, Title, ProviderTemplate string }
 	}
-	if code := e.call(http.MethodPost, "/v1/templates/order.shipped:preview", adminKey, map[string]any{"locale": "zh-CN", "data": map[string]string{"order": "9"}}, &preview); code != 200 ||
+	if code := e.call(http.MethodPost, "/v1/templates/till.subscription.canceled:preview", adminKey, map[string]any{"locale": "zh-CN", "data": map[string]string{"order": "9"}}, &preview); code != 200 ||
 		preview.Locale != "zh-CN" || len(preview.Channels) != 2 || preview.Channels[0].Title != "订单 9" || preview.Channels[1].ProviderTemplate != "TPL" {
 		t.Errorf("preview: %d %+v", code, preview)
 	}
@@ -76,18 +76,18 @@ func TestTemplates(t *testing.T) {
 		LiveVersion, LatestVersion int
 		Revision                   string
 	}
-	if code := e.call(http.MethodPost, "/v1/templates/order.shipped:publish", adminKey, map[string]any{"revision": "1"}, &tpl); code != 200 || tpl.LiveVersion != 1 {
+	if code := e.call(http.MethodPost, "/v1/templates/till.subscription.canceled:publish", adminKey, map[string]any{"revision": "1"}, &tpl); code != 200 || tpl.LiveVersion != 1 {
 		t.Fatalf("publish: %d %+v", code, tpl)
 	}
 	if got := titles(); !slices.Equal(got, []string{"Parcel 1", "1"}) {
 		t.Errorf("the database's: %q", got)
 	}
-	if code := e.call(http.MethodPut, "/v1/templates/order.shipped", adminKey, map[string]any{"revision": "1", "content": map[string]any{
+	if code := e.call(http.MethodPut, "/v1/templates/till.subscription.canceled", adminKey, map[string]any{"revision": "1", "content": map[string]any{
 		"category": "orders", "channels": []string{"CHANNEL_INBOX"}, "texts": []map[string]string{{"locale": "en", "channel": "CHANNEL_INBOX", "title": "Box {order}"}},
 	}}, &tpl); code != 200 || tpl.Revision != "2" {
 		t.Fatalf("update: %d %+v", code, tpl)
 	}
-	if _, err := admin.Templates.PublishTemplate(ctx, &bellv1.PublishTemplateRequest{Name: "order.shipped", Revision: 2}); err != nil {
+	if _, err := admin.Templates.PublishTemplate(ctx, &bellv1.PublishTemplateRequest{Name: "till.subscription.canceled", Revision: 2}); err != nil {
 		t.Fatal(err)
 	}
 	if got := titles(); !slices.Equal(got, []string{"Box 1", "2"}) {
@@ -100,29 +100,29 @@ func TestTemplates(t *testing.T) {
 		}
 		NextPageToken string
 	}
-	if code := e.call(http.MethodGet, "/v1/templates/order.shipped/versions?pageSize=1", adminKey, nil, &versions); code != 200 || len(versions.Versions) != 1 || !versions.Versions[0].Live {
+	if code := e.call(http.MethodGet, "/v1/templates/till.subscription.canceled/versions?pageSize=1", adminKey, nil, &versions); code != 200 || len(versions.Versions) != 1 || !versions.Versions[0].Live {
 		t.Errorf("versions: %d %+v", code, versions)
 	}
-	if code := e.call(http.MethodGet, "/v1/templates/order.shipped/versions?pageToken="+versions.NextPageToken, adminKey, nil, &versions); code != 200 || versions.Versions[0].Version != 1 || versions.Versions[0].Live {
+	if code := e.call(http.MethodGet, "/v1/templates/till.subscription.canceled/versions?pageToken="+versions.NextPageToken, adminKey, nil, &versions); code != 200 || versions.Versions[0].Version != 1 || versions.Versions[0].Live {
 		t.Errorf("versions: %d %+v", code, versions)
 	}
-	if code := e.call(http.MethodPost, "/v1/templates/order.shipped:rollback", adminKey, map[string]any{"version": 1}, &tpl); code != 200 || tpl.LiveVersion != 1 {
+	if code := e.call(http.MethodPost, "/v1/templates/till.subscription.canceled:rollback", adminKey, map[string]any{"version": 1}, &tpl); code != 200 || tpl.LiveVersion != 1 {
 		t.Errorf("rollback: %d %+v", code, tpl)
 	}
 	if got := titles(); !slices.Equal(got, []string{"Parcel 1", "1"}) {
 		t.Errorf("rolled back: %q", got)
 	}
-	if v, err := admin.Templates.GetTemplateVersion(ctx, &bellv1.GetTemplateVersionRequest{Name: "order.shipped", Version: 1}); err != nil || !v.GetLive() || v.GetRevision() != 1 || len(v.GetProblems()) != 0 {
+	if v, err := admin.Templates.GetTemplateVersion(ctx, &bellv1.GetTemplateVersionRequest{Name: "till.subscription.canceled", Version: 1}); err != nil || !v.GetLive() || v.GetRevision() != 1 || len(v.GetProblems()) != 0 {
 		t.Errorf("version 1: %v %v", v, err)
 	}
-	if _, err := admin.Templates.RollbackTemplate(ctx, &bellv1.RollbackTemplateRequest{Name: "order.shipped"}); err != nil {
+	if _, err := admin.Templates.RollbackTemplate(ctx, &bellv1.RollbackTemplateRequest{Name: "till.subscription.canceled"}); err != nil {
 		t.Error(err)
 	}
-	if got := titles(); !slices.Equal(got, []string{"Order 1 shipped", "0"}) {
+	if got := titles(); !slices.Equal(got, []string{"Your 1 subscription has ended", "0"}) {
 		t.Errorf("withdrawn: %q", got)
 	}
-	list, err := admin.Templates.ListTemplates(ctx, &bellv1.ListTemplatesRequest{PageSize: 1})
-	if err != nil || len(list.GetTemplates()) != 1 || list.GetNextPageToken() != "" || list.GetTemplates()[0].GetLatestVersion() != 2 {
+	list, err := admin.Templates.ListTemplates(ctx, &bellv1.ListTemplatesRequest{PageSize: 100})
+	if err != nil || len(list.GetTemplates()) != 4 || list.GetNextPageToken() != "" || list.GetTemplates()[3].GetLatestVersion() != 2 {
 		t.Errorf("list: %v %v", list, err)
 	}
 
@@ -153,7 +153,7 @@ func TestTemplates(t *testing.T) {
 			return err
 		}, codes.AlreadyExists},
 		"changed": {func() error {
-			_, err := admin.Templates.UpdateTemplate(ctx, &bellv1.UpdateTemplateRequest{Name: "order.shipped", Revision: 1, Content: content("x")})
+			_, err := admin.Templates.UpdateTemplate(ctx, &bellv1.UpdateTemplateRequest{Name: "till.subscription.canceled", Revision: 1, Content: content("x")})
 			return err
 		}, codes.Aborted},
 		"unfit": {func() error {
@@ -197,14 +197,14 @@ func TestTemplates(t *testing.T) {
 			}
 		}
 	}
-	// Another app has nothing of these, and its admin key works as a
+	// Another app has nothing of these but what was imported, and its admin key works as a
 	// backend's too.
 	blog, err := bellsdk.Dial(bellsdk.ClientConfig{Address: e.addrs["grpc"].String(), Key: "bk_adminadminadminadminadminadminblog", Insecure: true})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = blog.Close() }()
-	if list, err := blog.Templates.ListTemplates(ctx, &bellv1.ListTemplatesRequest{}); err != nil || len(list.GetTemplates()) != 0 {
+	if list, err := blog.Templates.ListTemplates(ctx, &bellv1.ListTemplatesRequest{}); err != nil || len(list.GetTemplates()) != 3 {
 		t.Errorf("another app: %v %v", list, err)
 	}
 	if _, err := blog.UnreadCount(ctx, "bob"); err != nil {

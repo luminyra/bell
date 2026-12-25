@@ -69,12 +69,12 @@ urgent = { dingtalk = { text = "now" } }`)}})
 	}
 	c, asked := chats{sent: new([]string), errs: map[string]error{}}, new(int)
 	s.Templates, s.Senders, s.Directory = set, c, wechatWard{directory{t: t}, asked}
-	app := s.Apps["a"]
+	app, _ := s.Apps.App("a")
 	app.Chats = map[notify.Channel]notifications.ChatApp{
 		notify.WeCom: {People: true, Groups: []string{"ops"}}, notify.Feishu: {People: true}, notify.DingTalk: {Groups: []string{"ops"}},
 		notify.WeChat: {People: true, Account: "wx"},
 	}
-	s.Apps["a"] = app
+	s.Apps = notifications.AppMap{"a": app}
 	return s, st, c, asked
 }
 

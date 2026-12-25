@@ -84,12 +84,14 @@ export const api = {
   get: <T>(path: string, query?: Query) => request<T>("GET", path, { query }),
   post: <T>(path: string, body: unknown = {}) => request<T>("POST", path, { body }),
   put: <T>(path: string, body: unknown) => request<T>("PUT", path, { body }),
+  del: (path: string) => request<unknown>("DELETE", path),
 };
 
 export const enc = encodeURIComponent;
 
 // appPath is a path of an app of bell.
 export const appPath = (app: string, rest = "") => `apps/${enc(app)}${rest}`;
+export const channelPath = (app: string, channel: Channel, rest = "") => appPath(app, `/channels/${channel}${rest}`);
 export const templatePath = (app: string, name: string, rest = "") => appPath(app, `/templates/${enc(name)}${rest}`);
 
 // operator is who signed in, and what they may do.
@@ -111,11 +113,41 @@ export interface App {
   iconUrl?: string;
   defaultLocale: string;
   categories?: Category[];
+  enabled?: boolean;
 }
 
 export interface Category {
   name: string;
   required?: boolean;
+  builtin?: boolean;
+}
+
+export interface AppSettings {
+  app: App;
+  revision: string;
+  // The app's own, without those that come with bell.
+  categories?: Category[];
+  limits?: AppLimit[];
+  wardKeyHint?: string;
+  wardKeyProblem?: string;
+  createTime: string;
+  updateTime: string;
+}
+
+export interface AppLimit {
+  channel: Channel;
+  per: string;
+  limit: number;
+  windowSeconds: string;
+}
+
+export interface AppKey {
+  keyId: string;
+  name: string;
+  hint?: string;
+  admin?: boolean;
+  createTime: string;
+  createdBy?: string;
 }
 
 export type Channel = "CHANNEL_EMAIL" | "CHANNEL_SMS" | "CHANNEL_PUSH" | "CHANNEL_INBOX" | "CHANNEL_WEBHOOK" | "CHANNEL_WECOM" | "CHANNEL_DINGTALK" | "CHANNEL_FEISHU" | "CHANNEL_WECHAT";
@@ -143,6 +175,35 @@ export interface ChannelStatus {
   lastSentTime?: string;
   lastFailedTime?: string;
   lastFailure?: string;
+  lastError?: string;
+  version?: number;
+  // problem is why version is not in use, and versionInUse what is instead.
+  problem?: string;
+  versionInUse?: number;
+  updateTime?: string;
+}
+
+export interface ChannelSettings {
+  channel: Channel;
+  enabled?: boolean;
+  revision: string;
+  version?: number;
+  latestVersion?: number;
+  settings?: Record<string, string>;
+  // What may be shown of each secret that is set.
+  secretHints?: Record<string, string>;
+  problem?: string;
+  createTime: string;
+  updateTime: string;
+}
+
+export interface ChannelVersion {
+  version: number;
+  live?: boolean;
+  settings?: Record<string, string>;
+  secretHints?: Record<string, string>;
+  createTime: string;
+  createdBy?: string;
 }
 
 export interface ChannelCount {
@@ -250,6 +311,7 @@ export interface TemplateVersion {
   problems?: string[];
 }
 
+// ConfiguredTemplate is one that comes with bell.
 export interface ConfiguredTemplate {
   name: string;
   content: TemplateContent;

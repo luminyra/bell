@@ -1,3 +1,15 @@
+# 操作员测试渠道时发出的消息。
+
+[bell.test]
+email = { subject = "{app} 测试邮件", text = "这是从 bell 控制台发出的测试邮件，{app} 的邮件渠道可以正常使用。" }
+sms = { text = "【{app}】这是从 bell 控制台发出的测试短信。" }
+push = { title = "{app} 测试推送", body = "推送可以正常使用。" }
+inbox = { title = "{app} 测试消息", body = "站内信可以正常使用。" }
+webhook = { title = "{app} 测试消息", body = "Webhook 可以正常使用。" }
+wecom = { text = "{app}：这是从 bell 控制台发出的测试消息，此渠道可以正常使用。" }
+dingtalk = { text = "{app}：这是从 bell 控制台发出的测试消息，此渠道可以正常使用。" }
+feishu = { text = "{app}：这是从 bell 控制台发出的测试消息，此渠道可以正常使用。" }
+
 [ward.sms.code.sms]
 text = "【{app}】验证码 {code}，{minutes} 分钟内有效，请勿告诉他人。"
 

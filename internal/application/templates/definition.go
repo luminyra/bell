@@ -2,6 +2,7 @@ package templates
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -16,8 +17,8 @@ import (
 	"github.com/luminyra/glot"
 )
 
-// Definition is a template kept in the database: what one of the
-// configuration sets, and its texts, which that has in locale files.
+// Definition is a template kept in the database: what a Template says, and
+// its texts, which the built-in ones have in locale files.
 type Definition struct {
 	Category string                            `json:"category,omitempty"`
 	Channels []notify.Channel                  `json:"channels,omitempty"`
@@ -51,18 +52,18 @@ type Resolved struct {
 	*Set
 	Template Template
 	// Version is the published version of a template of the database, 0 for
-	// one of the configuration.
+	// a built-in one.
 	Version int
 }
 
-// Live returns the template of the configuration named name, or
+// Live returns the template of s named name, or
 // notify.ErrUnknownTemplate. With At, it lets a Set serve an app that has no
 // templates in the database.
 func (s *Set) Live(ctx context.Context, app, name string) (Resolved, error) {
 	return s.At(ctx, app, name, 0)
 }
 
-// At returns the template of the configuration named name, which has no
+// At returns the template of s named name, which has no
 // versions but 0.
 func (s *Set) At(_ context.Context, _, name string, version int) (Resolved, error) {
 	t, ok := s.templates[name]
@@ -75,6 +76,21 @@ func (s *Set) At(_ context.Context, _, name string, version int) (Resolved, erro
 // Categories returns the categories by name.
 func (s *Set) Categories() []Category {
 	return slices.SortedFunc(maps.Values(s.categories), func(a, b Category) int { return strings.Compare(a.Name, b.Name) })
+}
+
+// Plurals returns the texts of the template named name that have plural
+// forms, as <locale>: <key>, which a template of the database cannot have.
+func (s *Set) Plurals(name string) []string {
+	var out []string
+	for locale, texts := range s.keys {
+		for key, text := range texts {
+			if text == "" && strings.HasPrefix(key, name+".") {
+				out = append(out, locale+": "+key)
+			}
+		}
+	}
+	slices.Sort(out)
+	return out
 }
 
 // Definitions returns the templates of s by name, each with its texts as
@@ -104,7 +120,7 @@ func (s *Set) Definitions() map[string]Definition {
 
 // Compile returns a Set that holds d alone, as name, with the default locale
 // and the categories of s, and what keeps d from being published: what Load
-// refuses in a configuration, and texts that glot cannot read, unknown
+// refuses, and texts that glot cannot read, unknown
 // locales and parts that a channel does not have. Words that are not at
 // fault can be rendered despite problems elsewhere; when glot can read none
 // of them, the Set is nil.
@@ -114,7 +130,7 @@ func (s *Set) Compile(name string, d Definition) (Resolved, []error) {
 	bad := func(format string, args ...any) { problems = append(problems, fmt.Errorf(format, args...)) }
 
 	// The default locale is always there, for a draft that does not word it.
-	def := s.Locale()
+	def := cmp.Or(s.base, s.Locale())
 	files := map[string]map[string]string{def: {}}
 	for _, tag := range slices.Sorted(maps.Keys(d.Texts)) {
 		locale, ok := glot.Canonical(tag)

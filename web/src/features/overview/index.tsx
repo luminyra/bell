@@ -14,22 +14,25 @@ import { Skeleton } from "@luminyra/console/ui/skeleton";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { cn } from "cn";
-import { ArrowRight, CircleAlert, CircleCheckBig, Clock, Mail, Send } from "lucide-react";
-import { lazy, Suspense, useMemo } from "react";
+import { ArrowRight, BellPlus, CircleAlert, CircleCheckBig, Clock, Mail, Plus, Send } from "lucide-react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { channelColor, ChannelName, ChannelTile, useChannelName, useReason } from "@/components/labels";
 import { Pick } from "@/components/pick";
+import { useSession } from "@/context/session";
 import { markOf, useApps } from "@/hooks/use-apps";
 import type { ChannelCount } from "@/lib/api";
 import { ways } from "@/lib/flow";
-import { count, int, slotTime, time, toDay } from "@/lib/format";
+import { count, int, share, slotTime, time, toDay } from "@/lib/format";
 import { channelsQuery, overviewQuery, recentQuery } from "@/lib/queries";
 import { minus, rate, type Slot, slots, slotsOf, sums } from "@/lib/spans";
 
 import { FlowView } from "./flow-view";
 
 const Trend = lazy(() => import("./trend").then((m) => ({ default: m.Trend })));
+
+const AddApp = lazy(() => import("@/features/app-settings/add-app").then((m) => ({ default: m.AddApp })));
 
 const page = getRouteApi("/");
 
@@ -39,8 +42,6 @@ const ends = ["sent", "failed", "pending", "notSent"] as const;
 const furthest = 720;
 // What has passed changes little: only the range itself is read anew.
 const slow = { staleTime: 5 * 60_000 };
-
-const share = (v: number | undefined) => (v === undefined ? "—" : v === 1 ? "100%" : `${(Math.floor(v * 1000) / 10).toFixed(1)}%`);
 
 // Overview answers, for every app or one: how much was sent, how much of it
 // failed and why, and what waits; what needs doing; then where notifications
@@ -55,6 +56,7 @@ export function Overview() {
   const q = useQuery({ ...overviewQuery(app, hours), refetchInterval: 60_000 });
   const past = useQueries({ queries: slotsOf(hours).slice(0, -1).map((h) => ({ ...overviewQuery(app, h), ...slow })) });
   const series = q.data && past.every((p) => p.data) ? slots([...past.map((p) => p.data!), q.data]) : undefined;
+  if (apps.data?.length === 0) return <NoApps />;
   const label = (since: string) => slotTime(since, hours > 24);
   return (
     <>
@@ -93,6 +95,25 @@ export function Overview() {
           <Apps />
         </div>
       </div>
+    </>
+  );
+}
+
+// NoApps is a bell that was just installed: there is one thing to do.
+function NoApps() {
+  const { t } = useTranslation();
+  const { me } = useSession();
+  const [adding, setAdding] = useState(false);
+  return (
+    <>
+      <PageHeader title={t("nav.pages.overview")} description={t("overview.description")} />
+      <section aria-label={t("appSettings.none")} className="flex flex-col items-center gap-3 rounded-xl border bg-card px-4 py-16 text-center">
+        <span className="grid size-12 place-items-center rounded-xl bg-brand-wash text-brand-ink" aria-hidden="true"><BellPlus className="size-6" /></span>
+        <h2 className="text-section">{t("appSettings.none")}</h2>
+        <p className="max-w-md text-sm text-pretty text-muted-foreground">{t(me.admin ? "appSettings.noneHint" : "appSettings.noneViewer")}</p>
+        {me.admin && <Button className="mt-2" onClick={() => setAdding(true)}><Plus />{t("appSettings.add")}</Button>}
+      </section>
+      {adding && <Suspense><AddApp onClose={() => setAdding(false)} /></Suspense>}
     </>
   );
 }

@@ -149,7 +149,8 @@ func TestDeletedUserAlone(t *testing.T) {
 		}
 		return n.ID
 	}
-	s.Apps["b"] = s.Apps["a"]
+	a, _ := s.Apps.App("a")
+	s.Apps = notifications.AppMap{"a": a, "b": a}
 	mine := []string{send("a", notify.Recipient{UserID: "u"}), send("a", notify.Recipient{UserID: "u", Email: "u@example.com"})}
 	other := []string{
 		send("a", notify.Recipient{Email: "u@example.com"}), send("a", notify.Recipient{Phone: "+15550001111"}),
