@@ -3,8 +3,8 @@ module github.com/luminyra/bell/sdk
 go 1.27
 
 require (
-	github.com/luminyra/bell/api v0.2.0
-	github.com/luminyra/bell/event v0.1.1-0.20261225133352-6c141bf72e5d
+	github.com/luminyra/bell/api v0.2.1-0.20261225143420-44316fcd171f
+	github.com/luminyra/bell/event v0.1.1-0.20261225143420-44316fcd171f
 	github.com/luminyra/disc v0.6.0
 	github.com/luminyra/dove v0.6.0
 	github.com/luminyra/dove/envelope v0.1.1-0.20261225132251-f96718b93dd9
