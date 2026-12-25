@@ -11,7 +11,7 @@ import { appsQuery } from "@/lib/queries";
 // the name that bell has of it, which is its ID at worst.
 export function useApps() {
   const { config } = useSession();
-  const { data, isPending } = useQuery(appsQuery);
+  const { data, error, isPending } = useQuery(appsQuery);
   const ids = useMemo(() => (data ?? []).map((a) => a.appId), [data]);
   const profiles = useAppProfiles(config.issuer, ids);
   const apps = useMemo(
@@ -22,7 +22,7 @@ export function useApps() {
       }),
     [data, profiles],
   );
-  return { data: apps, isPending };
+  return { data: apps, error, isPending };
 }
 
 // useApp is one of the apps, by its ID.

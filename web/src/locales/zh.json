@@ -884,6 +884,22 @@
     "duration": "请填写时长，例如 30s、5m 或 24h。",
     "https": "请填写以 https:// 开头的完整地址，账号密钥会发往这里。"
   },
+  "missing": {
+    "app": "没有这个应用",
+    "appHint": "bell 没有接入 {{id}}。它可能已被删除，或者网址有误。",
+    "channel": "没有这个渠道",
+    "channelHint": "bell 没有名为 {{name}} 的渠道，请检查网址。",
+    "notOffered": "这个应用不提供{{channel}}渠道",
+    "notOfferedHint": "{{app}} 不能使用这个渠道。",
+    "notOfferedOperators": "管理员用 {{app}} 登录，bell 只通过站内信、邮件和推送告诉他们有事项等待处理。",
+    "template": "没有这个模板",
+    "notification": "没有这条通知",
+    "notificationHint": "bell 没有编号为 {{id}} 的通知。旧通知到期会被删除，也可能是网址有误。",
+    "toOverview": "去概览",
+    "toChannels": "查看这个应用的渠道",
+    "toTemplates": "查看这个应用的模板",
+    "toNotifications": "查看这个应用的通知"
+  },
   "channelForm": {
     "title": "设置",
     "hint": "保存前会校验。每次保存生成一个新版本，可以随时退回。",

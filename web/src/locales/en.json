@@ -885,6 +885,22 @@
     "duration": "Write a time such as 30s, 5m or 24h.",
     "https": "Write a whole address that starts with https://: the account goes there."
   },
+  "missing": {
+    "app": "No such app",
+    "appHint": "bell does not serve {{id}}. It may have been deleted, or the address is wrong.",
+    "channel": "No such channel",
+    "channelHint": "bell has no channel named {{name}}. Check the address.",
+    "notOffered": "{{channel}} is not available here",
+    "notOfferedHint": "{{app}} cannot use this channel.",
+    "notOfferedOperators": "Operators sign in to {{app}}. bell tells them of what waits for them by the inbox, email and push alone.",
+    "template": "No such template",
+    "notification": "No such notification",
+    "notificationHint": "bell has no notification {{id}}. It deletes old ones after a while, or the address is wrong.",
+    "toOverview": "Go to the overview",
+    "toChannels": "See the app's channels",
+    "toTemplates": "See the app's templates",
+    "toNotifications": "See the app's notifications"
+  },
   "channelForm": {
     "title": "Settings",
     "hint": "They are checked before they are saved. Saving makes a new version, and any earlier one can be made live again.",

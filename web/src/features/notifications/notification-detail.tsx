@@ -16,9 +16,10 @@ import { toast } from "sonner";
 
 import { ChannelName, DeliveryState, NotificationState, useChannelName, useEvent, useReason, useRecipient } from "@/components/labels";
 import { Raw } from "@/components/raw";
+import { Missing } from "@/components/missing";
 import { useSession } from "@/context/session";
 import { useApp } from "@/hooks/use-apps";
-import { api, type Delivery, enc, type NotificationView } from "@/lib/api";
+import { api, ApiError, type Delivery, enc, type NotificationView } from "@/lib/api";
 import { languageName, time } from "@/lib/format";
 import { notificationQuery } from "@/lib/queries";
 import { qk } from "@/lib/query-keys";
@@ -36,6 +37,9 @@ export function NotificationDetail() {
     refetchInterval: ({ state: { data } }) => (data && (data.notification.state === "NOTIFICATION_STATE_ACCEPTED" || data.notification.deliveries?.some((d) => d.state === "DELIVERY_STATE_PENDING")) ? 5_000 : false),
   });
   const recipientOf = useRecipient();
+  if (q.error instanceof ApiError && q.error.status === 404) {
+    return <Missing title={t("missing.notification")} link={<Link to="/apps/$app/notifications" params={{ app }} />} to={t("missing.toNotifications")}>{t("missing.notificationHint", { id })}</Missing>;
+  }
   if (q.isError) {
     return (
       <>

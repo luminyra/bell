@@ -7,15 +7,16 @@ import { Button } from "@luminyra/console/ui/button";
 import { Skeleton } from "@luminyra/console/ui/skeleton";
 import { When } from "@luminyra/console/when";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { getRouteApi } from "@tanstack/react-router";
+import { getRouteApi, Link } from "@tanstack/react-router";
 import { FlaskConical, Power, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import { ChannelTile, useChannelName } from "@/components/labels";
+import { Missing } from "@/components/missing";
 import { useSession } from "@/context/session";
-import { useApp } from "@/hooks/use-apps";
+import { useApps } from "@/hooks/use-apps";
 import { api, type App, type Channel, channelPath, type ChannelSettings, type ChannelStatus } from "@/lib/api";
 import { channelNames, channelOf } from "@/lib/channel-form";
 import { int, share } from "@/lib/format";
@@ -35,16 +36,20 @@ const page = getRouteApi("/apps/$app/channels/$channel");
 export function ChannelDetail() {
   const { t } = useTranslation();
   const params = page.useParams();
-  const app = useApp(params.app);
+  const apps = useApps();
+  const app = apps.data?.find((a) => a.appId === params.app);
   const known = channelNames.includes(params.channel);
   const channel = channelOf(params.channel);
   const q = useQuery({ ...channelQuery(params.app, channel), enabled: known });
   const status = useQuery({ ...channelsQuery(params.app), refetchInterval: 60_000 });
   const name = useChannelName()(channel);
-  if (!known) return <DetailError name={params.channel} error={t("errors.BELL_NOT_FOUND")} />;
-  const error = q.error ?? (q.data === undefined ? status.error : null);
+  const missing = (title: string, why: string) => <Missing title={title} link={<Link to="/apps/$app/channels" params={{ app: params.app }} />} to={t("missing.toChannels")}>{why}</Missing>;
+  if (!known) return missing(t("missing.channel"), t("missing.channelHint", { name: params.channel }));
+  const error = q.error ?? (status.data ? null : status.error) ?? (app ? null : apps.error);
   if (error) return <DetailError name={name} error={error} />;
   const now = status.data?.find((c) => c.channel === channel);
+  // bell lists every channel that the app may have, set up or not.
+  if (app && status.data && !now && q.data === null) return missing(t("missing.notOffered", { channel: name }), t(app.operators ? "missing.notOfferedOperators" : "missing.notOfferedHint", { app: app.name }));
   if (!app || q.data === undefined || !now) {
     return (
       <>

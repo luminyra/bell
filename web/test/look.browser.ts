@@ -19,7 +19,8 @@ const axe = await readFile(createRequire(import.meta.url).resolve("axe-core/axe.
 const shop = "apps/01a2a202-8d43-7a49-bd6d-8588e016ad4d";
 const story = `${shop}/notifications/01KD5N000020QW8ZT3`;
 const bare = "apps/01a2a202-8d51-76f5-a2d8-edf9261bb394/channels"; // without an email channel
-const pages = ["", "todos", shop, `${shop}/notifications`, `${shop}/notifications?state=failed`, story, `${shop}/templates`, `${shop}/templates/order.shipped`, `${shop}/channels`, `${shop}/channels/email`, `${shop}/channels/sms`, `${shop}/channels/push`, `${shop}/channels/webhook`, `${shop}/channels/feishu`, `${shop}/channels/wecom`, `${shop}/channels/inbox`, `${shop}/settings`, bare.replace("channels", "settings"), bare, `${shop}/preferences`, `${shop}/preferences?user=usr_1018`, "audit", "nowhere"];
+const operators = "apps/77617264-0000-8000-8000-636f6e736f6c";
+const pages = ["", "todos", shop, `${shop}/notifications`, `${shop}/notifications?state=failed`, story, `${shop}/templates`, `${shop}/templates/order.shipped`, `${shop}/channels`, `${shop}/channels/email`, `${shop}/channels/sms`, `${shop}/channels/push`, `${shop}/channels/webhook`, `${shop}/channels/feishu`, `${shop}/channels/wecom`, `${shop}/channels/inbox`, `${shop}/settings`, bare.replace("channels", "settings"), bare, `${shop}/preferences`, `${shop}/preferences?user=usr_1018`, "audit", "nowhere", `${operators}/channels/sms`, `${shop}/channels/pigeon`, `${shop}/notifications/none`, `${shop}/templates/none`, "apps/none/settings"];
 const looks = [
   { locale: "en-US", colorScheme: "light", viewport: { width: 1440, height: 900 } },
   { locale: "zh-CN", colorScheme: "light", viewport: { width: 1024, height: 768 } },
@@ -211,6 +212,59 @@ describe("what waits for an operator", { concurrency: 3 }, () => {
     await page.getByText("So it has no keys").waitFor();
     await page.getByText("bell takes only a key that reads").waitFor();
     assert.equal(await page.getByRole("button", { name: "New key" }).count(), 0);
+    await close();
+  });
+});
+
+describe("an address of what is not there", { concurrency: 3 }, () => {
+  for (const [address, title, why, link, to] of [
+    [`${operators}/channels/sms`, "SMS is not available here", "by the inbox, email and push alone", "See the app's channels", `${operators}/channels`],
+    [`${shop}/channels/pigeon`, "No such channel", "no channel named pigeon", "See the app's channels", `${shop}/channels`],
+    [`${shop}/notifications/none`, "No such notification", "no notification none", "See the app's notifications", `${shop}/notifications`],
+    [`${shop}/templates/none`, "No such template", "a template named none", "See the app's templates", `${shop}/templates`],
+    ...["channels", "channels/sms", "notifications", "notifications/none", "templates", "templates/none", "settings", "preferences"].map((page) => [`apps/none/${page}`, "No such app", "bell does not serve none", "Go to the overview", ""]),
+    // A to-do has no page of its own.
+    ["todos/none", "Page not found", "", "", ""],
+  ]) {
+    test(`/${address} says so${link && ", and leads to the others"}`, async () => {
+      const { page, problems, close } = await open(address);
+      await page.getByRole("heading", { level: 1, name: title }).waitFor();
+      assert.equal(await page.locator("main [data-slot=skeleton]").count(), 0);
+      if (link) {
+        await page.getByText(why).waitFor();
+        await page.getByRole("main").getByRole("link", { name: link }).click();
+        await page.waitForURL(`${base}/#/${to}`);
+      }
+      assert.deepEqual(problems, []);
+      await close();
+    });
+  }
+
+  test("an app that somebody added meanwhile opens", async () => {
+    const { page, close } = await open("");
+    let asked = 0;
+    await page.route("**/v1/admin/apps", async (route) => {
+      const r = await route.fetch();
+      const { apps } = await r.json();
+      asked++;
+      await route.fulfill({ response: r, json: { apps: asked === 1 ? apps.slice(1) : apps } });
+    });
+    await page.goto(`${base}/#/${shop}/channels/email`);
+    await page.reload();
+    await page.getByRole("heading", { level: 1, name: "Email" }).waitFor();
+    assert.ok(asked >= 2);
+    await close();
+  });
+
+  test("a list of apps that cannot be read is no endless wait", async () => {
+    const { page, close } = await open("");
+    await page.route("**/v1/admin/apps", (route) => route.fulfill({ status: 500, json: { detail: "down" } }));
+    for (const address of [`${shop}/channels/email`, `${shop}/templates/order.shipped`]) {
+      await page.goto(`${base}/#/${address}`);
+      await page.reload();
+      await page.getByRole("alert").first().waitFor();
+      assert.equal(await page.locator("main [data-slot=skeleton]").count(), 0);
+    }
     await close();
   });
 });

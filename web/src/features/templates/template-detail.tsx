@@ -8,7 +8,7 @@ import { Button } from "@luminyra/console/ui/button";
 import { Skeleton } from "@luminyra/console/ui/skeleton";
 import { Spinner } from "@luminyra/console/ui/spinner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { getRouteApi, useBlocker } from "@tanstack/react-router";
+import { getRouteApi, Link, useBlocker } from "@tanstack/react-router";
 import { FileText, FlaskConical, Pencil, Rocket, Save } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -17,8 +17,9 @@ import { toast } from "sonner";
 import { When } from "@luminyra/console/when";
 import { DiffView } from "@/components/diff-view";
 import { useChannelName } from "@/components/labels";
+import { Missing } from "@/components/missing";
 import { useSession } from "@/context/session";
-import { useApp } from "@/hooks/use-apps";
+import { useApps } from "@/hooks/use-apps";
 import { DeliveryEditor } from "@/features/templates/delivery-editor";
 import { PreviewPane } from "@/features/templates/preview-pane";
 import { Problems } from "@/features/templates/problems";
@@ -40,12 +41,14 @@ const page = getRouteApi("/apps/$app/templates/$name");
 export function TemplateDetail() {
   const { t } = useTranslation();
   const { app: id, name } = page.useParams();
-  const app = useApp(id);
+  const apps = useApps();
+  const app = apps.data?.find((a) => a.appId === id);
   const own = useQuery(templateQuery(id, name));
   const configured = useQuery(configuredQuery);
   const same = configured.data?.find((c) => c.name === name);
   const missing = own.error instanceof ApiError && own.error.status === 404;
   if ((own.isError && !missing) || configured.isError) return <Failed name={name} error={own.isError && !missing ? own.error : configured.error} />;
+  if (!app && apps.error) return <Failed name={name} error={apps.error} />;
   if (own.isPending || configured.isPending || !app) {
     return (
       <div role="status">
@@ -56,7 +59,7 @@ export function TemplateDetail() {
   }
   if (own.data) return <Own key={`${id} ${name}`} app={app} template={own.data} configured={same} />;
   if (same) return <Configured key={`${id} ${name}`} app={app} template={same} />;
-  return <Failed name={name} error={t("templates.missing", { name })} />;
+  return <Missing title={t("missing.template")} link={<Link to="/apps/$app/templates" params={{ app: id }} />} to={t("missing.toTemplates")}>{t("templates.missing", { name })}</Missing>;
 }
 
 function Failed({ name, error }: { name: string; error: Error | string | null }) {

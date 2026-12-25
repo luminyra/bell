@@ -1,7 +1,7 @@
 import { Shell } from "@luminyra/console/shell";
-import { Outlet } from "@tanstack/react-router";
 import { lazy } from "react";
 
+import { AppPage } from "@/components/layout/app-page";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { NavUser } from "@/components/layout/nav-user";
 import { PageCrumbs } from "@/components/layout/page-crumbs";
@@ -14,7 +14,7 @@ export function AuthenticatedLayout() {
   return (
     <Shell sidebar={<AppSidebar />} menu={CommandMenu} user={<NavUser />}>
       <PageCrumbs />
-      <Outlet />
+      <AppPage />
     </Shell>
   );
 }

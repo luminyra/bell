@@ -152,6 +152,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- The console says so when an address names an app, a channel, a template or a notification that is not there, or a channel that the app cannot have, such as SMS for `console.app`, with a link to the others. It showed a placeholder without end, or only an error.
 - The console takes over a language and a scheme from its address only when they come with the answer to its own sign-in.
 - What the console says about a sign-in at ward that failed is in the language of the page.
 - After a restart of PostgreSQL the first requests no longer fail with an internal error: bell does not use a pooled connection that the server has closed, with the driver of `cask/postgres`, and begins a transaction again when its connection is lost meanwhile.
