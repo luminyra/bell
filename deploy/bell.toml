@@ -15,7 +15,7 @@ keys = []
 # database, such as a console's. Without one, no one may.
 admin_keys = []
 # One of the app's ward secret keys, with which bell reads users'
-# verified addresses and push tokens.
+# verified addresses and push tokens, and bell user delete who is still there.
 secret_key = ""
 # Texts through one of aliyun, tencent or twilio:
 #   sms.aliyun = { access_key_id = "...", access_key_secret = "...", sign_name = "..." }
