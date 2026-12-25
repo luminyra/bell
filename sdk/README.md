@@ -21,7 +21,7 @@ import bell "github.com/luminyra/bell/sdk"
 | Look up what became of it | `Client.Notification` |
 | Read and change a user's inbox | `Client.ListInbox`, `UnreadCount`, `MarkRead`, `MarkAllRead`, or `ForUser` with the raw clients |
 | Read and change a user's preferences | `Client.Preferences`, `Client.SetPreferences` |
-| Receive events | `Events` with `Webhook` (HTTP, Standard Webhooks signatures) or `Events.Dove`, `NewConsumer`, `Subjects` (NATS) |
+| Receive events | `Events` with `Webhook` (HTTP, Standard Webhooks signatures) or `Events.Dove`, `NewConsumer`, `Subjects` (NATS). An app names itself in `Events.AppID`, and over NATS reads [the consumer made for it](https://github.com/luminyra/dove#let-an-app-read-its-own-events-alone) |
 
 The event types are in [`github.com/luminyra/bell/event`](../event).
 

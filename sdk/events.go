@@ -17,6 +17,10 @@ import (
 // drop one already handled. A nil function drops its events, and so are
 // types bell adds later.
 type Events struct {
+	// AppID is the app that the receiver serves. An event of any other fails
+	// with event.ErrMalformed, so that it is logged and dropped. Empty takes
+	// the events of every app.
+	AppID string
 	// InboxCreated is told of an item added to a user's inbox, with the
 	// user's unread count: show it to their open sessions.
 	InboxCreated func(ctx context.Context, m event.Message[event.InboxItemData]) error
@@ -35,6 +39,9 @@ type Events struct {
 func (e Events) Handle(ctx context.Context, id string, body []byte) error {
 	t, err := event.TypeOf(body)
 	if err != nil {
+		return fmt.Errorf("bell: %w", err)
+	}
+	if err := envelope.ForApp(body, e.AppID); err != nil {
 		return fmt.Errorf("bell: %w", err)
 	}
 	switch t {

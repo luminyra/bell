@@ -8,6 +8,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- `Events.AppID` of the SDK: a receiver that serves one app names it, and events of any other are logged and dropped.
 - The console's `config.json` takes a `look_domain`, such as `example.com`: the language, the scheme and the theme color picked in one console below it are then those of all, and so are the first two when picked on the login page of a ward with the same `look_domain`. Without it nothing changes. An older console ignores it.
 - The overview of the web console draws how notifications go, from the event through the template and the channel to the result, with what goes wrong marked, and a press leads to the notifications. It has the success rate, what waits, how the figures went over the range, and why deliveries failed.
 - The console says where email has no channel, on the overview and the channel's page, with the steps to set it up.
@@ -15,7 +16,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- **Breaking:** `[till]` reads the events of a till with the shared event body, `{"type","timestamp","data"}` with `data.appId`. Replace till and bell together, once till's stream holds nothing that waits for bell: bell drops and logs events with the old body. The durable consumer is the same. bell's own events stay as they were.
+- **Breaking:** `[till]` reads the events of a till with the shared event body, `{"type","timestamp","data"}` with `data.appId`. Replace till and bell together, once till's stream holds nothing that waits for bell: bell cannot read events with the old body. It logs a warning at each try, for about eight hours, and then drops them with an error in the log. The durable consumer is the same. bell's own events stay as they were.
 - An app ID may have a dot, `*` or `>` with events on: the app is one token of the subject, with such a byte as `%XX`.
 - Errors in the console say what to do, in the language of the page; the exact words of bell or a provider are kept beneath, and what did not load can be read again in place.
 - The edges of fields and buttons in the web console are lighter and alike, and darken when pointed at or when the system asks for more contrast; a field, its label and the button beside it line up. Days are picked from the calendar that all consoles share, which works from the keyboard.
