@@ -144,6 +144,37 @@ check_every = "100ms"
 	}
 }
 
+// TestCofferWithoutWard has a request come while ward is down, and ward go
+// again before it is delivered, for more tries than a delivery has.
+func TestCofferWithoutWard(t *testing.T) {
+	e := startWith(t, `[coffer]
+enabled = true
+`)
+	publish := e.cofferEvents()
+	e.user("ann", wardtest.User{Email: "ann@example.com", EmailVerified: true})
+	e.ward.SetOrganization(appID, "org_1", wardtest.Member{UserID: "ann", Roles: []string{"credential_admin"}})
+	now := time.Now().UTC()
+	d := event.ApprovalData{AppID: appID, UserID: "machine_7", OwnerID: "ann", OrganizationID: "org_1", InvocationID: "inv-1", Action: "x.y", Effect: event.Read,
+		CredentialID: "cred-1", CredentialName: "Bot", GrantorID: "ann", RequestTime: now, ExpireTime: now.Add(time.Hour)}
+	e.ward.Break(true)
+	publish("req-1", event.ApprovalRequested, d)
+	eventually(t, "the event waits", func() bool { return strings.Contains(e.log.String(), "ward does not say who may approve") })
+	e.ward.Break(false)
+	e.titled("ann", "Approval needed: x.y")
+	e.mail.next(t)
+
+	e.ward.Break(true)
+	d.DeciderID, d.DecideTime = "bob", now
+	publish("ok-1", event.ApprovalApproved, d)
+	eventually(t, "the outcome waits", func() bool {
+		return e.count("bell_outbox o JOIN notifications n ON o.key_hash = encode(sha256(convert_to(n.id, 'UTF8')), 'hex') WHERE n.template = 'coffer.approval.approved' AND n.state = 'accepted'") >= 2
+	})
+	e.ward.Break(false)
+	if m := e.mail.next(t); m.Subject != "Approved: x.y" {
+		t.Errorf("mail: %+v", m)
+	}
+}
+
 // TestCofferDecidedWhileDelivered has a request denied while it is being put
 // in an inbox: the item must not stay open.
 func TestCofferDecidedWhileDelivered(t *testing.T) {

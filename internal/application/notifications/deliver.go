@@ -18,7 +18,9 @@ import (
 // runs the command that records the outcome: [FinishDelivery],
 // [AddToInbox], [QueueWebhook], or [RecordAttempt] for a failure that may
 // pass, whose error it returns for the relay to try again. A delivery
-// that is gone or ended already is left alone.
+// that is gone or ended already is left alone. When ward does not answer, the
+// delivery of a notification that expires is put off with [Postpone], and
+// counts no attempt.
 type DeliverNotification struct{ ID string }
 
 type deliverNotification struct{ s *Service }
@@ -51,12 +53,23 @@ func (h deliverNotification) deliver(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
+	put := d // as it is before this attempt.
+	err = h.attempt(ctx, n, &d)
+	if put.Attempts == 0 && d.Attempts > 0 {
+		put.Attempts = 1 // the limit let it pass, and is not asked twice.
+	}
+	return s.putOff(ctx, n, &put, err)
+}
+
+// attempt makes an attempt at the pending delivery d of n.
+func (h deliverNotification) attempt(ctx context.Context, n notify.Notification, d *notify.Delivery) error {
+	s := h.s
 	finish := func(state notify.DeliveryState, reason, cause string) error {
 		who, err := s.fallbackRecipient(ctx, n, d.Channel, state)
 		if err != nil {
 			return err
 		}
-		_, err = s.useCases().finish.Handle(ctx, FinishDelivery{Notification: n, Delivery: d, State: state, Reason: reason, Cause: cause, who: who})
+		_, err = s.useCases().finish.Handle(ctx, FinishDelivery{Notification: n, Delivery: *d, State: state, Reason: reason, Cause: cause, who: who})
 		return err
 	}
 	if n.Expired(s.now()) {
@@ -94,13 +107,13 @@ func (h deliverNotification) deliver(ctx context.Context, id string) error {
 	d.Attempts++
 	switch d.Channel {
 	case notify.Inbox:
-		_, err := s.useCases().addToInbox.Handle(ctx, AddToInbox{Notification: n, Delivery: d, Content: content})
+		_, err := s.useCases().addToInbox.Handle(ctx, AddToInbox{Notification: n, Delivery: *d, Content: content})
 		return err
 	case notify.Webhook:
-		_, err := s.useCases().queueWebhook.Handle(ctx, QueueWebhook{Notification: n, Delivery: d, Content: content})
+		_, err := s.useCases().queueWebhook.Handle(ctx, QueueWebhook{Notification: n, Delivery: *d, Content: content})
 		return err
 	}
-	err = h.send(ctx, n, t.Template, &d, content)
+	err = h.send(ctx, n, t.Template, d, content)
 	switch {
 	case err == nil:
 		return finish(notify.Sent, "", "")
@@ -108,8 +121,10 @@ func (h deliverNotification) deliver(ctx context.Context, id string) error {
 		return finish(notify.Skipped, notify.ReasonNoDevices, "")
 	case errors.Is(err, ErrRefused):
 		return finish(notify.Failed, notify.ReasonRefused, err.Error())
+	case errors.Is(err, ErrUnanswered) && !n.ExpireTime.IsZero():
+		return err // no attempt: ward did not say to which devices.
 	}
-	if _, saveErr := s.useCases().recordAttempt.Handle(ctx, RecordAttempt{Delivery: d, Cause: err.Error()}); saveErr != nil {
+	if _, saveErr := s.useCases().recordAttempt.Handle(ctx, RecordAttempt{Delivery: *d, Cause: err.Error()}); saveErr != nil {
 		return errors.Join(notSent{d.Channel, err}, saveErr)
 	}
 	return notSent{d.Channel, err}

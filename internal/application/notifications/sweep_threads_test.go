@@ -3,7 +3,9 @@
 package notifications_test
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -29,6 +31,21 @@ func asked(t *testing.T, s *notifications.Service, at time.Time, users ...string
 		ids = append(ids, n.ID)
 	}
 	return ids
+}
+
+var errStuck = errors.New("stuck")
+
+// stuck is a store that cannot close some threads.
+type stuck struct {
+	notifications.Store
+	thread func(key string) bool
+}
+
+func (s stuck) CloseThread(ctx context.Context, app string, t notify.Thread, user string, at time.Time) ([]notify.Notification, []notify.InboxItem, error) {
+	if s.thread(t.Key) {
+		return nil, nil, errStuck
+	}
+	return s.Store.CloseThread(ctx, app, t, user, at)
 }
 
 func outcomes(t *testing.T, s *notifications.Service, user string) []string {
@@ -80,6 +97,36 @@ func TestSweepThreads(t *testing.T) {
 			t.Fatal(err)
 		}
 		want(t, s, "u", "Done X approved")
+	})
+	t.Run("some cannot be closed", func(t *testing.T) {
+		s, st := setup(t)
+		const batch = 100 // sweepBatch
+		for i := range batch + 2 {
+			if _, _, err := s.Send(ctx, "a", notifications.Draft{
+				Recipient: notify.Recipient{UserID: "u"}, Template: "i", Data: map[string]string{"x": "X"},
+				Thread: notify.Thread{Key: fmt.Sprintf("k%03d", i), Time: at}, ExpireTime: at.Add(time.Hour),
+			}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		run(t, s, st)
+		s.Now = func() time.Time { return at.Add(2 * time.Hour) }
+		store := s.Store
+		// More than a batch of them, and all but the last.
+		s.Store = stuck{store, func(thread string) bool { return thread != fmt.Sprintf("k%03d", batch+1) }}
+		if err := s.SweepThreads(ctx, words); !errors.Is(err, errStuck) {
+			t.Errorf("error: %v", err)
+		}
+		if got := outcomes(t, s, "u"); got[0] != "Done X expired" || slices.Contains(got[1:], "Done X expired") {
+			t.Errorf("inbox: %q", got)
+		}
+		s.Store = store
+		if err := s.SweepThreads(ctx, words); err != nil {
+			t.Fatal(err)
+		}
+		if got := outcomes(t, s, "u"); slices.Contains(got, "Do X ") {
+			t.Errorf("inbox: %q", got)
+		}
 	})
 	t.Run("one may no longer decide", func(t *testing.T) {
 		s, st := setup(t)

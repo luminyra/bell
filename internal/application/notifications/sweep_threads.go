@@ -30,19 +30,22 @@ func (s *Service) SweepThreads(ctx context.Context, words func(notify.Outcome) s
 }
 
 func (s *Service) closeOverdue(ctx context.Context, words func(notify.Outcome) string) error {
+	var after Ask
+	var errs []error
 	for {
-		overdue, err := s.Store.OverdueThreads(ctx, s.now(), sweepBatch)
+		overdue, err := s.Store.OverdueThreads(ctx, s.now(), after, sweepBatch)
 		if err != nil {
-			return err
+			return errors.Join(append(errs, err)...)
 		}
 		for _, a := range overdue {
 			if err := s.CloseThread(ctx, CloseThread{App: a.App, Thread: a.Thread, Outcome: notify.Lapsed, Words: words}); err != nil {
-				return fmt.Errorf("close an expired thread: %w", err)
+				errs = append(errs, fmt.Errorf("close an expired thread: %w", err))
 			}
 		}
 		if len(overdue) < sweepBatch {
-			return nil
+			return errors.Join(errs...)
 		}
+		after = overdue[len(overdue)-1]
 	}
 }
 

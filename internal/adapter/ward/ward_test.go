@@ -1,12 +1,14 @@
 package ward_test
 
 import (
+	"errors"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/luminyra/bell/internal/adapter/ward"
 	"github.com/luminyra/bell/internal/adapter/ward/wardtest"
+	"github.com/luminyra/bell/internal/application/notifications"
 	"github.com/luminyra/trans/rpc"
 	wardsdk "github.com/luminyra/ward/sdk"
 )
@@ -34,8 +36,8 @@ func TestWeChatOpenID(t *testing.T) {
 		}
 	}
 	fake.Break(true)
-	if _, err := c.WeChatOpenID(t.Context(), "shop", "alice", "wx-account"); err == nil {
-		t.Error("an openid without ward")
+	if _, err := c.WeChatOpenID(t.Context(), "shop", "alice", "wx-account"); !errors.Is(err, notifications.ErrUnanswered) {
+		t.Errorf("an openid without ward: %v", err)
 	}
 }
 
@@ -86,5 +88,39 @@ func TestCredentialAdmins(t *testing.T) {
 	}
 	if _, err := c.ManagesCredentials(t.Context(), "shop", "org", "ann"); err == nil {
 		t.Error("an answer about one without ward")
+	}
+}
+
+// TestUnanswered tells a ward that does not answer from one that refuses.
+func TestUnanswered(t *testing.T) {
+	fake := wardtest.Start(t, map[string]string{"sk_shop": "shop"})
+	fake.SetOrganization("shop", "org")
+	calls := func(key string) map[string]error {
+		c, err := ward.Dial(wardsdk.ClientConfig{Address: fake.Addr, SecretKeys: map[string]string{"shop": key}, Insecure: true}, rpc.ClientOptions{}, 5*time.Second)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = c.Close() })
+		_, contact := c.Contact(t.Context(), "shop", "ann")
+		_, _, admins := c.CredentialAdmins(t.Context(), "shop", "org")
+		_, manages := c.ManagesCredentials(t.Context(), "shop", "org", "ann")
+		_, targets := c.PushTargets(t.Context(), "shop", "ann")
+		return map[string]error{"contact": contact, "admins": admins, "manages": manages, "targets": targets}
+	}
+	for call, err := range calls("sk_shop") {
+		if err != nil {
+			t.Errorf("%s: %v", call, err)
+		}
+	}
+	for call, err := range calls("sk_other") {
+		if err == nil || errors.Is(err, notifications.ErrUnanswered) {
+			t.Errorf("%s with a wrong key: %v", call, err)
+		}
+	}
+	fake.Break(true)
+	for call, err := range calls("sk_shop") {
+		if !errors.Is(err, notifications.ErrUnanswered) {
+			t.Errorf("%s without ward: %v", call, err)
+		}
 	}
 }
