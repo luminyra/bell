@@ -48,7 +48,7 @@ require (
 	github.com/luminyra/wake v0.3.0
 	github.com/luminyra/ward/api v0.8.0
 	github.com/luminyra/ward/event v0.4.1-0.20261225133140-7dfcd8f5d6c0
-	github.com/luminyra/ward/sdk v0.10.1-0.20261225133140-7dfcd8f5d6c0
+	github.com/luminyra/ward/sdk v0.10.1-0.20261225154106-dd7745d3947e
 	github.com/luminyra/writ v0.5.0
 	github.com/luminyra/writ/otelwrit v0.3.0
 	github.com/luminyra/writ/writsql v0.6.0

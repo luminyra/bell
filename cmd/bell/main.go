@@ -2,6 +2,10 @@
 //
 //	bell -config bell.toml        serve
 //	bell check -config bell.toml  validate the configuration and exit
+//	bell user delete APP [ID...] [-yes] [-config bell.toml]
+//	                              find the users whom ward deleted without bell
+//	                              hearing of it, and with -yes delete what bell
+//	                              keeps of them
 //	bell version                  print the version
 package main
 
@@ -30,6 +34,11 @@ func run(ctx context.Context, args []string, stdout io.Writer, lookup func(strin
 	switch command {
 	case "check":
 		return check(args[1:], stdout, lookup)
+	case "user":
+		if len(args) < 2 || args[1] != "delete" {
+			return srv.UsageError(errors.New("usage: bell user delete APP [ID...] [-yes] [-config bell.toml]"))
+		}
+		return bell.DeleteUsers(ctx, args[2:], bell.Options{Version: srv.Version(), Lookup: lookup}, stdout)
 	case "version":
 		_, err := fmt.Fprintln(stdout, srv.Version())
 		return err
