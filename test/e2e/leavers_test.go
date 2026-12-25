@@ -14,7 +14,6 @@ import (
 	"sync/atomic"
 	"testing"
 
-	bellv1 "github.com/luminyra/bell/api/gen/go/bell/v1"
 	"github.com/luminyra/bell/internal/adapter/ward/wardtest"
 	"github.com/luminyra/bell/internal/bell"
 	bellsdk "github.com/luminyra/bell/sdk"
@@ -113,25 +112,6 @@ func TestDeleteUsers(t *testing.T) {
 	has(out, err, muted+"  deleted at ward.*, deleted 1 set of preferences", `Total: 2 deleted, 1 still at ward, 1 not IDs of ward's\.`)
 	if strings.Contains(out, gone) || e.count("preferences WHERE app_id = 'blog'") != 1 || e.count("inbox_items") != 2 {
 		t.Errorf("another app's, or handled before:\n%s", out)
-	}
-
-	// Their address, which the operator knows, and not that of another.
-	for _, address := range []string{"gone@example.com", "here@example.com"} {
-		if _, _, err := e.client.Send(ctx, bellsdk.Message{Email: address, Template: "order.shipped", Channels: []bellv1.Channel{bellv1.Channel_CHANNEL_EMAIL}, Data: map[string]string{"order": "A"}}); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if _, err := e.db.ExecContext(ctx, "DELETE FROM preferences WHERE app_id = 'shop' AND user_id = $1", gone); err != nil {
-		t.Fatal(err)
-	}
-	out, err = run(gone, "-yes")
-	has(out, err, gone+"  no record of it.*")
-	out, err = run(gone, "-email", "Gone@example.com", "-phone=+15550007777")
-	has(out, err, gone+"  deleted at ward.*, would delete 1 notification.*")
-	out, err = run(gone, "-email", "Gone@example.com", "-yes")
-	has(out, err, gone+"  deleted at ward.*, deleted 1 notification.*")
-	if e.count("notifications WHERE email = 'gone@example.com'") != 0 || e.count("notifications WHERE email = 'here@example.com'") != 1 {
-		t.Error("the wrong address, or none, was cleared")
 	}
 
 	// Ward runs on a backup: who registered after it is not deleted.

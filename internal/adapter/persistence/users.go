@@ -48,12 +48,6 @@ const ofUser = `n.id IN (
 	UNION ALL
 	SELECT id FROM notifications WHERE app_id = @app AND user_id = '' AND created_at <= @at AND phone = @phone::text AND phone <> '')`
 
-// userArgs are the arguments of the statements about a user, ofUser among
-// them.
-func userArgs(u notifications.DeletedUser) cask.Args {
-	return cask.Args{"app": u.App, "user": u.ID, "email": u.Email, "phone": u.Phone, "at": u.Time, "digest": digest(u.App, u.ID)}
-}
-
 // DeleteUser deletes what bell has of a user, in the transaction of ctx, and
 // marks them as deleted for good.
 //
@@ -65,7 +59,7 @@ func (s *Store) DeleteUser(ctx context.Context, u notifications.DeletedUser) (no
 	if err := s.lock(ctx, "pg_advisory_xact_lock", "user", userKey(u.App, u.ID)); err != nil {
 		return out, err
 	}
-	args := userArgs(u)
+	args := cask.Args{"app": u.App, "user": u.ID, "email": u.Email, "phone": u.Phone, "at": u.Time, "digest": digest(u.App, u.ID)}
 	for _, q := range []struct {
 		query string
 		count *int64
@@ -115,15 +109,16 @@ func (s *Store) Users(ctx context.Context, app string) ([]string, error) {
 		) ORDER BY user_id`, cask.Args{"app": app})
 }
 
-// Kept counts what DeleteUser would delete of a user.
-func (s *Store) Kept(ctx context.Context, u notifications.DeletedUser) (notifications.Erased, error) {
+// Kept counts what DeleteUser would delete of a user, whose addresses are
+// not known.
+func (s *Store) Kept(ctx context.Context, app, user string) (notifications.Erased, error) {
 	var out notifications.Erased
-	args := userArgs(u)
+	args := cask.Args{"app": app, "user": user, "digest": digest(app, user)}
 	for _, q := range []struct {
 		from  string
 		count *int64
 	}{
-		{"notifications n WHERE " + ofUser, &out.Notifications},
+		{"notifications WHERE app_id = @app AND user_id = @user", &out.Notifications},
 		{"inbox_items WHERE app_id = @app AND user_id = @user", &out.InboxItems},
 		{"preferences WHERE app_id = @app AND user_id = @user", &out.Preferences},
 		{"bell_webhooks WHERE tenant = @app AND order_key = @user", &out.Webhooks},

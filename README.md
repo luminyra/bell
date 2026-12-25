@@ -390,7 +390,6 @@ Push tokens are ward's; bell reads them for each delivery and stores none. What 
 bell user delete APP -config bell.toml                # says who would go, and what of them
 bell user delete APP -yes -config bell.toml           # looks again, and deletes it for good
 bell user delete APP ID... [-yes] -config bell.toml   # only these; the flags come after the IDs
-bell user delete APP ID -email ada@example.com -phone +15550001111 -yes -config bell.toml
 ```
 
 It can run while bell does. It asks ward about every user and machine that bell has something of, but those it has already handled, and does what the event would have done. bell, till, coffer and mast share [the rules](https://github.com/luminyra/ward/tree/main/sdk#users-deleted-unheard):
@@ -401,7 +400,7 @@ It can run while bell does. It asks ward about every user and machine that bell 
 - When the newest of bell's users are missing at ward, it lists them and stops, unless their IDs are named: that is what a ward looks like that was restored from a backup, and whoever registered after it is not deleted. **Do not use `-yes` after such a restore**, nor with an address that is not production's ward, before you compared the lines, which say when each ID was made.
 - An ID of which bell has no record is skipped, and not marked as deleted.
 
-It ends with 0 when all was listed or deleted, 1 when somebody was left unsettled or it stopped, and 2 for a mistake in the arguments or the configuration. Unlike the event it does not know the user's addresses, so notifications to a bare email address or number stay for `retention.notifications`. To delete these, too, name the one ID with `-email` or `-phone`, also when that user was handled before: they go up to now, so do so only when nobody else has the address since.
+It ends with 0 when all was listed or deleted, 1 when somebody was left unsettled or it stopped, and 2 for a mistake in the arguments or the configuration. It does not know the user's addresses: notifications to a bare email address or number, which name no user, are deleted when `retention.notifications` ends, 30 days by default.
 
 ## Events
 
