@@ -339,6 +339,13 @@ message App {
   repeated Category categories = 4;
   // Whether bell takes its notifications and sends them.
   bool enabled = 5;
+  // Why its language, categories and limits cannot be used as the database has
+  // them, empty when they can. UpdateApp replaces them.
+  string problem = 6;
+  // Whether nothing of the app is sent because of that, as bell knows none from
+  // before: its notifications wait. Otherwise those from before are in use, and
+  // are what this message has.
+  bool stopped = 7;
 }
 
 // Category groups templates for users' opt-outs.
@@ -358,7 +365,7 @@ message GetAppRequest {
 // AppSettings is an app with what operators set.
 message AppSettings {
   App app = 1;
-  // Counts the changes. Give it to UpdateApp.
+  // Grows with each change. Give it to UpdateApp.
   int64 revision = 2;
   // The categories of the app itself.
   repeated Category categories = 3;
@@ -467,7 +474,8 @@ message GetChannelRequest {
 message ChannelSettings {
   bell.v1.Channel channel = 1;
   bool enabled = 2;
-  // Counts the changes. Give it to SaveChannel.
+  // Grows with each change, and also when the channel is deleted and set up
+  // again. Give it to SaveChannel.
   int64 revision = 3;
   // The version that is live, and the last one that was saved.
   int32 version = 4;
@@ -543,6 +551,9 @@ message ChannelVersion {
   // The ward user ID of who saved it, or import for one that bell import
   // moved from a configuration file.
   string created_by = 6;
+  // Why it cannot be read, empty when it can. Such a version cannot be made
+  // live.
+  string problem = 7;
 }
 
 message TestChannelRequest {
@@ -882,7 +893,8 @@ message AuditEvent {
   string id = 1;
   string app_id = 2;
   google.protobuf.Timestamp time = 3;
-  // user for an operator, service for a caller with an app's admin key.
+  // user for an operator, service for a caller with an app's admin key, and
+  // system for bell itself, such as import for bell import.
   string actor_kind = 4;
   // The operator's ward user ID, or the app whose admin key it was.
   string actor_id = 5;

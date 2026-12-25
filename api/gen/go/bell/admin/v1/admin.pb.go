@@ -329,7 +329,14 @@ type App struct {
 	// The categories that its templates may have.
 	Categories []*Category `protobuf:"bytes,4,rep,name=categories,proto3" json:"categories,omitempty"`
 	// Whether bell takes its notifications and sends them.
-	Enabled       bool `protobuf:"varint,5,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	Enabled bool `protobuf:"varint,5,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	// Why its language, categories and limits cannot be used as the database has
+	// them, empty when they can. UpdateApp replaces them.
+	Problem string `protobuf:"bytes,6,opt,name=problem,proto3" json:"problem,omitempty"`
+	// Whether nothing of the app is sent because of that, as bell knows none from
+	// before: its notifications wait. Otherwise those from before are in use, and
+	// are what this message has.
+	Stopped       bool `protobuf:"varint,7,opt,name=stopped,proto3" json:"stopped,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -395,6 +402,20 @@ func (x *App) GetCategories() []*Category {
 func (x *App) GetEnabled() bool {
 	if x != nil {
 		return x.Enabled
+	}
+	return false
+}
+
+func (x *App) GetProblem() string {
+	if x != nil {
+		return x.Problem
+	}
+	return ""
+}
+
+func (x *App) GetStopped() bool {
+	if x != nil {
+		return x.Stopped
 	}
 	return false
 }
@@ -511,7 +532,7 @@ func (x *GetAppRequest) GetAppId() string {
 type AppSettings struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	App   *App                   `protobuf:"bytes,1,opt,name=app,proto3" json:"app,omitempty"`
-	// Counts the changes. Give it to UpdateApp.
+	// Grows with each change. Give it to UpdateApp.
 	Revision int64 `protobuf:"varint,2,opt,name=revision,proto3" json:"revision,omitempty"`
 	// The categories of the app itself.
 	Categories []*Category `protobuf:"bytes,3,rep,name=categories,proto3" json:"categories,omitempty"`
@@ -1060,7 +1081,7 @@ type AppKey struct {
 	// Whether it may also edit the app's templates.
 	Admin      bool                   `protobuf:"varint,4,opt,name=admin,proto3" json:"admin,omitempty"`
 	CreateTime *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
-	// The ward user ID of who made it.
+	// The ward user ID of who made it, or import.
 	CreatedBy     string `protobuf:"bytes,6,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1397,7 +1418,8 @@ type ChannelSettings struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Channel v1.Channel             `protobuf:"varint,1,opt,name=channel,proto3,enum=bell.v1.Channel" json:"channel,omitempty"`
 	Enabled bool                   `protobuf:"varint,2,opt,name=enabled,proto3" json:"enabled,omitempty"`
-	// Counts the changes. Give it to SaveChannel.
+	// Grows with each change, and also when the channel is deleted and set up
+	// again. Give it to SaveChannel.
 	Revision int64 `protobuf:"varint,3,opt,name=revision,proto3" json:"revision,omitempty"`
 	// The version that is live, and the last one that was saved.
 	Version       int32 `protobuf:"varint,4,opt,name=version,proto3" json:"version,omitempty"`
@@ -1971,8 +1993,12 @@ type ChannelVersion struct {
 	Settings    map[string]string      `protobuf:"bytes,3,rep,name=settings,proto3" json:"settings,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	SecretHints map[string]string      `protobuf:"bytes,4,rep,name=secret_hints,json=secretHints,proto3" json:"secret_hints,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	CreateTime  *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
-	// The ward user ID of who saved it, empty for one that was imported.
-	CreatedBy     string `protobuf:"bytes,6,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
+	// The ward user ID of who saved it, or import for one that bell import
+	// moved from a configuration file.
+	CreatedBy string `protobuf:"bytes,6,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
+	// Why it cannot be read, empty when it can. Such a version cannot be made
+	// live.
+	Problem       string `protobuf:"bytes,7,opt,name=problem,proto3" json:"problem,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2045,6 +2071,13 @@ func (x *ChannelVersion) GetCreateTime() *timestamppb.Timestamp {
 func (x *ChannelVersion) GetCreatedBy() string {
 	if x != nil {
 		return x.CreatedBy
+	}
+	return ""
+}
+
+func (x *ChannelVersion) GetProblem() string {
+	if x != nil {
+		return x.Problem
 	}
 	return ""
 }
@@ -4437,7 +4470,8 @@ type AuditEvent struct {
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	AppId string                 `protobuf:"bytes,2,opt,name=app_id,json=appId,proto3" json:"app_id,omitempty"`
 	Time  *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=time,proto3" json:"time,omitempty"`
-	// user for an operator, service for a caller with an app's admin key.
+	// user for an operator, service for a caller with an app's admin key, and
+	// system for bell itself, such as import for bell import.
 	ActorKind string `protobuf:"bytes,4,opt,name=actor_kind,json=actorKind,proto3" json:"actor_kind,omitempty"`
 	// The operator's ward user ID, or the app whose admin key it was.
 	ActorId string `protobuf:"bytes,5,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
@@ -4586,7 +4620,7 @@ const file_bell_admin_v1_admin_proto_rawDesc = "" +
 	"\x05admin\x18\x03 \x01(\bR\x05admin\"\x11\n" +
 	"\x0fListAppsRequest\":\n" +
 	"\x10ListAppsResponse\x12&\n" +
-	"\x04apps\x18\x01 \x03(\v2\x12.bell.admin.v1.AppR\x04apps\"\xaa\x01\n" +
+	"\x04apps\x18\x01 \x03(\v2\x12.bell.admin.v1.AppR\x04apps\"\xde\x01\n" +
 	"\x03App\x12\x15\n" +
 	"\x06app_id\x18\x01 \x01(\tR\x05appId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12%\n" +
@@ -4594,7 +4628,9 @@ const file_bell_admin_v1_admin_proto_rawDesc = "" +
 	"\n" +
 	"categories\x18\x04 \x03(\v2\x17.bell.admin.v1.CategoryR\n" +
 	"categories\x12\x18\n" +
-	"\aenabled\x18\x05 \x01(\bR\aenabled\"T\n" +
+	"\aenabled\x18\x05 \x01(\bR\aenabled\x12\x18\n" +
+	"\aproblem\x18\x06 \x01(\tR\aproblem\x12\x18\n" +
+	"\astopped\x18\a \x01(\bR\astopped\"T\n" +
 	"\bCategory\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1a\n" +
 	"\brequired\x18\x02 \x01(\bR\brequired\x12\x18\n" +
@@ -4716,7 +4752,7 @@ const file_bell_admin_v1_admin_proto_rawDesc = "" +
 	"\x06app_id\x18\x01 \x01(\tR\x05appId\x12*\n" +
 	"\achannel\x18\x02 \x01(\x0e2\x10.bell.v1.ChannelR\achannel\"X\n" +
 	"\x1bListChannelVersionsResponse\x129\n" +
-	"\bversions\x18\x01 \x03(\v2\x1d.bell.admin.v1.ChannelVersionR\bversions\"\xb3\x03\n" +
+	"\bversions\x18\x01 \x03(\v2\x1d.bell.admin.v1.ChannelVersionR\bversions\"\xcd\x03\n" +
 	"\x0eChannelVersion\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\x05R\aversion\x12\x12\n" +
 	"\x04live\x18\x02 \x01(\bR\x04live\x12G\n" +
@@ -4725,7 +4761,8 @@ const file_bell_admin_v1_admin_proto_rawDesc = "" +
 	"\vcreate_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"createTime\x12\x1d\n" +
 	"\n" +
-	"created_by\x18\x06 \x01(\tR\tcreatedBy\x1a;\n" +
+	"created_by\x18\x06 \x01(\tR\tcreatedBy\x12\x18\n" +
+	"\aproblem\x18\a \x01(\tR\aproblem\x1a;\n" +
 	"\rSettingsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\x1a>\n" +
