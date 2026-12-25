@@ -104,8 +104,7 @@ func (c *Config) Validate() error {
 	return p.Err()
 }
 
-// validateApps checks the apps, whose IDs and keys must differ, and whose IDs
-// are part of the events' subjects.
+// validateApps checks the apps, whose IDs and keys must differ.
 func (c *Config) validateApps(p *veto.Collector) {
 	if len(c.Apps) == 0 {
 		p.Addf("apps", "must list at least one app")
@@ -118,9 +117,6 @@ func (c *Config) validateApps(p *veto.Collector) {
 			p.Addf(field+".id", "is listed twice")
 		}
 		seen[a.ID] = true
-		if c.Events.Enabled && a.ID != "" && !validToken(a.ID) {
-			p.Addf(field+".id", "must be a NATS subject token, without '.', '*' or '>', with events on")
-		}
 		for name, list := range a.keyLists {
 			for j, k := range list {
 				if keys[k] {

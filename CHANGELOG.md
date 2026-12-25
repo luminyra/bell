@@ -15,6 +15,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Breaking:** `[till]` reads the events of a till with the shared event body, `{"type","timestamp","data"}` with `data.appId`. Replace till and bell together, once till's stream holds nothing that waits for bell: bell drops and logs events with the old body. The durable consumer is the same. bell's own events stay as they were.
+- An app ID may have a dot, `*` or `>` with events on: the app is one token of the subject, with such a byte as `%XX`.
 - Errors in the console say what to do, in the language of the page; the exact words of bell or a provider are kept beneath, and what did not load can be read again in place.
 - The edges of fields and buttons in the web console are lighter and alike, and darken when pointed at or when the system asks for more contrast; a field, its label and the button beside it line up. Days are picked from the calendar that all consoles share, which works from the keyboard.
 - The language, the theme color and the scheme are three buttons in the console's top bar. The user menu no longer has them, and on a phone it shows the picture alone.

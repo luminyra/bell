@@ -252,7 +252,6 @@ events = { enabled = true }
 		"till events":       {minimal + `till = { enabled = true, events = ["payment.failed"] }` + "\n", "till.events[0]"},
 		"till concurrency":  {minimal + `till = { enabled = true, concurrency = 0 }` + "\n", "till.concurrency"},
 		"events":            {minimal + "events = { enabled = true, concurrency = 0 }\n", "events"},
-		"events app":        {strings.Replace(minimal, `id = "shop"`, `id = "shop.eu"`, 1) + "events = { enabled = true }\n", "apps[0].id"},
 		"audit retention":   {minimal + `retention = { audit = "0s" }` + "\n", "retention"},
 		"console app":       {minimal + `console = { app = "a/b" }` + "\n", "console.app"},
 		"console served":    {minimal + `console = { app = "shop" }` + "\n", "console.app"},

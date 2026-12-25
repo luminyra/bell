@@ -70,8 +70,8 @@ func TestConsumerSubscribesAgain(t *testing.T) {
 		if _, err := js.CreateStream(t.Context(), jetstream.StreamConfig{Name: "TILL_EVENTS", Subjects: []string{"till.events.>"}}); err != nil {
 			t.Fatal(err)
 		}
-		body, _ := json.Marshal(event.Message[any]{ID: customer, Type: event.PaymentSucceeded, App: "shop", Time: time.Now(),
-			Data: event.PaymentData{Payment: event.Payment{ID: "pay", CustomerID: customer, Amount: 1999, Currency: "usd"}}})
+		body, _ := json.Marshal(event.Message[any]{Type: event.PaymentSucceeded, Timestamp: time.Now(),
+			Data: event.PaymentData{AppID: "shop", UserID: customer, Payment: event.Payment{ID: "pay", CustomerID: customer, Amount: 1999, Currency: "usd"}}})
 		if err := dovenats.NewPublisher(js).Publish(t.Context(), dove.Message{ID: customer, Topic: "till.events.shop." + string(event.PaymentSucceeded), Payload: body}); err != nil {
 			t.Fatal(err)
 		}

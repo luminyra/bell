@@ -65,36 +65,36 @@ func (n *Notices) Handlers() tillsdk.Events {
 	return tillsdk.Events{
 		PaymentSucceeded: func(ctx context.Context, m event.Message[event.PaymentData]) error {
 			p := m.Data.Payment
-			return n.send(ctx, m.ID, m.Type, m.App, p.CustomerID, templates.TillReceipt, receipt(p, ""))
+			return n.send(ctx, m.ID, m.Type, m.Data.AppID, p.CustomerID, templates.TillReceipt, receipt(p, ""))
 		},
 		InvoicePaid: func(ctx context.Context, m event.Message[event.InvoiceData]) error {
 			p := m.Data.Payment
 			if p == nil || p.Amount == 0 {
 				return nil // a free invoice, such as a trial's: nothing was paid.
 			}
-			return n.send(ctx, m.ID, m.Type, m.App, p.CustomerID, templates.TillReceipt, receipt(*p, m.Data.Subscription.PlanID))
+			return n.send(ctx, m.ID, m.Type, m.Data.AppID, p.CustomerID, templates.TillReceipt, receipt(*p, m.Data.Subscription.PlanID))
 		},
 		Refund: func(ctx context.Context, m event.Message[event.RefundData]) error {
 			if m.Type != event.RefundSucceeded {
 				return nil
 			}
 			r, p := m.Data.Refund, m.Data.Payment
-			return n.send(ctx, m.ID, m.Type, m.App, p.CustomerID, templates.TillRefund, map[string]string{
+			return n.send(ctx, m.ID, m.Type, m.Data.AppID, p.CustomerID, templates.TillRefund, map[string]string{
 				"amount": Amount(r.Amount, r.Currency), "currency": strings.ToUpper(r.Currency),
 				"description": description(p, ""), "payment": p.ID, "refund": r.ID,
 			})
 		},
 		InvoicePaymentFailed: func(ctx context.Context, m event.Message[event.InvoiceData]) error {
 			inv, sub := m.Data.Invoice, m.Data.Subscription
-			return n.send(ctx, m.ID, m.Type, m.App, sub.CustomerID, templates.TillPaymentFailed, map[string]string{
+			return n.send(ctx, m.ID, m.Type, m.Data.AppID, sub.CustomerID, templates.TillPaymentFailed, map[string]string{
 				"amount": Amount(max(inv.AmountDue-inv.AmountPaid, 0), inv.Currency), "currency": strings.ToUpper(inv.Currency),
-				"plan": sub.PlanID, "url": inv.HostedInvoiceURL, "next_attempt": Date(inv.NextAttemptAt),
+				"plan": sub.PlanID, "url": inv.HostedInvoiceURL, "next_attempt": Date(inv.NextAttemptTime),
 				"invoice": inv.ID, "subscription": sub.ID,
 			})
 		},
 		SubscriptionTrialEnding: func(ctx context.Context, m event.Message[event.SubscriptionData]) error {
 			sub := m.Data.Subscription
-			return n.send(ctx, m.ID, m.Type, m.App, sub.CustomerID, templates.TillTrialEnding, map[string]string{
+			return n.send(ctx, m.ID, m.Type, m.Data.AppID, sub.CustomerID, templates.TillTrialEnding, map[string]string{
 				"plan": sub.PlanID, "trial_end": Date(sub.TrialEnd), "subscription": sub.ID,
 			})
 		},
@@ -103,7 +103,7 @@ func (n *Notices) Handlers() tillsdk.Events {
 			if sub.Status == "incomplete_expired" {
 				return nil // never paid for: it did not start, so it did not end.
 			}
-			return n.send(ctx, m.ID, m.Type, m.App, sub.CustomerID, templates.TillCanceled, map[string]string{
+			return n.send(ctx, m.ID, m.Type, m.Data.AppID, sub.CustomerID, templates.TillCanceled, map[string]string{
 				"plan": sub.PlanID, "subscription": sub.ID,
 			})
 		},
@@ -216,7 +216,7 @@ type Config struct {
 // stream is deleted: bell serves on without the events.
 func NewConsumer(js jetstream.JetStream, cfg Config, n *Notices, log *slog.Logger) (*dove.Consumer, error) {
 	src, err := dovenats.NewSubscriber(dovenats.Config{JS: js, Stream: cfg.Stream},
-		dovenats.Subscription{Topic: tillsdk.Subjects(cfg.SubjectPrefix), Group: cfg.Group}, dovenats.SubscriberOptions{Logger: log})
+		dovenats.Subscription{Topic: tillsdk.Subjects(cfg.SubjectPrefix, ""), Group: cfg.Group}, dovenats.SubscriberOptions{Logger: log})
 	if err != nil {
 		return nil, fmt.Errorf("till events: %w", err)
 	}
