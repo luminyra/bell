@@ -9,7 +9,8 @@ import (
 
 // PlanNotification is the relay's job of planning the accepted
 // notification ID: it looks the recipient up in ward and their
-// preferences, outside any transaction, then runs [RecordPlan]. A
+// preferences, outside any transaction, then runs [RecordPlan]. While the
+// settings of the app cannot be used, it is put off with [Postpone]. A
 // notification that is gone or planned already is left alone.
 type PlanNotification struct{ ID string }
 
@@ -23,6 +24,9 @@ func (h planNotification) Handle(ctx context.Context, c PlanNotification) (struc
 	}
 	if err != nil || n.State != notify.NotificationAccepted {
 		return struct{}{}, err
+	}
+	if s.app(n.App).Unusable {
+		return struct{}{}, s.putOff(ctx, n, nil, ErrUnusable)
 	}
 	var who recipient
 	t, ok, err := s.template(ctx, n)

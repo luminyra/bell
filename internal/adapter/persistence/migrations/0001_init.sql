@@ -50,8 +50,12 @@ CREATE TABLE channels (
 -- The settings of a channel, a version for each time they were saved, of which
 -- the last ten are kept. settings is a JSON object of the names and values
 -- that are no secret. secrets is one of those that are, sealed with the key of
--- bell's [secrets] and bound to the app, the channel and the version; hints
--- says of each by name what may be shown of it, such as its end.
+-- bell's [secrets] and bound to the app, the channel, the version, its revision
+-- and settings, so that it opens in no other row and beside no other address;
+-- hints says of each by name what may be shown of it, such as its end. revision
+-- is that of settings_revision when the version was saved: a channel that is
+-- set up again after it was deleted starts at version 1, but not at the same
+-- revision.
 CREATE TABLE channel_versions (
 	app_id     TEXT        NOT NULL,
 	channel    TEXT        NOT NULL,
@@ -59,6 +63,7 @@ CREATE TABLE channel_versions (
 	settings   JSONB       NOT NULL DEFAULT '{}',
 	secrets    TEXT        NOT NULL DEFAULT '',
 	hints      JSONB       NOT NULL DEFAULT '{}',
+	revision   BIGINT      NOT NULL,
 	created_at TIMESTAMPTZ NOT NULL,
 	created_by TEXT        NOT NULL DEFAULT '',
 	PRIMARY KEY (app_id, channel, version),

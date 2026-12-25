@@ -111,7 +111,7 @@ function Shown({ app, channel, saved, status }: { app: App; channel: Channel; sa
         }
       />
       <div className="mb-5 flex flex-col gap-5 empty:hidden">
-        {!app.enabled && <AppOff app={app} />}
+        {(!app.enabled || app.problem) && <AppOff app={app} />}
         {saved?.problem && <Broken problem={saved.problem} version={saved.version} inUse={status.versionInUse} />}
       </div>
       {channel === "CHANNEL_INBOX" ? (

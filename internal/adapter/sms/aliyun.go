@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/luminyra/bell/internal/application/notifications"
+	"github.com/luminyra/veto"
 )
 
 // AliyunConfig configures Alibaba Cloud SMS (dysmsapi).
@@ -173,12 +174,12 @@ func randomNonce() string {
 }
 
 func validEndpoint(endpoint string) error {
-	if endpoint == "" {
-		return nil
-	}
-	u, err := url.Parse(endpoint)
-	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
-		return errors.New("endpoint must be an http or https URL")
+	if endpoint != "" && httpsURL(endpoint) != nil {
+		return errors.New("endpoint must be an https URL")
 	}
 	return nil
 }
+
+// httpsURL accepts an https URL, or an http one of this machine: the providers
+// take the account's credentials with each request.
+var httpsURL = veto.HTTPS(veto.Loopback)

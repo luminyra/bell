@@ -57,6 +57,7 @@ var ToPublic = ErrorDomain.MapCodes(map[string]trans.Code{
 	"BELL_UNKNOWN_KEY":      trans.NotFound,
 	"BELL_SETTINGS_CHANGED": trans.Aborted,
 	"BELL_WARD_UNAVAILABLE": trans.Unavailable,
+	"BELL_APP_UNUSABLE":     trans.Unavailable,
 })
 
 // Auth authenticates calls: an app's backend by one of the app's keys, a

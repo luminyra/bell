@@ -19,6 +19,9 @@ import (
 
 func (s *Admin) view(a settings.App, name string) *adminv1.App {
 	out := &adminv1.App{AppId: a.ID, Name: name, DefaultLocale: a.DefaultLocale, Enabled: a.Enabled}
+	if a.Problem != nil {
+		out.Problem, out.Stopped = console.Problem(a.Problem), a.DefaultLocale == ""
+	}
 	own := map[string]templates.Category{}
 	for _, c := range a.Categories {
 		own[c.Name] = c
@@ -38,16 +41,32 @@ func (s *Admin) view(a settings.App, name string) *adminv1.App {
 	return out
 }
 
+// inUse returns a with the settings that bell uses in place of those that it
+// cannot read, for an operator to save anew. Without any it has none.
+func (s *Admin) inUse(a settings.App) settings.App {
+	if a.Problem == nil {
+		return a
+	}
+	a.DefaultLocale, a.Categories, a.Limits = "", nil, nil
+	if s.Console.Live != nil {
+		if now, ok := s.Console.Live.InUse(a.ID); ok {
+			a.DefaultLocale, a.Categories, a.Limits = now.DefaultLocale, now.Categories, now.Limits
+		}
+	}
+	return a
+}
+
 func (s *Admin) appSettings(ctx context.Context, a settings.App, err error) (*adminv1.AppSettings, error) {
 	if err != nil {
 		return nil, err
 	}
+	a = s.inUse(a)
 	out := &adminv1.AppSettings{
 		App: s.view(a, s.Settings.Names(ctx, a.ID)[a.ID]), Revision: a.Revision, WardKeyHint: a.WardKeyHint,
 		CreateTime: timestamp(a.CreateTime), UpdateTime: timestamp(a.UpdateTime),
 	}
 	if a.WardKey != "" {
-		if _, err := s.Settings.Secrets.OpenString(a.WardKey, settings.WardKeyBinding(a.ID)); err != nil {
+		if _, err := a.OpenWardKey(s.Settings.Secrets); err != nil {
 			out.WardKeyProblem = console.Problem(stored.ErrSealed)
 		}
 	}
@@ -72,7 +91,7 @@ func (s *Admin) ListApps(ctx context.Context, _ *adminv1.ListAppsRequest) (*admi
 	names := s.Settings.Names(ctx, ids...)
 	out := &adminv1.ListAppsResponse{}
 	for _, a := range apps {
-		out.Apps = append(out.Apps, s.view(a, names[a.ID]))
+		out.Apps = append(out.Apps, s.view(s.inUse(a), names[a.ID]))
 	}
 	return out, nil
 }
@@ -189,10 +208,8 @@ func (s *Admin) channelSettings(c settings.Configured, err error) (*adminv1.Chan
 		Channel: channels[c.Channel.Channel], Enabled: c.Enabled, Revision: c.Revision, Version: number(c.Live), LatestVersion: number(c.Latest),
 		Settings: c.Version.Plain, SecretHints: c.Version.Hints, CreateTime: timestamp(c.CreateTime), UpdateTime: timestamp(c.UpdateTime),
 	}
-	if s.Console.Live != nil {
-		if _, problem := s.Console.Live.Problem(c.App, c.Channel.Channel); problem != nil {
-			out.Problem = console.Problem(problem)
-		}
+	if _, problem := s.Console.Problem(c); problem != nil {
+		out.Problem = console.Problem(problem)
 	}
 	return out, nil
 }
@@ -262,7 +279,12 @@ func (s *Admin) ListChannelVersions(ctx context.Context, r *adminv1.ListChannelV
 	}
 	out := &adminv1.ListChannelVersionsResponse{}
 	for _, v := range versions {
+		problem := ""
+		if v.Problem != nil {
+			problem = console.Problem(v.Problem)
+		}
 		out.Versions = append(out.Versions, &adminv1.ChannelVersion{
+			Problem: problem,
 			Version: number(v.Number), Live: v.Number == now.Live, Settings: v.Plain, SecretHints: v.Hints,
 			CreateTime: timestamp(v.CreateTime), CreatedBy: v.CreatedBy,
 		})

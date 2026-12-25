@@ -19,7 +19,7 @@ const axe = await readFile(createRequire(import.meta.url).resolve("axe-core/axe.
 const shop = "apps/01a2a202-8d43-7a49-bd6d-8588e016ad4d";
 const story = `${shop}/notifications/01KD5N000020QW8ZT3`;
 const bare = "apps/01a2a202-8d51-76f5-a2d8-edf9261bb394/channels"; // without an email channel
-const pages = ["", shop, `${shop}/notifications`, `${shop}/notifications?state=failed`, story, `${shop}/templates`, `${shop}/templates/order.shipped`, `${shop}/channels`, `${shop}/channels/email`, `${shop}/channels/sms`, `${shop}/channels/push`, `${shop}/channels/webhook`, `${shop}/channels/feishu`, `${shop}/channels/wecom`, `${shop}/channels/inbox`, `${shop}/settings`, bare, `${shop}/preferences`, `${shop}/preferences?user=usr_1018`, "audit", "nowhere"];
+const pages = ["", shop, `${shop}/notifications`, `${shop}/notifications?state=failed`, story, `${shop}/templates`, `${shop}/templates/order.shipped`, `${shop}/channels`, `${shop}/channels/email`, `${shop}/channels/sms`, `${shop}/channels/push`, `${shop}/channels/webhook`, `${shop}/channels/feishu`, `${shop}/channels/wecom`, `${shop}/channels/inbox`, `${shop}/settings`, bare.replace("channels", "settings"), bare, `${shop}/preferences`, `${shop}/preferences?user=usr_1018`, "audit", "nowhere"];
 const looks = [
   { locale: "en-US", colorScheme: "light", viewport: { width: 1440, height: 900 } },
   { locale: "zh-CN", colorScheme: "light", viewport: { width: 1024, height: 768 } },

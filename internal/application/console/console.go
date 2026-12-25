@@ -164,6 +164,9 @@ type Live interface {
 	// Problem says why the live version of a channel is not in use, nil when
 	// it is, and which one is in its place, 0 for none.
 	Problem(app string, c notify.Channel) (inUse int, err error)
+	// InUse returns an app with the settings that are in use, also while the
+	// stored ones cannot be read; false when there are none.
+	InUse(app string) (settings.App, bool)
 }
 
 // Trials open a channel to send one message through it.

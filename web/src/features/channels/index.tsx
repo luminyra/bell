@@ -79,11 +79,11 @@ export function Channels() {
 // AppOff says why nothing goes out although the channels are on.
 export function AppOff({ app }: { app: App }) {
   const { t } = useTranslation();
-  if (app.enabled) return null;
+  if (app.enabled && !app.problem) return null;
   return (
     <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-xl border border-warning/40 bg-warning/5 px-4 py-3 text-sm sm:px-5">
       <CirclePower className="size-4 shrink-0 text-warning" aria-hidden="true" />
-      {t("channels.appOff")}
+      {t(!app.enabled ? "channels.appOff" : app.stopped ? "appSettings.stopped" : "appSettings.kept")}
       <Link to="/apps/$app/settings" params={{ app: app.appId }} className="text-link">{t("channels.appSettings")}</Link>
     </p>
   );

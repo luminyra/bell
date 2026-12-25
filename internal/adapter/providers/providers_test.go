@@ -124,6 +124,15 @@ func TestCheck(t *testing.T) {
 		"half of dingtalk": {notify.DingTalk, map[string]string{"client_id": "x"}, ""},
 		"half of feishu":   {notify.Feishu, map[string]string{"app_id": "x"}, ""},
 		"half of wechat":   {notify.WeChat, map[string]string{"app_id": "x"}, ""},
+		"short IPv4":       {notify.Email, with(mail, "addr", "127.1:25"), "addr"},
+		"hex IPv4":         {notify.Webhook, with(hook, "url", "http://0x7f000001/topsecret"), "url"},
+		"decimal IPv4":     {notify.Webhook, with(hook, "url", "https://2130706433/topsecret"), "url"},
+		"octal IPv4":       {notify.WeCom, with(wecom, "endpoint", "https://0177.0.0.01"), "endpoint"},
+		"zero":             {notify.Email, with(mail, "addr", "0:25"), "addr"},
+		"hex at the end":   {notify.Email, with(mail, "addr", "10.0.0.0xA.:25"), "addr"},
+		"plain SMS API":    {notify.SMS, with(twilio, "twilio.endpoint", "http://api.example.com/topsecret"), ""},
+		"callback login":   {notify.SMS, with(twilio, "twilio.status_callback", "https://u:topsecret@bell.example.com/x"), "twilio.status_callback"},
+		"FCM type":         {notify.Push, map[string]string{"fcm.credentials": `{"type":"topsecret"}`}, ""},
 		"inbox":            {notify.Inbox, map[string]string{"x": "topsecret"}, "x"},
 	} {
 		err := p.Check(c.channel, c.values)
@@ -131,6 +140,11 @@ func TestCheck(t *testing.T) {
 		message, ok := errs.Public.Outer(err)
 		if !errors.Is(err, notify.ErrInvalid) || !ok || c.field != "" && field != c.field || strings.Contains(err.Error()+message, "topsecret") {
 			t.Errorf("%s: %q %q %v", name, field, message, err)
+		}
+	}
+	for _, host := range []string{"smtp.example.com", "mail.0x.example", "3com.com", "163.com", "8.8.8.8", "a1"} {
+		if err := p.Check(notify.Email, with(mail, "addr", host+":587")); err != nil {
+			t.Errorf("%s: %v", host, err)
 		}
 	}
 	inside := open(t, netip.MustParsePrefix("192.168.0.0/16"))

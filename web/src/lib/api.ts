@@ -114,6 +114,10 @@ export interface App {
   defaultLocale: string;
   categories?: Category[];
   enabled?: boolean;
+  // problem is why its settings cannot be read, and stopped says that nothing
+  // is sent because of that.
+  problem?: string;
+  stopped?: boolean;
 }
 
 export interface Category {
@@ -204,6 +208,8 @@ export interface ChannelVersion {
   secretHints?: Record<string, string>;
   createTime: string;
   createdBy?: string;
+  // Why it cannot be read, and so not be made live.
+  problem?: string;
 }
 
 export interface ChannelCount {

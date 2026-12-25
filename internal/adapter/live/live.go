@@ -12,7 +12,6 @@ package live
 import (
 	"cmp"
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"maps"
@@ -73,9 +72,12 @@ type app struct {
 	settings.App
 	wardKey    string
 	wardKeyErr error
-	channels   map[notify.Channel]*channel
-	use        notifications.App
-	senders    channels.App
+	// known says that the settings of App can be used: they are as stored, or
+	// with a Problem those from before.
+	known    bool
+	channels map[notify.Channel]*channel
+	use      notifications.App
+	senders  channels.App
 }
 
 // channel is a channel that is turned on.
@@ -125,7 +127,10 @@ func (s *Settings) next(ctx context.Context, old *snapshot, all settings.Everyth
 			s.Config.Logger.ErrorContext(ctx, "an app is not served: operators sign in to it, and its backend could make its users operators", slog.String("app", a.ID))
 			continue
 		}
-		x := &app{App: a, channels: map[notify.Channel]*channel{}}
+		x := &app{App: a, known: a.Problem == nil, channels: map[notify.Channel]*channel{}}
+		if a.Problem != nil {
+			s.keep(ctx, x, old.apps[a.ID])
+		}
 		s.openWardKey(ctx, x, old.apps[a.ID])
 		next.apps[a.ID] = x
 		if a.Enabled {
@@ -152,6 +157,19 @@ func (s *Settings) next(ctx context.Context, old *snapshot, all settings.Everyth
 	return next
 }
 
+// keep has a, whose settings cannot be used, go on with those of old. Without
+// any, nothing of the app is sent until it is repaired: its limits are not
+// known, nor which categories nobody can opt out of.
+func (s *Settings) keep(ctx context.Context, a, old *app) {
+	log := s.Config.Logger.With(slog.String("app", a.ID), slog.Any("error", a.Problem))
+	if old == nil || !old.known {
+		log.ErrorContext(ctx, "the settings of an app cannot be used; its notifications wait")
+		return
+	}
+	a.known, a.DefaultLocale, a.Categories, a.Limits = true, old.DefaultLocale, old.Categories, old.Limits
+	log.ErrorContext(ctx, "the settings of an app cannot be used; those from before stay in use")
+}
+
 func (s *Settings) openWardKey(ctx context.Context, a, old *app) {
 	if a.WardKey == "" {
 		return
@@ -160,7 +178,7 @@ func (s *Settings) openWardKey(ctx context.Context, a, old *app) {
 		a.wardKey = old.wardKey
 		return
 	}
-	key, err := s.Secrets.OpenString(a.WardKey, settings.WardKeyBinding(a.ID))
+	key, err := a.OpenWardKey(s.Secrets)
 	if err == nil {
 		a.wardKey = key
 		return
@@ -202,20 +220,16 @@ func (s *Settings) open(ctx context.Context, v settings.Version, before *channel
 }
 
 func same(a, b settings.Version) bool {
-	return a.Number == b.Number && a.CreateTime.Equal(b.CreateTime) && a.Sealed == b.Sealed && maps.Equal(a.Plain, b.Plain)
+	return a.Number == b.Number && a.Revision == b.Revision && b.Problem == nil && a.CreateTime.Equal(b.CreateTime) && a.Sealed == b.Sealed && maps.Equal(a.Plain, b.Plain)
 }
-
-// ErrUnusable marks what is tried again later because the settings of its
-// channel cannot be used now.
-var ErrUnusable = errors.New("the settings of the channel cannot be used")
 
 // compose works out what the use cases and the senders are told of a.
 func (a *app) compose() {
-	a.use = notifications.App{DefaultLocale: a.DefaultLocale, NoInbox: true, Chats: map[notify.Channel]notifications.ChatApp{}}
+	a.use = notifications.App{DefaultLocale: a.DefaultLocale, Unusable: !a.known, NoInbox: true, Chats: map[notify.Channel]notifications.ChatApp{}}
 	a.senders = channels.App{Chats: map[notify.Channel]chat.Sender{}, Unusable: map[notify.Channel]error{}}
 	for c, x := range a.channels {
 		if !x.usable {
-			a.senders.Unusable[c] = ErrUnusable
+			a.senders.Unusable[c] = notifications.ErrUnusable
 		}
 		switch c {
 		case notify.Email:
@@ -319,8 +333,8 @@ func (s *Settings) Endpoint(_ context.Context, id string) (hail.Endpoint, error)
 	switch {
 	case c == nil:
 		return hail.Endpoint{}, hail.ErrNoEndpoint
-	case !c.usable:
-		return hail.Endpoint{}, ErrUnusable
+	case !c.usable || !s.now().apps[id].known:
+		return hail.Endpoint{}, notifications.ErrUnusable
 	}
 	return *c.opened.Endpoint, nil
 }
@@ -379,6 +393,17 @@ func (s *Settings) Problem(id string, c notify.Channel) (inUse int, err error) {
 	return inUse, x.problem
 }
 
+// InUse returns an app with the settings that are in use, which are those from
+// before while the stored ones cannot be read. It is false when there are none,
+// and the app's notifications wait.
+func (s *Settings) InUse(id string) (settings.App, bool) {
+	a := s.now().apps[id]
+	if a == nil || !a.known {
+		return settings.App{}, false
+	}
+	return a.App, true
+}
+
 // Trial opens a version of a channel's settings to send through it once, and
 // returns an app that has it and no other. Its endpoint is that of a webhook.
 func (s *Settings) Trial(v settings.Version) (notifications.App, channels.App, *hail.Endpoint, error) {
@@ -396,6 +421,7 @@ func (s *Settings) Trial(v settings.Version) (notifications.App, channels.App, *
 	a := &app{ID: v.App, Enabled: true, channels: map[notify.Channel]*channel{
 		v.Channel: {version: v, opened: opened, usable: true, summary: s.Opener.Describe(v)},
 	}}
+	a.known = true
 	a.compose()
 	return a.use, a.senders, opened.Endpoint, nil
 }

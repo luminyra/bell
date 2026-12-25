@@ -74,7 +74,7 @@ func (h saveChannel) Handle(ctx context.Context, c SaveChannel) (Configured, err
 	if missing {
 		return s.AddChannel(ctx, c.App, c.Channel, next.Plain, next.Secrets, c.Enabled)
 	}
-	if len(next.Changed) == 0 {
+	if len(next.Changed) == 0 && now.Version.Problem == nil {
 		// Only the switch can have moved, which makes no version.
 		return s.turn(ctx, now, c.Enabled)
 	}
@@ -94,8 +94,11 @@ func (h saveChannel) Handle(ctx context.Context, c SaveChannel) (Configured, err
 
 // addVersion stores the settings as version Latest of c.
 func (s *Service) addVersion(ctx context.Context, c Channel, plain, secrets map[string]string) (Version, error) {
-	v := Version{App: c.App, Channel: c.Channel, Number: c.Latest, CreateTime: s.now(), CreatedBy: author(ctx)}
-	var err error
+	revision, err := s.Store.SettingsRevision(ctx)
+	if err != nil {
+		return Version{}, err
+	}
+	v := Version{App: c.App, Channel: c.Channel, Number: c.Latest, Revision: revision, CreateTime: s.now(), CreatedBy: author(ctx)}
 	if v.Values, err = stored.Seal(s.Secrets, v.Binding(), plain, secrets); err != nil {
 		return Version{}, err
 	}
@@ -109,7 +112,11 @@ func (s *Service) addVersion(ctx context.Context, c Channel, plain, secrets map[
 // were checked, in the transaction of ctx.
 func (s *Service) AddChannel(ctx context.Context, app string, c notify.Channel, plain, secrets map[string]string, enabled bool) (Configured, error) {
 	now := s.now()
-	row := Channel{App: app, Channel: c, Enabled: enabled, Live: 1, Latest: 1, Revision: 1, CreateTime: now, UpdateTime: now}
+	revision, err := s.Store.SettingsRevision(ctx)
+	if err != nil {
+		return Configured{}, err
+	}
+	row := Channel{App: app, Channel: c, Enabled: enabled, Live: 1, Latest: 1, Revision: revision, CreateTime: now, UpdateTime: now}
 	if err := s.Store.AddChannel(ctx, row); err != nil {
 		return Configured{}, err
 	}
@@ -122,7 +129,10 @@ func (s *Service) AddChannel(ctx context.Context, app string, c notify.Channel, 
 }
 
 func (s *Service) saveChannel(ctx context.Context, c Configured, action string, attrs map[string]any) (Configured, error) {
-	c.Revision++
+	var err error
+	if c.Revision, err = s.Store.SettingsRevision(ctx); err != nil {
+		return Configured{}, err
+	}
 	c.UpdateTime = s.now()
 	if err := s.Store.SaveChannel(ctx, c.Channel); err != nil {
 		return Configured{}, err
@@ -134,8 +144,11 @@ func (s *Service) saveChannel(ctx context.Context, c Configured, action string, 
 // secrets were sealed with a key that is gone.
 func (s *Service) usable(v Version) error {
 	values, err := v.Reveal(s.Secrets)
-	if err != nil {
-		return notify.Invalid("version", "The stored secrets cannot be opened with bell's key any more. Save the channel with new ones.")
+	switch {
+	case errors.Is(err, ErrUnreadable):
+		return notify.Invalid("version", "The stored settings of this version cannot be read. Save the channel anew, or go back to another version.")
+	case err != nil:
+		return notify.Invalid("version", "The stored secrets of this version cannot be opened any more. Save the channel with new ones.")
 	}
 	return s.Providers.Check(v.Channel, values)
 }

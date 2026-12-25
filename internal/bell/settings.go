@@ -86,6 +86,9 @@ func loadSettings(ctx context.Context, store *persistence.Store, keys *safe.Keyr
 		logger.ErrorContext(ctx, "stored secrets cannot be opened with the keys of [secrets]; put the key that sealed them in secrets.previous, or enter them again in the console",
 			slog.Int("count", lost))
 	}
+	if lost == 0 {
+		logger.InfoContext(ctx, "every stored secret is sealed with the current key")
+	}
 	if sealed > 0 {
 		logger.InfoContext(ctx, "sealed the stored secrets with the current key", slog.Int("count", sealed))
 	}

@@ -9,6 +9,7 @@ import (
 
 	"github.com/luminyra/bell/internal/adapter/live"
 	"github.com/luminyra/bell/internal/adapter/providers"
+	"github.com/luminyra/bell/internal/application/notifications"
 	"github.com/luminyra/bell/internal/application/settings"
 	"github.com/luminyra/bell/internal/domain/notify"
 	"github.com/luminyra/conf/stored"
@@ -71,7 +72,7 @@ func TestBrokenWebhook(t *testing.T) {
 		src.revision++
 		src.all.Channels = []settings.Configured{c}
 	}
-	check("broken at the start", 0, true, live.ErrUnusable)
+	check("broken at the start", 0, true, notifications.ErrUnusable)
 	change(hook(keys, 2))
 	check("repaired", 0, false, nil)
 	change(hook(lost, 3))
@@ -96,9 +97,14 @@ func TestApps(t *testing.T) {
 		t.Fatal(err)
 	}
 	off := settings.App{ID: "off"}
-	off.SealWardKey(keys, "sk_off")
+	seal := func(a *settings.App, keys *safe.Keyring, key string) {
+		if err := a.SealWardKey(keys, key); err != nil {
+			t.Fatal(err)
+		}
+	}
+	seal(&off, keys, "sk_off")
 	lost := settings.App{ID: "lost", Enabled: true}
-	lost.SealWardKey(ring(t, "2"), "sk_lost")
+	seal(&lost, ring(t, "2"), "sk_lost")
 	src := &source{all: settings.Everything{Apps: []settings.App{off, lost, {ID: "console", Enabled: true}},
 		Keys: []settings.Key{{App: "off", Digest: "a"}, {App: "lost", Digest: "b", Admin: true}, {App: "console", Digest: "c"}}}}
 	s := live.New(live.Config{Source: src, Secrets: keys, Opener: opener, ConsoleApp: "console", Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
@@ -124,5 +130,58 @@ func TestApps(t *testing.T) {
 	}
 	if _, err := s.WardKey("lost"); !errors.Is(err, stored.ErrSealed) {
 		t.Errorf("a ward key that cannot be opened: %v", err)
+	}
+}
+
+// The settings of an app that cannot be read hold back nothing else. The app
+// goes on with those from before, or waits when there are none.
+func TestUnreadableApp(t *testing.T) {
+	opener, err := providers.New(providers.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	bad := settings.App{ID: "blog", Enabled: true, Problem: settings.ErrUnreadable}
+	good := settings.App{ID: "blog", Enabled: true, DefaultLocale: "zh-CN", Limits: []settings.Limit{{Channel: notify.Email, Per: "app", Limit: 1}}}
+	shop := settings.App{ID: "shop", Enabled: true, DefaultLocale: "en"}
+	src := &source{revision: 1}
+	s := live.New(live.Config{Source: src, Secrets: ring(t, "1"), Opener: opener, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	load := func(apps ...settings.App) {
+		t.Helper()
+		src.revision++
+		src.all.Apps = apps
+		if err := s.Refresh(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(when string, unusable bool, locale string, problem error) {
+		t.Helper()
+		a, ok := s.App("blog")
+		now, known := s.InUse("blog")
+		if !ok || !s.Serves("blog") || a.Unusable != unusable || a.DefaultLocale != locale || !errors.Is(now.Problem, problem) || known == unusable {
+			t.Errorf("%s: %+v, in use %+v %v", when, a, now, known)
+		}
+	}
+	load(bad, shop)
+	check("at the start", true, "", nil)
+	if a, _ := s.App("shop"); a.Unusable || a.DefaultLocale != "en" {
+		t.Errorf("another app: %+v", a)
+	}
+	load(bad, settings.App{ID: "shop", DefaultLocale: "en"})
+	if s.Serves("shop") {
+		t.Error("another app is not turned off")
+	}
+	load(good)
+	check("repaired", false, "zh-CN", nil)
+	for range 2 {
+		load(bad)
+		check("broken later", false, "zh-CN", settings.ErrUnreadable)
+		if len(s.Limits("blog")) != 1 {
+			t.Error("its limits are lost")
+		}
+	}
+	bad.Enabled = false
+	load(bad)
+	if s.Serves("blog") {
+		t.Error("it cannot be turned off")
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -172,4 +173,65 @@ func TestWardDoesNotAnswer(t *testing.T) {
 			t.Errorf("after %d tries: %v", tries, got)
 		}
 	})
+}
+
+// unusable are senders whose channel's settings cannot be used.
+type unusable struct{ senders }
+
+func (unusable) Push(context.Context, string, string, templates.Content, notify.Notification) error {
+	return notifications.ErrUnusable
+}
+
+// What cannot be sent, as the settings of its channel or app cannot be used,
+// waits for a day without an attempt, and only then counts them.
+func TestUnusableSettings(t *testing.T) {
+	ctx, at := t.Context(), time.Now().Truncate(time.Millisecond)
+	s, st := setup(t)
+	now := at
+	s.Now = func() time.Time { return now }
+	good := notifications.AppMap{"a": {Push: true}}
+	s.Apps = good
+	n, _, err := s.Send(ctx, "a", notifications.Draft{Recipient: notify.Recipient{UserID: "u"}, Template: "p"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.take()
+	next := func(job func(context.Context, string) error, id string) string {
+		t.Helper()
+		if err := job(ctx, id); err != nil {
+			t.Fatalf("counted as an attempt: %v", err)
+		}
+		msgs := st.take()
+		if len(msgs) != 1 {
+			t.Fatalf("%d jobs", len(msgs))
+		}
+		return string(msgs[0].Payload)
+	}
+	s.Apps = notifications.AppMap{"a": {Push: true, Unusable: true}}
+	if _, _, err := s.Send(ctx, "a", notifications.Draft{Recipient: notify.Recipient{UserID: "u"}, Template: "p"}); !errors.Is(err, notify.ErrAppUnusable) {
+		t.Errorf("taken: %v", err)
+	}
+	for range 20 {
+		next(s.Plan, n.ID)
+	}
+	s.Apps = good
+	id := next(s.Plan, n.ID)
+	s.Apps = notifications.AppMap{"a": {Push: true, Unusable: true}}
+	next(s.Deliver, id)
+	s.Apps, s.Senders = good, unusable{}
+	for range 20 {
+		now = now.Add(time.Hour)
+		next(s.Deliver, id)
+	}
+	if got, err := s.Get(ctx, "a", n.ID); err != nil || got.Deliveries[0].State != notify.Pending || got.Deliveries[0].Attempts > 1 || !strings.Contains(got.Deliveries[0].Error, "settings") {
+		t.Errorf("waiting: %+v %v", got.Deliveries, err)
+	}
+	now = at.Add(notifications.MaxWait + time.Second)
+	if err := s.Deliver(ctx, id); !errors.Is(err, notifications.ErrUnusable) || len(st.take()) != 0 {
+		t.Errorf("after a day: %v", err)
+	}
+	if got, err := s.Get(ctx, "a", n.ID); err != nil || got.Deliveries[0].Attempts != 2 {
+		t.Errorf("after a day: %+v %v", got.Deliveries, err)
+	}
+	s.Senders = senders{}
 }

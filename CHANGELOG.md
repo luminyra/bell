@@ -9,11 +9,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Added
 
 - Apps and their channels are set up in the console, while bell runs: email, the three SMS providers, push, WeCom, DingTalk, Feishu, WeChat, webhooks and the inbox. A save is checked, in use on every replica within about a second, and one of the last 10 versions can be made live again. A channel can be turned off, deleted and tested with a real message. An app's default language, categories, limits, ward key and backend keys are on its settings page; a new key is shown once. Every change is in the audit log, by the names of the fields.
-- The secrets of channels and the apps' ward keys are sealed in the database with the key of `[secrets]`, which `bell keygen` makes. They can be replaced but not read back, and a secret must be entered again when the server that it is sent to changes. A new key seals everything again at the start.
-- Each replica sends with a copy of the settings in memory. While they cannot be read, or when those of one channel cannot be used, the ones from before stay in use, and the console says why.
+- The secrets of channels and the apps' ward keys are sealed in the database with the key of `[secrets]`, which `bell keygen` makes. They can be replaced but not read back, and a secret must be entered again when the server that it is sent to changes, in the console or by a write to the database, beside which it does not open. A new key seals everything again at the start.
+- Each replica sends with a copy of the settings in memory. While they cannot be read, or when those of one channel or app cannot be used, the ones from before stay in use, the others are updated, and the console says why. Without any from before, what goes through that channel or app waits for up to a day, and nothing else does.
 - `bell import OLD.toml [-yes]` moves the apps, keys, channels, limits and templates of an earlier configuration file into the database, once.
 - The console has a page for each channel, a page for the settings of an app, and "Add app". Channels show their success rate and last error.
-- `AdminService` has the methods for apps, keys and channels, and the reasons `BELL_APP_EXISTS`, `BELL_APP_IN_USE`, `BELL_UNKNOWN_CHANNEL`, `BELL_UNKNOWN_KEY`, `BELL_SETTINGS_CHANGED`, `BELL_INTERNAL_ADDRESS`, `BELL_WARD_UNAVAILABLE` and `BELL_BUSY`.
+- `AdminService` has the methods for apps, keys and channels, and the reasons `BELL_APP_EXISTS`, `BELL_APP_IN_USE`, `BELL_UNKNOWN_CHANNEL`, `BELL_UNKNOWN_KEY`, `BELL_SETTINGS_CHANGED`, `BELL_INTERNAL_ADDRESS`, `BELL_WARD_UNAVAILABLE` and `BELL_BUSY`. `Send` may answer `BELL_APP_UNUSABLE` (503).
 - `Events.AppID` of the SDK: a receiver that serves one app names it, and events of any other are logged and dropped.
 - bell deletes what it has of a user or a machine that ward deletes: notifications with their deliveries, inbox items, preferences, and events and webhooks that wait. Whatever comes for them later is refused with `BELL_USER_DELETED`. Turn on `[ward.events]`, over NATS JetStream, or `[ward.webhook]`, on the internal listener; without either bell warns at startup. It needs a ward whose events are on their app's subject, `ward.events.<app>.<type>`. A notification to an address alone names no user and is deleted when `retention.notifications` ends, 30 days by default. The README lists all that bell stores of a user and what becomes of it.
 - The console names an app, and shows its icon, as [ward](https://github.com/luminyra/ward) does. It reads them from the browser, at ward's public `/oauth2/apps`, and keeps them for a minute; while ward is out of reach, or is one without icons, its letters stand there. Notifications name it as ward does, too. The console's `Content-Security-Policy` needs ward's origin in `img-src`, beside `connect-src`; the nginx image does that by itself.
@@ -30,6 +30,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Breaking**, for a database of a bell from between 2026-12-26 02:30 and this change: `channel_versions` has a new column `revision`, and what was sealed no longer opens. Make the database anew and import again.
 - **Breaking:** `[[apps]]`, `[templates]`, `limits` and `webhooks.allow_private_networks` are gone from the configuration, and bell does not start with them. `[secrets]` is new and required. What an app is called comes from ward's public endpoint `/oauth2/apps`: replace ward first, as bell shows the ID, and adds no app, with a ward that does not have it. To upgrade, stop bell, back up the database and the configuration, run the SQL below in one transaction, write the new configuration, and run `bell import old.toml -config bell.toml`, first as it is, then with `-yes`. Going back takes the backup of both.
 
   ```sql
@@ -76,6 +77,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   	settings   JSONB       NOT NULL DEFAULT '{}',
   	secrets    TEXT        NOT NULL DEFAULT '',
   	hints      JSONB       NOT NULL DEFAULT '{}',
+  	revision   BIGINT      NOT NULL,
   	created_at TIMESTAMPTZ NOT NULL,
   	created_by TEXT        NOT NULL DEFAULT '',
   	PRIMARY KEY (app_id, channel, version),
@@ -91,9 +93,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
   ALTER TABLE template_versions ADD COLUMN locale TEXT NOT NULL DEFAULT 'en';
 
-  UPDATE cask_migrations SET checksum = '4b889a942c6f34646e39aa81d4dff55727b8fc8ed99947956ff6c2cd48cbb8ca' WHERE version = 1;
+  UPDATE cask_migrations SET checksum = 'a136c16d6c98a6abfcebb30dc262f3251772983948a0818950f6af72e382c625' WHERE version = 1;
   ```
-- **Breaking:** channels connect only to public addresses, email, SMS, push and chat too, not webhooks alone. List the network of a mail server of your own in `channels.allow_networks`.
+- **Breaking:** channels connect only to public addresses, email, SMS, push and chat too, not webhooks alone. List the network of a mail server of your own in `channels.allow_networks`. The `endpoint` of an SMS provider must be https, as that of a chat platform.
 - **Breaking:** templates of an app's own are in the database alone. Those that came from the configuration are imported as version 1. The ones that come with bell stay in the program; `ListConfiguredTemplates` is `ListBuiltinTemplates` now, at `/v1/admin/builtinTemplates`.
 - A template version keeps the default language that its app had when it was published.
 - A webhook has one signing secret and one before it, in place of a list.

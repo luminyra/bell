@@ -5,12 +5,14 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/luminyra/bell/internal/application/settings"
 	"github.com/luminyra/bell/internal/application/templates"
 	"github.com/luminyra/bell/internal/domain/notify"
 	"github.com/luminyra/cask"
+	"github.com/luminyra/conf/stored"
 )
 
 var _ settings.Store = (*Store)(nil)
@@ -76,14 +78,17 @@ type limitJSON struct {
 	WindowSeconds int64          `json:"window_seconds"`
 }
 
-func (po appPO) domain() (settings.App, error) {
+// domain returns the app of a row. What cannot be used of it is its Problem, and
+// no error: the other apps go on.
+func (po appPO) domain() settings.App {
 	a := settings.App{
 		ID: po.ID, Enabled: po.Enabled, WardKey: po.WardKey, WardKeyHint: po.WardKeyHint, Revision: po.Revision,
 		CreateTime: po.CreatedAt.UTC(), UpdateTime: po.UpdatedAt.UTC(),
 	}
 	var x appSettings
 	if err := json.Unmarshal(po.Settings, &x); err != nil {
-		return a, err
+		a.Problem = fmt.Errorf("%w: %w", settings.ErrUnreadable, err)
+		return a
 	}
 	a.DefaultLocale = x.DefaultLocale
 	for _, c := range x.Categories {
@@ -92,7 +97,8 @@ func (po appPO) domain() (settings.App, error) {
 	for _, l := range x.Limits {
 		a.Limits = append(a.Limits, settings.Limit{Channel: l.Channel, Per: l.Per, Limit: l.Limit, Window: time.Duration(l.WindowSeconds) * time.Second})
 	}
-	return a, nil
+	a.Problem = a.Check()
+	return a
 }
 
 func appArgs(a settings.App) (cask.Args, error) {
@@ -118,9 +124,7 @@ func (s *Store) Apps(ctx context.Context) ([]settings.App, error) {
 	}
 	out := make([]settings.App, len(pos))
 	for i, po := range pos {
-		if out[i], err = po.domain(); err != nil {
-			return nil, err
-		}
+		out[i] = po.domain()
 	}
 	return out, nil
 }
@@ -134,7 +138,7 @@ func (s *Store) App(ctx context.Context, id string) (settings.App, error) {
 	if err != nil {
 		return settings.App{}, err
 	}
-	return po.domain()
+	return po.domain(), nil
 }
 
 // AddApp stores a new app.
@@ -256,24 +260,25 @@ type channelPO struct {
 	Settings  []byte    `db:"settings"`
 	Secrets   string    `db:"secrets"`
 	Hints     []byte    `db:"hints"`
+	VersionOf int64     `db:"version_of"`
 	VersionAt time.Time `db:"version_at"`
 	VersionBy string    `db:"version_by"`
 }
 
 const channelQuery = `
 	SELECT c.app_id, c.channel, c.enabled, c.live, c.latest, c.revision, c.created_at, c.updated_at,
-		v.settings, v.secrets, v.hints, v.created_at AS version_at, v.created_by AS version_by
+		v.settings, v.secrets, v.hints, v.revision AS version_of, v.created_at AS version_at, v.created_by AS version_by
 	FROM channels c JOIN channel_versions v ON v.app_id = c.app_id AND v.channel = c.channel AND v.version = c.live `
 
-func (po channelPO) domain() (settings.Configured, error) {
-	v, err := channelVersionPO{
+func (po channelPO) domain() settings.Configured {
+	v := channelVersionPO{
 		App: po.App, Channel: po.Channel, Version: po.Live, Settings: po.Settings, Secrets: po.Secrets, Hints: po.Hints,
-		CreatedAt: po.VersionAt, CreatedBy: po.VersionBy,
+		Revision: po.VersionOf, CreatedAt: po.VersionAt, CreatedBy: po.VersionBy,
 	}.domain()
 	return settings.Configured{Channel: settings.Channel{
 		App: po.App, Channel: notify.Channel(po.Channel), Enabled: po.Enabled, Live: po.Live, Latest: po.Latest, Revision: po.Revision,
 		CreateTime: po.CreatedAt.UTC(), UpdateTime: po.UpdatedAt.UTC(),
-	}, Version: v}, err
+	}, Version: v}
 }
 
 func (s *Store) channels(ctx context.Context, where string, args cask.Args) ([]settings.Configured, error) {
@@ -283,9 +288,7 @@ func (s *Store) channels(ctx context.Context, where string, args cask.Args) ([]s
 	}
 	out := make([]settings.Configured, len(pos))
 	for i, po := range pos {
-		if out[i], err = po.domain(); err != nil {
-			return nil, err
-		}
+		out[i] = po.domain()
 	}
 	return out, nil
 }
@@ -343,18 +346,23 @@ type channelVersionPO struct {
 	Settings  []byte    `db:"settings"`
 	Secrets   string    `db:"secrets"`
 	Hints     []byte    `db:"hints"`
+	Revision  int64     `db:"revision"`
 	CreatedAt time.Time `db:"created_at"`
 	CreatedBy string    `db:"created_by"`
 }
 
-const channelVersionColumns = "app_id, channel, version, settings, secrets, hints, created_at, created_by"
+const channelVersionColumns = "app_id, channel, version, settings, secrets, hints, revision, created_at, created_by"
 
-func (po channelVersionPO) domain() (settings.Version, error) {
+// domain returns the version of a row, with a Problem when it cannot be used.
+func (po channelVersionPO) domain() settings.Version {
 	v := settings.Version{
-		App: po.App, Channel: notify.Channel(po.Channel), Number: po.Version, Sealed: po.Secrets,
+		App: po.App, Channel: notify.Channel(po.Channel), Number: po.Version, Revision: po.Revision, Sealed: po.Secrets,
 		CreateTime: po.CreatedAt.UTC(), CreatedBy: po.CreatedBy,
 	}
-	return v, errors.Join(json.Unmarshal(po.Settings, &v.Plain), json.Unmarshal(po.Hints, &v.Hints))
+	if err := errors.Join(json.Unmarshal(po.Settings, &v.Plain), json.Unmarshal(po.Hints, &v.Hints)); err != nil {
+		v.Problem = fmt.Errorf("%w: %w", settings.ErrUnreadable, err)
+	}
+	return v
 }
 
 // AddChannelVersion stores a version of a channel's settings.
@@ -368,9 +376,9 @@ func (s *Store) AddChannelVersion(ctx context.Context, v settings.Version) error
 		return err
 	}
 	_, err = s.db.Exec(ctx, "INSERT INTO channel_versions ("+channelVersionColumns+`)
-		VALUES (@app, @channel, @version, @settings::jsonb, @secrets, @hints::jsonb, @created, @by)`, cask.Args{
+		VALUES (@app, @channel, @version, @settings::jsonb, @secrets, @hints::jsonb, @revision, @created, @by)`, cask.Args{
 		"app": v.App, "channel": string(v.Channel), "version": v.Number, "settings": string(plain), "secrets": v.Sealed, "hints": string(hints),
-		"created": v.CreateTime, "by": v.CreatedBy,
+		"revision": v.Revision, "created": v.CreateTime, "by": v.CreatedBy,
 	})
 	return err
 }
@@ -385,7 +393,7 @@ func (s *Store) ChannelVersion(ctx context.Context, app string, c notify.Channel
 	if err != nil {
 		return settings.Version{}, err
 	}
-	return po.domain()
+	return po.domain(), nil
 }
 
 // ChannelVersions lists the versions of a channel, the newest first.
@@ -397,9 +405,7 @@ func (s *Store) ChannelVersions(ctx context.Context, app string, c notify.Channe
 	}
 	out := make([]settings.Version, len(pos))
 	for i, po := range pos {
-		if out[i], err = po.domain(); err != nil {
-			return nil, err
-		}
+		out[i] = po.domain()
 	}
 	return out, nil
 }
@@ -414,21 +420,12 @@ func (s *Store) PruneChannelVersions(ctx context.Context, app string, c notify.C
 	return err
 }
 
-// Resealer opens a sealed text and seals it again if its key is not the
-// current one, as *safe.Keyring does.
-type Resealer interface {
-	ResealStringStrict(sealed, ad string) (string, bool, error)
-}
-
 // Reseal seals every secret again that was not sealed with the current key, so
 // that the keys before it can go. It returns how many it sealed again, and how
 // many it could not open. Those stay as they are.
-func (s *Store) Reseal(ctx context.Context, keys Resealer) (sealed, lost int, err error) {
-	again := func(old, binding, query string, args cask.Args) error {
-		if old == "" {
-			return nil
-		}
-		text, stale, err := keys.ResealStringStrict(old, binding)
+func (s *Store) Reseal(ctx context.Context, keys stored.Resealer) (sealed, lost int, err error) {
+	again := func(old stored.Values, binding, query string, args cask.Args) error {
+		text, stale, err := old.Reseal(keys, binding)
 		switch {
 		case err != nil:
 			lost++     // which the caller reports; the others go on.
@@ -437,7 +434,7 @@ func (s *Store) Reseal(ctx context.Context, keys Resealer) (sealed, lost int, er
 			return nil
 		}
 		// Only over what was read: somebody may have saved another meanwhile.
-		args["old"], args["new"] = old, text
+		args["old"], args["new"] = old.Sealed, text
 		result, err := s.db.Exec(ctx, query, args)
 		if err != nil {
 			return err
@@ -451,7 +448,7 @@ func (s *Store) Reseal(ctx context.Context, keys Resealer) (sealed, lost int, er
 		return 0, 0, err
 	}
 	for _, a := range apps {
-		if err := again(a.WardKey, settings.WardKeyBinding(a.ID), "UPDATE apps SET ward_key = @new WHERE app_id = @app AND ward_key = @old",
+		if err := again(a.SealedWardKey(), settings.WardKeyBinding(a.ID), "UPDATE apps SET ward_key = @new WHERE app_id = @app AND ward_key = @old",
 			cask.Args{"app": a.ID}); err != nil {
 			return sealed, lost, err
 		}
@@ -461,11 +458,8 @@ func (s *Store) Reseal(ctx context.Context, keys Resealer) (sealed, lost int, er
 		return sealed, lost, err
 	}
 	for _, po := range pos {
-		v, err := po.domain()
-		if err != nil {
-			return sealed, lost, err
-		}
-		if err := again(v.Sealed, v.Binding(), `
+		v := po.domain()
+		if err := again(v.Values, v.Binding(), `
 			UPDATE channel_versions SET secrets = @new WHERE app_id = @app AND channel = @channel AND version = @version AND secrets = @old`,
 			cask.Args{"app": v.App, "channel": string(v.Channel), "version": v.Number}); err != nil {
 			return sealed, lost, err

@@ -3,8 +3,8 @@ module github.com/luminyra/bell
 go 1.27.0
 
 require (
-	github.com/luminyra/beam v0.4.0
-	github.com/luminyra/bell/api v0.2.1-0.20261225180933-3d660532a644
+	github.com/luminyra/beam v0.4.1-0.20261225193051-85c6dcb86805
+	github.com/luminyra/bell/api v0.2.1-0.20261225193709-ae2281e00a30
 	github.com/luminyra/bell/event v0.1.1-0.20261225143420-44316fcd171f
 	github.com/luminyra/bell/sdk v0.4.1-0.20261225143521-c70ccf318b2c
 	github.com/luminyra/cask v0.8.1-0.20261225174731-037a36354a58
@@ -14,7 +14,7 @@ require (
 	github.com/luminyra/coffer/event v0.0.0-20261225163134-6b9c2ff001a1
 	github.com/luminyra/coffer/sdk v0.2.4-0.20261225163134-6b9c2ff001a1
 	github.com/luminyra/coin v0.1.0
-	github.com/luminyra/conf v0.6.1-0.20261225175247-f4a19684f57d
+	github.com/luminyra/conf v0.6.1-0.20261225192356-e501b8898a3c
 	github.com/luminyra/conf/consul v0.6.0
 	github.com/luminyra/dial v0.1.0
 	github.com/luminyra/disc v0.6.0

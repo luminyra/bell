@@ -261,6 +261,9 @@ type Limiter interface {
 var (
 	ErrRefused   = errors.New("notifications: refused")
 	ErrNoDevices = errors.New("notifications: no devices")
+	// ErrUnusable says that the settings of the channel, or of the app, cannot
+	// be used now. What needs them waits, and counts no attempt.
+	ErrUnusable = errors.New("notifications: the settings cannot be used")
 )
 
 // Apps are the apps that bell serves, as they are set up now.
@@ -280,6 +283,9 @@ func (m AppMap) App(id string) (App, bool) { a, ok := m[id]; return a, ok }
 type App struct {
 	// DefaultLocale words notifications for users who chose no language.
 	DefaultLocale string
+	// Unusable says that the settings of the app cannot be read, and that none
+	// from before are known. What was accepted waits, and nothing more is.
+	Unusable bool
 	// The channels that the app has set up and turned on.
 	Email, SMS, Push, Webhook bool
 	// NoInbox says that the app has turned its inbox off.

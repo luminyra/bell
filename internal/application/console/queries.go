@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/luminyra/bell/internal/application/notifications"
+	"github.com/luminyra/bell/internal/application/settings"
 	"github.com/luminyra/bell/internal/domain/notify"
 	"github.com/luminyra/conf/stored"
 	"github.com/luminyra/errs"
@@ -62,6 +63,10 @@ func (s *Service) channels(ctx context.Context, q ListChannels) ([]ChannelStatus
 	if err != nil {
 		return nil, err
 	}
+	if app.Problem != nil && s.Live != nil {
+		now, _ := s.Live.InUse(app.ID)
+		app.Limits = now.Limits
+	}
 	configured, err := s.Settings.Channels(ctx, app.ID)
 	if err != nil {
 		return nil, err
@@ -87,11 +92,9 @@ func (s *Service) channels(ctx context.Context, q ListChannels) ([]ChannelStatus
 				x.Setup = On
 			}
 			x.Summary = s.Settings.Providers.Describe(have.Version)
-			if s.Live != nil {
-				var problem error
-				if x.InUse, problem = s.Live.Problem(app.ID, c); problem != nil {
-					x.Problem = Problem(problem)
-				}
+			var problem error
+			if x.InUse, problem = s.Problem(have); problem != nil {
+				x.Problem = Problem(problem)
 			}
 		}
 		out[i] = x
@@ -99,13 +102,28 @@ func (s *Service) channels(ctx context.Context, q ListChannels) ([]ChannelStatus
 	return out, nil
 }
 
+// Problem says why the live version of a channel is not in use, or could not
+// be, and which one is in its place, 0 for none.
+func (s *Service) Problem(c settings.Configured) (inUse int, err error) {
+	if s.Live != nil {
+		inUse, err = s.Live.Problem(c.App, c.Channel.Channel)
+	}
+	if err == nil {
+		err = c.Version.Problem // which this replica is about to find.
+	}
+	return inUse, err
+}
+
 // Problem returns what an operator is told of why settings cannot be used.
 func Problem(err error) string {
+	if errors.Is(err, stored.ErrSealed) {
+		return "The stored secrets cannot be opened. Either the keys of [secrets] in bell's configuration lack the one that sealed them, or somebody changed the settings beside them in the database. Enter the secrets again."
+	}
+	if errors.Is(err, settings.ErrUnreadable) {
+		return "The stored settings cannot be read. Somebody may have changed them in the database, or a later version of bell. The log says more. Save them anew."
+	}
 	if public, ok := errs.Public.Outer(err); ok {
 		return public
-	}
-	if errors.Is(err, stored.ErrSealed) {
-		return "The stored secrets cannot be opened with the keys of [secrets] in bell's configuration."
 	}
 	return err.Error()
 }

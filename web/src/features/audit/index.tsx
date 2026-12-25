@@ -59,7 +59,7 @@ export function Audit() {
           <button type="button" className="text-link min-w-0 text-left" title={t("audit.onlyActor")} onClick={() => set({ actor: e.actorId })}>
             <Clip max="max-w-28 2xl:max-w-44" className="font-mono text-xs">{e.actorId}</Clip>
           </button>
-          <span className="text-xs text-muted-foreground">{e.actorKind === "user" ? (e.actorId === me.userId ? t("audit.you") : t("audit.operator")) : t("audit.service")}</span>
+          <span className="text-xs text-muted-foreground">{e.actorKind === "user" ? (e.actorId === me.userId ? t("audit.you") : t("audit.operator")) : e.actorKind === "system" ? t(e.actorId === "import" ? "audit.import" : "audit.system") : t("audit.service")}</span>
         </span>
       ),
     }),

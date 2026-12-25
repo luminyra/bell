@@ -131,6 +131,9 @@ type sendNotification struct{ s *Service }
 
 func (h sendNotification) Handle(ctx context.Context, c SendNotification) (Sent, error) {
 	s, d := h.s, c.Draft
+	if s.app(c.App).Unusable {
+		return Sent{}, notify.ErrAppUnusable
+	}
 	d.Thread = d.Thread.Round()
 	if user := d.Recipient.UserID; user != "" {
 		if deleted, err := s.Store.UserDeleted(ctx, c.App, user); err != nil || deleted {

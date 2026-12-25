@@ -25,6 +25,9 @@ var (
 	// ErrAppInUse to delete one whose users have notifications.
 	ErrAppExists = sentinel("BELL_APP_EXISTS", "bell serves the app already.")
 	ErrAppInUse  = sentinel("BELL_APP_IN_USE", "The app has notifications or users' settings. Disable it instead.")
+	// ErrAppUnusable refuses a notification while the settings of its app cannot
+	// be read, for the caller to try again.
+	ErrAppUnusable = sentinel("BELL_APP_UNUSABLE", "The settings of the app cannot be read, so bell cannot take its notifications now. Try again later.")
 	// ErrUnknownChannel marks a channel that an app has not set up.
 	ErrUnknownChannel = sentinel("BELL_UNKNOWN_CHANNEL", "The app has not set up that channel.")
 	ErrUnknownKey     = sentinel("BELL_UNKNOWN_KEY", "The app has no such key.")

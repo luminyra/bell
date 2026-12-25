@@ -133,11 +133,11 @@ func TestApps(t *testing.T) {
 	e.addrs = second
 
 	// Its settings. One who read them before another's change starts again.
-	settings := map[string]any{"revision": "1", "enabled": true, "defaultLocale": "en", "categories": []map[string]any{{"name": "news"}},
+	settings := map[string]any{"revision": forum.Revision, "enabled": true, "defaultLocale": "en", "categories": []map[string]any{{"name": "news"}},
 		"limits": []map[string]any{{"channel": "CHANNEL_INBOX", "per": "recipient", "limit": 1, "windowSeconds": "3600"}}}
 	do("PUT", appsPath+"/forum", settings, &forum, 200)
 	do("PUT", appsPath+"/forum", settings, nil, 409)
-	if forum.Revision != "2" {
+	if forum.Revision == settings["revision"] {
 		t.Errorf("%+v", forum)
 	}
 	do("PUT", appsPath+"/none", settings, nil, 404)
@@ -150,7 +150,9 @@ func TestApps(t *testing.T) {
 	}
 
 	// Turned off, it is refused; one that was used stays.
-	do("PUT", appsPath+"/shop", map[string]any{"revision": "1", "enabled": false, "defaultLocale": "en", "categories": []map[string]any{{"name": "orders"}, {"name": "promo"}}}, nil, 200)
+	var shop struct{ Revision string }
+	do("GET", appsPath+"/shop", nil, &shop, 200)
+	do("PUT", appsPath+"/shop", map[string]any{"revision": shop.Revision, "enabled": false, "defaultLocale": "en", "categories": []map[string]any{{"name": "orders"}, {"name": "promo"}}}, nil, 200)
 	if _, _, err := e.dialAs(key).Send(t.Context(), bellsdk.Message{UserID: "u", Template: "order.shipped", Data: map[string]string{"order": "1"}}); err == nil {
 		t.Error("an app that is turned off sends")
 	}
@@ -196,7 +198,7 @@ func TestChannels(t *testing.T) {
 	change := map[string]any{"revision": hook.Revision, "enabled": true, "secrets": map[string]string{"url": there.URL + "/hidden-path-of-ours", "secret": secret}}
 	do("PUT", channelsPath+"WEBHOOK", change, &moved, 200)
 	do("PUT", channelsPath+"WEBHOOK", change, nil, 409)
-	if moved.Version != 2 || moved.Revision != "2" || len(moved.Settings) != 0 || !strings.HasSuffix(moved.SecretHints["url"], "ours") {
+	if moved.Version != 2 || moved.Revision == hook.Revision || len(moved.Settings) != 0 || !strings.HasSuffix(moved.SecretHints["url"], "ours") {
 		t.Errorf("saved: %+v", moved)
 	}
 	sale("bob")
@@ -245,6 +247,8 @@ func TestChannels(t *testing.T) {
 	if mail.Version != 2 || mail.SecretHints["password"] != "••••" {
 		t.Errorf("mail: %+v", mail)
 	}
+	var feishu channelJSON
+	do("GET", channelsPath+"FEISHU", nil, &feishu, 200)
 	for name, c := range map[string]struct {
 		channel string
 		body    map[string]any
@@ -255,7 +259,7 @@ func TestChannels(t *testing.T) {
 		"an unknown setting":      {"EMAIL", save(map[string]string{"addr": "smtp.shop.example:587", "from": "a@shop.example", "x": "y"})},
 		"a secret in the open":    {"EMAIL", save(map[string]string{"addr": "smtp.shop.example:587", "from": "a@shop.example", "password": "in-the-open"})},
 		"incomplete":              {"EMAIL", save(map[string]string{"addr": "smtp.shop.example:587"})},
-		"no robot of a platform":  {"FEISHU", map[string]any{"revision": "1", "secrets": map[string]string{"groups.ops.url": "http://example.com/robot"}}},
+		"no robot of a platform":  {"FEISHU", map[string]any{"revision": feishu.Revision, "secrets": map[string]string{"groups.ops.url": "http://example.com/robot"}}},
 	} {
 		t.Run(name, func(t *testing.T) { e.as(t)("PUT", channelsPath+c.channel, c.body, nil, 400) })
 	}
@@ -451,4 +455,145 @@ func TestSettingsAtStart(t *testing.T) {
 	if status.Channels[0].Problem == "" || status.Channels[1].Problem != "" {
 		t.Errorf("%+v", status.Channels[:2])
 	}
+}
+
+// TestUnreadableRows checks that a row which bell cannot read, such as after a
+// change by hand, holds back nothing but itself: neither a change of another
+// app, nor the start.
+func TestUnreadableRows(t *testing.T) {
+	e := start(t)
+	do, ctx := e.as(t), t.Context()
+	exec := func(query string) {
+		t.Helper()
+		if _, err := e.db.ExecContext(ctx, query); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.db.ExecContext(ctx, `UPDATE settings_revision SET revision = revision + 1`); err != nil {
+			t.Fatal(err)
+		}
+	}
+	type app struct {
+		AppID, DefaultLocale, Problem string
+		Enabled, Stopped              bool
+	}
+	blog := func() app {
+		t.Helper()
+		var list struct{ Apps []app }
+		do("GET", appsPath, nil, &list, 200)
+		for _, a := range list.Apps {
+			if a.AppID == "blog" {
+				return a
+			}
+		}
+		t.Fatalf("no blog: %+v", list)
+		return app{}
+	}
+	exec(`UPDATE apps SET settings = '{"default_locale": 5}' WHERE app_id = 'blog'`)
+	exec(`UPDATE channel_versions SET settings = '[]' WHERE app_id = 'shop' AND channel = 'email'`)
+	eventually(t, "the problems", func() bool {
+		return blog().Problem != "" && strings.Contains(e.log.String(), "the settings of an app cannot be used")
+	})
+	if a := blog(); a.Stopped || a.DefaultLocale != "en" {
+		t.Errorf("those from before: %+v", a)
+	}
+	var mail channelJSON
+	do("GET", channelsPath+"EMAIL", nil, &mail, 200)
+	if mail.Problem == "" {
+		t.Errorf("%+v", mail)
+	}
+	// Another app's change holds at once.
+	do("POST", channelsPath+"WEBHOOK:disable", nil, nil, 200)
+	n, _, err := e.client.Send(ctx, bellsdk.Message{UserID: "alice", Template: "team.alert", Channels: []bellsdk.Channel{bellsdk.ChannelWebhook}, Data: map[string]string{"text": "x"}})
+	if err == nil {
+		eventually(t, "the delivery", func() bool {
+			return e.count("deliveries WHERE notification_id = $1 AND state = 'skipped' AND reason = 'not_configured'", n.GetId()) == 1
+		})
+	}
+
+	// It starts, and stops only what it cannot read.
+	e.run(e.config)
+	if a := blog(); a.Problem == "" || !a.Stopped {
+		t.Errorf("after a start: %+v", a)
+	}
+	e.user("bob", wardtest.User{})
+	if _, _, err := e.dialAs(key).Send(ctx, bellsdk.Message{UserID: "bob", Template: "order.shipped", Channels: []bellsdk.Channel{bellsdk.ChannelInbox}, Data: map[string]string{"order": "1"}}); err != nil {
+		t.Errorf("the other app: %v", err)
+	}
+	var made struct{ Secret string }
+	do("POST", appsPath+"/blog/keys", map[string]any{"name": "x"}, &made, 200)
+	send := map[string]any{"recipient": map[string]string{"userId": "u"}, "template": "till.payment.receipt", "channels": []string{"CHANNEL_INBOX"},
+		"data": map[string]string{"amount": "1", "currency": "EUR", "description": "x", "payment": "p"}}
+	if code := e.call("POST", "/v1/notifications", made.Secret, send, nil); code != http.StatusServiceUnavailable {
+		t.Errorf("the app that cannot be read: %d", code)
+	}
+	// What cannot be read is repaired with a save, of the inbox too, which has
+	// nothing to save.
+	exec(`UPDATE channel_versions SET settings = '[]' WHERE app_id = 'blog' AND channel = 'inbox'`)
+	var inbox channelJSON
+	do("GET", appsPath+"/blog/channels/CHANNEL_INBOX", nil, &inbox, 200)
+	do("PUT", appsPath+"/blog/channels/CHANNEL_INBOX", map[string]any{"revision": inbox.Revision, "enabled": true}, &inbox, 200)
+	if inbox.Version != 2 || inbox.Problem != "" {
+		t.Errorf("the inbox: %+v", inbox)
+	}
+	var settings struct{ Revision string }
+	do("GET", appsPath+"/blog", nil, &settings, 200)
+	do("POST", appsPath+"/blog:setWardKey", map[string]any{"key": ""}, nil, 400)
+	do("PUT", appsPath+"/blog", map[string]any{"revision": settings.Revision, "enabled": true, "defaultLocale": "en"}, nil, 200)
+	if a := blog(); a.Problem != "" || a.Stopped {
+		t.Errorf("repaired: %+v", a)
+	}
+	if code := e.call("POST", "/v1/notifications", made.Secret, send, nil); code != http.StatusOK {
+		t.Errorf("repaired: %d", code)
+	}
+}
+
+// TestSecretsStayPut checks that who can write to the database, but has not
+// the key, cannot have a channel's secrets sent to a server of theirs.
+func TestSecretsStayPut(t *testing.T) {
+	e := start(t)
+	do, ctx := e.as(t), t.Context()
+	there := startPosts(t)
+	exec := func(query string, args ...any) {
+		t.Helper()
+		if _, err := e.db.ExecContext(ctx, query, args...); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := e.db.ExecContext(ctx, `UPDATE settings_revision SET revision = revision + 1`); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`UPDATE channel_versions SET settings = jsonb_set(settings, '{endpoint}', to_jsonb($1::text)), created_at = now() WHERE app_id = 'shop' AND channel = 'wecom'`, there.URL)
+	eventually(t, "the problem", func() bool {
+		var c channelJSON
+		do("GET", channelsPath+"WECOM", nil, &c, 200)
+		return c.Problem != ""
+	})
+	do("POST", channelsPath+"WECOM:test", map[string]any{"requestId": "c-1", "address": "someone"}, nil, 400)
+	if len(there.bodies) != 0 {
+		t.Errorf("called: %v", there.bodies)
+	}
+
+	// A channel that is deleted and set up again is another one: a page from
+	// before cannot save over it, and its secrets do not open in it.
+	var first, again channelJSON
+	do("GET", channelsPath+"EMAIL", nil, &first, 200)
+	var sealed string
+	if err := e.db.QueryRowContext(ctx, `SELECT secrets FROM channel_versions WHERE app_id = 'shop' AND channel = 'email' AND version = 1`).Scan(&sealed); err != nil {
+		t.Fatal(err)
+	}
+	do("DELETE", channelsPath+"EMAIL", nil, nil, 200)
+	mail := func(revision string) map[string]any {
+		return map[string]any{"revision": revision, "enabled": true, "settings": first.Settings, "secrets": map[string]string{"password": "another-password"}}
+	}
+	do("PUT", channelsPath+"EMAIL", mail("0"), &again, 200)
+	do("PUT", channelsPath+"EMAIL", mail(first.Revision), nil, 409)
+	if again.Version != 1 || again.Revision == first.Revision {
+		t.Errorf("set up again: %+v", again)
+	}
+	exec(`UPDATE channel_versions SET secrets = $1 WHERE app_id = 'shop' AND channel = 'email'`, sealed)
+	eventually(t, "the problem", func() bool {
+		var c channelJSON
+		do("GET", channelsPath+"EMAIL", nil, &c, 200)
+		return c.Problem != ""
+	})
 }

@@ -43,7 +43,8 @@ export function Versions({ app, channel }: { app: App; channel: Channel }) {
                   <span className="min-w-0 truncate">{v.createdBy === "import" ? t("channelVersions.import") : v.createdBy && t("channelVersions.by", { name: v.createdBy === me.userId ? (me.name ?? v.createdBy) : v.createdBy })}</span>
                 </span>
               </span>
-              {me.admin && !v.live && (
+              {v.problem && <span className="ml-auto text-xs text-destructive">{t("channelVersions.unreadable")}</span>}
+              {me.admin && !v.live && !v.problem && (
                 <Button size="sm" variant="ghost" aria-label={`${t("channelVersions.rollback")} v${v.version}`} onClick={() => setTarget(v)}>
                   <History />
                   {t("channelVersions.rollback")}

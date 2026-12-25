@@ -18,7 +18,7 @@ export interface Setting {
   // to says that secrets are sent to the server that it names.
   to?: boolean;
   kind?: "choice" | "lines" | "list" | "events" | "signing" | "switch" | "unseen";
-  format?: "server" | "url" | "number" | "phone" | "duration";
+  format?: "server" | "url" | "https" | "number" | "phone" | "duration";
   choices?: string[];
   example?: string;
 }
@@ -76,11 +76,12 @@ export function again(form: ChannelForm, draft: Draft, saved: Pick<ChannelSettin
   return draft.kept.includes(secret) && form.settings.some((s) => s.to && prefix(s.name) === prefix(secret) && (saved?.settings?.[s.name] ?? "") !== (draft.values[s.name] ?? "").trim());
 }
 
-export type Mistake = "required" | "again" | "pick" | "groups" | "one" | "both" | "server" | "url" | "number" | "phone" | "duration";
+export type Mistake = "required" | "again" | "pick" | "groups" | "one" | "both" | "server" | "url" | "https" | "number" | "phone" | "duration";
 
 const formats: Record<NonNullable<Setting["format"]>, RegExp> = {
   server: /^(\[[0-9a-f:.]+\]|[^\s:/]+):\d{1,5}$/i,
   url: /^https?:\/\/[^\s/]+/i,
+  https: /^https:\/\/[^\s/]+/i,
   number: /^\d+$/,
   phone: /^\+\d{5,15}$/,
   duration: /^(\d+(\.\d+)?(ms|s|m|h))+$/,

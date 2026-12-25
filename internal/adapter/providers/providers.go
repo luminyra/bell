@@ -320,16 +320,48 @@ func (p *Providers) parse(c notify.Channel, values map[string]string) (any, erro
 		if err == nil && u.User != nil && !x.Secret {
 			return nil, notify.Invalid(name, "The URL must not hold a user name or a password: it is no secret.")
 		}
-		if err != nil || p.guard.CheckURL(u) != nil || !p.reachable(u.Hostname()) {
+		if err != nil {
+			return nil, notify.Invalid(name, "Write a whole URL, such as https://api.example.com.")
+		}
+		if oddAddress(u.Hostname()) {
+			return nil, notify.Invalid(name, oddMessage)
+		}
+		if p.guard.CheckURL(u) != nil || !p.reachable(u.Hostname()) {
 			return nil, notify.InternalAddress(name)
 		}
 	}
 	if e, ok := cfg.(*Email); ok {
-		if host, _, err := net.SplitHostPort(e.Addr); err != nil || !p.reachable(host) {
+		host, _, err := net.SplitHostPort(e.Addr)
+		if err != nil || oddAddress(host) {
+			return nil, notify.Invalid("addr", oddMessage)
+		}
+		if !p.reachable(host) {
 			return nil, notify.InternalAddress("addr")
 		}
 	}
+	if s, ok := cfg.(*SMS); ok && s.Twilio != nil {
+		// Only Twilio calls it, but it is stored and shown in the open.
+		if u, err := url.Parse(s.Twilio.StatusCallback); err == nil && u.User != nil {
+			return nil, notify.Invalid("twilio.status_callback", "The URL must not hold a user name or a password: it is no secret.")
+		}
+	}
 	return cfg, nil
+}
+
+const oddMessage = "Write the server as a name, or as an IP address in its usual form, such as 8.8.8.8."
+
+// oddAddress reports a host that is an IP address in a form that some programs
+// read and others do not, such as 127.1, 0x7f000001 or 2130706433: what ends in
+// a number is no name. The guard refuses them when they are called, which is
+// late to hear of it.
+func oddAddress(host string) bool {
+	if _, err := netip.ParseAddr(host); err == nil {
+		return false
+	}
+	host = strings.ToLower(strings.TrimSuffix(host, "."))
+	last := host[strings.LastIndexByte(host, '.')+1:]
+	hex, isHex := strings.CutPrefix(last, "0x")
+	return strings.Trim(last, "0123456789") == "" || isHex && strings.Trim(hex, "0123456789abcdef") == ""
 }
 
 // reachable refuses hosts that are certain to be internal. What a name stands

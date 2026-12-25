@@ -167,7 +167,8 @@ const keys = [
   { keyId: "k1", name: "shop-api", hint: "bk_••••cdef", createTime: ago(80), createdBy: "import" },
   { keyId: "k2", name: "template-publisher", hint: "bk_••••71aa", admin: true, createTime: ago(14), createdBy: "usr_linxia" },
 ];
-const appSettings = (a: App): AppSettings => ({ app: a, revision: "5", categories: [{ name: "digest" }, { name: "orders" }], limits: a.appId === shop ? [{ channel: "CHANNEL_SMS", per: "recipient", limit: 5, windowSeconds: "3600" }] : [], wardKeyHint: a.appId === shop ? "••••8d1c" : "", createTime: ago(80), updateTime: ago(3) });
+const unread = "The stored settings cannot be read. Somebody may have changed them in the database, or a later version of bell. The log says more. Save them anew.";
+const appSettings = (a: App): AppSettings => ({ app: a.appId === notes ? { ...a, problem: unread, stopped: true, defaultLocale: "" } : a, revision: "5", categories: [{ name: "digest" }, { name: "orders" }], limits: a.appId === shop ? [{ channel: "CHANNEL_SMS", per: "recipient", limit: 5, windowSeconds: "3600" }] : [], wardKeyHint: a.appId === shop ? "••••8d1c" : "", createTime: ago(80), updateTime: ago(3) });
 
 function overview(app: string, hours: number): Overview {
   const since = at(hours);

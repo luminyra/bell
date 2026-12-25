@@ -53,9 +53,12 @@ type App struct {
 	// end. Without it, users get no mail, texts or push notifications unless
 	// Send names an address.
 	WardKey, WardKeyHint string
-	// Revision counts the changes, from 1.
+	// Revision is that of all settings when the app was changed last.
 	Revision               int64
 	CreateTime, UpdateTime time.Time
+	// Problem, when not nil, is why DefaultLocale, Categories and Limits
+	// cannot be used as they are stored. The rest of the app is as it says.
+	Problem error
 }
 
 // Limit is how many notifications one channel of an app sends per window, to
@@ -88,7 +91,7 @@ type Channel struct {
 	Enabled bool
 	// Live is the version in use, and Latest the last one saved.
 	Live, Latest int
-	// Revision counts the changes, from 1.
+	// Revision is that of all settings when the channel was changed last.
 	Revision               int64
 	CreateTime, UpdateTime time.Time
 }
@@ -98,7 +101,13 @@ type Version struct {
 	App     string
 	Channel notify.Channel
 	Number  int
+	// Revision is that of all settings when the version was saved. No two
+	// versions of a channel have the same, not even when the channel was
+	// deleted and set up again meanwhile.
+	Revision int64
 	stored.Values
+	// Problem, when not nil, is why the version cannot be read.
+	Problem    error
 	CreateTime time.Time
 	CreatedBy  string
 }
@@ -109,7 +118,8 @@ type Configured struct {
 	Version Version
 }
 
-// Everything is all that the sending path needs.
+// Everything is all that the sending path needs. An app or a version that
+// cannot be used is there, with its Problem.
 type Everything struct {
 	Apps     []App
 	Keys     []Key

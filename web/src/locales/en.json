@@ -132,7 +132,8 @@
     "BELL_UNKNOWN_CHANNEL": "This channel is not set up, or no longer.",
     "BELL_UNKNOWN_KEY": "There is no such key, or no longer.",
     "BELL_WARD_UNAVAILABLE": "ward did not answer, so this could not be checked and nothing was saved. Try again.",
-    "BELL_BUSY": "bell is busy with other changes. Wait a moment and try again."
+    "BELL_BUSY": "bell is busy with other changes. Wait a moment and try again.",
+    "BELL_APP_UNUSABLE": "The settings of this app cannot be read. Save them anew on its settings page."
   },
   "diff": {
     "same": "Nothing differs.",
@@ -366,7 +367,9 @@
       "hint": "Ends"
     },
     "yes": "Yes",
-    "no": "No"
+    "no": "No",
+    "import": "Moved from the configuration file",
+    "system": "bell itself"
   },
   "parts": {
     "subject": "Subject",
@@ -833,7 +836,8 @@
     "url": "Write a whole address that starts with https://.",
     "number": "Write digits only.",
     "phone": "Write it with + and the country code, such as +15005550006.",
-    "duration": "Write a time such as 30s, 5m or 24h."
+    "duration": "Write a time such as 30s, 5m or 24h.",
+    "https": "Write a whole address that starts with https://: the account goes there."
   },
   "channelForm": {
     "title": "Settings",
@@ -888,7 +892,8 @@
     "rollbackTitle": "Go back to version {{version}}?",
     "rollbackConfirm": "{{app}} sends with the settings and secrets of version {{version}} from now on.",
     "rolledBack": "Version {{version}} is in use",
-    "same": "The settings are the same but for secrets."
+    "same": "The settings are the same but for secrets.",
+    "unreadable": "Cannot be read"
   },
   "appSettings": {
     "description": "What bell keeps of this app. Its name and icon come from ward.",
@@ -959,6 +964,13 @@
     "idHint": "Copy it from the app's page at ward.",
     "none": "bell serves no app yet",
     "noneHint": "Add the first app of ward that should send notifications.",
-    "noneViewer": "An administrator can add the first one."
+    "noneViewer": "An administrator can add the first one.",
+    "problem": "The settings of this app cannot be read.",
+    "stopped": "Its notifications wait until they are saved anew, and backends are asked to try again.",
+    "kept": "Those from before are still in use. Save them anew before bell restarts.",
+    "repair": "Save settings anew",
+    "repairTitle": "Save the settings anew?",
+    "repairKept": "What the database has is replaced with the settings below, which are in use now.",
+    "repairEmpty": "What the database has is replaced with the default language English, no categories and no limits. Set those of this app again after."
   }
 }

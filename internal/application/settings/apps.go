@@ -75,14 +75,18 @@ func (s *Service) AddApp(ctx context.Context, a App) (App, error) {
 		return App{}, err
 	}
 	now := s.now()
-	a.Revision, a.CreateTime, a.UpdateTime = 1, now, now
+	revision, err := s.Store.SettingsRevision(ctx)
+	if err != nil {
+		return App{}, err
+	}
+	a.Revision, a.CreateTime, a.UpdateTime = revision, now, now
 	if err := s.Store.AddApp(ctx, a); err != nil {
 		return App{}, err
 	}
 	if err := audit.Record(ctx, s.Audit, a.ID, audit.CreateApp, audit.App, a.ID, nil); err != nil {
 		return App{}, err
 	}
-	_, err := s.AddChannel(ctx, a.ID, notify.Inbox, nil, nil, true)
+	_, err = s.AddChannel(ctx, a.ID, notify.Inbox, nil, nil, true)
 	return a, err
 }
 
@@ -148,6 +152,17 @@ func (c UpdateApp) Validate() error {
 	return nil
 }
 
+// Check returns why the settings of a cannot be used, nil when they can.
+func (a App) Check() error {
+	if a.DefaultLocale == "" {
+		return fmt.Errorf("%w: they name no default language", ErrUnreadable)
+	}
+	if err := (UpdateApp{App: a.ID, DefaultLocale: a.DefaultLocale, Categories: a.Categories, Limits: a.Limits}).Validate(); err != nil {
+		return fmt.Errorf("%w: %w", ErrUnreadable, err)
+	}
+	return nil
+}
+
 // Validate checks a limit.
 func (l Limit) Validate() error {
 	switch {
@@ -194,6 +209,9 @@ func (h updateApp) Handle(ctx context.Context, c UpdateApp) (App, error) {
 	note("default_locale", a.DefaultLocale == l)
 	note("categories", slices.Equal(a.Categories, c.Categories))
 	note("limits", slices.Equal(a.Limits, c.Limits))
+	if a.Problem != nil {
+		fields, a.Problem = []string{"default_locale", "categories", "limits"}, nil // whatever was there.
+	}
 	if len(fields) == 0 {
 		return a, nil
 	}
@@ -215,7 +233,14 @@ func (s *Service) change(ctx context.Context, id string) (App, error) {
 }
 
 func (s *Service) saveApp(ctx context.Context, a App, action string, attrs map[string]any) (App, error) {
-	a.Revision++
+	if a.Problem != nil {
+		// Saving the row would write over what is there to be repaired.
+		return App{}, notify.Invalid("app_id", "The settings of the app cannot be read. Save them anew first.")
+	}
+	var err error
+	if a.Revision, err = s.Store.SettingsRevision(ctx); err != nil {
+		return App{}, err
+	}
 	a.UpdateTime = s.now()
 	if err := s.Store.SaveApp(ctx, a); err != nil {
 		return App{}, err
@@ -247,16 +272,21 @@ func (h setWardKey) Handle(ctx context.Context, c SetWardKey) (App, error) {
 	if err != nil {
 		return App{}, err
 	}
-	a.SealWardKey(h.s.Secrets, c.Key)
+	if err := a.SealWardKey(h.s.Secrets, c.Key); err != nil {
+		return App{}, err
+	}
 	return h.s.saveApp(ctx, a, audit.SetWardKey, map[string]any{"set": c.Key != ""})
 }
 
 // SealWardKey sets the ward key of a, whose ID must be set.
-func (a *App) SealWardKey(sealer stored.Sealer, key string) {
-	a.WardKey, a.WardKeyHint = "", ""
+func (a *App) SealWardKey(sealer stored.Sealer, key string) error {
+	secrets := map[string]string{}
 	if key != "" {
-		a.WardKey, a.WardKeyHint = sealer.SealString(key, WardKeyBinding(a.ID)), stored.Hint(key)
+		secrets[wardKey] = key
 	}
+	v, err := stored.Seal(sealer, WardKeyBinding(a.ID), nil, secrets)
+	a.WardKey, a.WardKeyHint = v.Sealed, v.Hints[wardKey]
+	return err
 }
 
 // SetWardKey sets the ward key of an app, once ward says that it is one of

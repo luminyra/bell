@@ -20,7 +20,8 @@ import (
 // pass, whose error it returns for the relay to try again. A delivery
 // that is gone or ended already is left alone. When ward does not answer, the
 // delivery of a notification that expires is put off with [Postpone], and
-// counts no attempt.
+// counts no attempt; and so is any delivery while the settings of its channel
+// cannot be used, for up to [MaxWait].
 type DeliverNotification struct{ ID string }
 
 type deliverNotification struct{ s *Service }
@@ -75,7 +76,11 @@ func (h deliverNotification) attempt(ctx context.Context, n notify.Notification,
 	if n.Expired(s.now()) {
 		return finish(notify.Expired, notify.ReasonExpired, "")
 	}
-	if !s.app(n.App).has(d.Channel) {
+	app := s.app(n.App)
+	if app.Unusable {
+		return ErrUnusable
+	}
+	if !app.has(d.Channel) {
 		// It was turned off, or the app was, since the delivery was planned.
 		return finish(notify.Skipped, notify.ReasonNotConfigured, "")
 	}
@@ -125,8 +130,8 @@ func (h deliverNotification) attempt(ctx context.Context, n notify.Notification,
 		return finish(notify.Skipped, notify.ReasonNoDevices, "")
 	case errors.Is(err, ErrRefused):
 		return finish(notify.Failed, notify.ReasonRefused, err.Error())
-	case errors.Is(err, ErrUnanswered) && !n.ExpireTime.IsZero():
-		return err // no attempt: ward did not say to which devices.
+	case s.waits(n, d, err):
+		return err // no attempt: ward did not say to which devices, or there is nothing to send with.
 	}
 	if _, saveErr := s.useCases().recordAttempt.Handle(ctx, RecordAttempt{Delivery: *d, Cause: err.Error()}); saveErr != nil {
 		return errors.Join(notSent{d.Channel, err}, saveErr)

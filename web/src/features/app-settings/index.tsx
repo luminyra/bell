@@ -13,11 +13,12 @@ import { Spinner } from "@luminyra/console/ui/spinner";
 import { Switch } from "@luminyra/console/ui/switch";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi } from "@tanstack/react-router";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, TriangleAlert } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
+import { Raw } from "@/components/raw";
 import { useSession } from "@/context/session";
 import { api, type AppLimit, appPath, type AppSettings } from "@/lib/api";
 import { groupName as categoryName } from "@/lib/channel-form";
@@ -57,13 +58,14 @@ function Shown({ settings: s }: { settings: AppSettings }) {
   const id = s.app.appId;
   // Every save sends all of the settings, of the revision that is shown.
   const save = async (change: Partial<Change>) => {
-    const next = await api.put<AppSettings>(appPath(id), { revision: s.revision, enabled: !!s.app.enabled, defaultLocale: s.app.defaultLocale, categories: s.categories ?? [], limits: s.limits ?? [], ...change });
+    const next = await api.put<AppSettings>(appPath(id), { revision: s.revision, enabled: !!s.app.enabled, defaultLocale: s.app.defaultLocale || "en", categories: s.categories ?? [], limits: s.limits ?? [], ...change });
     queries.setQueryData(qk.appSettings(id), next);
   };
   const [stopping, setStopping] = useState(false);
   const start = useAction({ mutationFn: () => save({ enabled: true }), onSuccess: () => toast.success(t("appSettings.turnedOn")) });
   return (
     <div className="flex flex-col gap-5">
+      {s.app.problem && <Unreadable problem={s.app.problem} stopped={!!s.app.stopped} onSave={me.admin ? () => save({}) : undefined} />}
       <Settings>
         <Row title={t("appSettings.id")}>
           <span className="flex min-w-0 items-center gap-1 text-sm">
@@ -109,6 +111,34 @@ function Shown({ settings: s }: { settings: AppSettings }) {
       )}
       <ConfirmDialog open={stopping} onOpenChange={setStopping} title={t("appSettings.turnOffTitle", { name: s.app.name })} description={t("appSettings.statusHint")} confirmLabel={t("appSettings.turnOff")} done={t("appSettings.turnedOff")} onConfirm={() => save({ enabled: false })} />
     </div>
+  );
+}
+
+// Unreadable says that the database has settings that bell cannot read, and
+// what it does meanwhile. Saving writes over them with what is shown below.
+function Unreadable({ problem, stopped, onSave }: { problem: string; stopped: boolean; onSave?: () => Promise<unknown> }) {
+  const { t } = useTranslation();
+  return (
+    <section aria-label={t("appSettings.problem")} className="flex gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-4 text-sm sm:px-5">
+      <TriangleAlert className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
+      <div className="flex min-w-0 flex-1 flex-col items-start gap-2">
+        <p className="text-pretty">
+          <span className="font-medium">{t("appSettings.problem")}</span> {t(stopped ? "appSettings.stopped" : "appSettings.kept")}
+        </p>
+        <Raw>{problem}</Raw>
+        {onSave && (
+          <ConfirmDialog
+            trigger={<Button size="sm" variant="outline">{t("appSettings.repair")}</Button>}
+            tone="default"
+            title={t("appSettings.repairTitle")}
+            description={t(stopped ? "appSettings.repairEmpty" : "appSettings.repairKept")}
+            confirmLabel={t("common.save")}
+            done={t("common.saved")}
+            onConfirm={onSave}
+          />
+        )}
+      </div>
+    </section>
   );
 }
 

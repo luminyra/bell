@@ -132,7 +132,8 @@
     "BELL_UNKNOWN_CHANNEL": "这个渠道未配置或已删除。",
     "BELL_UNKNOWN_KEY": "密钥不存在或已吊销。",
     "BELL_WARD_UNAVAILABLE": "ward 没有响应，无法核对，因此没有保存。请重试。",
-    "BELL_BUSY": "bell 正忙，请稍后重试。"
+    "BELL_BUSY": "bell 正忙，请稍后重试。",
+    "BELL_APP_UNUSABLE": "这个应用的设置读不出来，请到应用设置页重新保存。"
   },
   "diff": {
     "same": "没有差异。",
@@ -366,7 +367,9 @@
       "hint": "尾号"
     },
     "yes": "是",
-    "no": "否"
+    "no": "否",
+    "import": "从配置文件导入",
+    "system": "bell 自动操作"
   },
   "parts": {
     "subject": "主题",
@@ -832,7 +835,8 @@
     "url": "请填写以 https:// 开头的完整地址。",
     "number": "只能填写数字。",
     "phone": "请以 + 和国家代码开头，例如 +15005550006。",
-    "duration": "请填写时长，例如 30s、5m 或 24h。"
+    "duration": "请填写时长，例如 30s、5m 或 24h。",
+    "https": "请填写以 https:// 开头的完整地址，账号密钥会发往这里。"
   },
   "channelForm": {
     "title": "设置",
@@ -887,7 +891,8 @@
     "rollbackTitle": "退回到版本 {{version}}？",
     "rollbackConfirm": "{{app}} 将立即使用版本 {{version}} 的设置和密钥发送。",
     "rolledBack": "已启用版本 {{version}}",
-    "same": "除密钥外，设置相同。"
+    "same": "除密钥外，设置相同。",
+    "unreadable": "读不出来"
   },
   "appSettings": {
     "description": "bell 为这个应用保存的设置。名称和图标来自 ward。",
@@ -958,6 +963,13 @@
     "idHint": "在 ward 的应用页面复制。",
     "none": "bell 还没有应用",
     "noneHint": "添加第一个需要发送通知的 ward 应用。",
-    "noneViewer": "请让管理员添加第一个应用。"
+    "noneViewer": "请让管理员添加第一个应用。",
+    "problem": "这个应用的设置读不出来。",
+    "stopped": "重新保存之前，通知会等待发送，后端的新请求会被要求稍后重试。",
+    "kept": "bell 仍在使用之前的设置，请在重启前重新保存。",
+    "repair": "重新保存设置",
+    "repairTitle": "重新保存设置？",
+    "repairKept": "数据库里的内容会替换成下面这份正在使用的设置。",
+    "repairEmpty": "数据库里的内容会替换成：默认语言为英语，没有自建分类和发送上限。保存后请重新设置。"
   }
 }

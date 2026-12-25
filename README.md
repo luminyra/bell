@@ -139,7 +139,7 @@ Through the API, settings are names and values, both text. Secrets, marked *, go
 
 - **Saving** checks the settings, makes a new version and puts it to use. `SaveChannel` takes the `revision` that was read, and fails with `BELL_SETTINGS_CHANGED` when somebody changed the channel since. It lists all settings; secrets are either new or named in `keep_secrets`.
 - **A secret stays with its server.** When the address that it is sent to changes, such as the mail server's, it must be entered again. Otherwise whoever may change a channel could have the stored password sent to a server of their own.
-- **Internal networks are out of reach.** bell connects only to public addresses, for every channel, and checks the address that a name resolves to when it connects, not only when the channel is saved. To use a mail server of your own network, list it in the configuration file, which the console cannot change: `channels.allow_networks = ["10.1.2.3/32"]`.
+- **Internal networks are out of reach.** bell connects only to public addresses, for every channel, and checks the address that a name resolves to when it connects, not only when the channel is saved. An IP address in an unusual form, such as `127.1` or `0x7f000001`, is refused when it is saved. To use a mail server of your own network, list it in the configuration file, which the console cannot change: `channels.allow_networks = ["10.1.2.3/32"]`.
 - **A test** sends one real message with the saved settings, also while the channel is off, and answers with the provider's words. It counts towards the limits.
 
 Aliyun and Tencent Cloud send a provider template with parameters: set the template's `sms.template` to the provider's template ID and `sms.params` to the data keys in order. Twilio sends the worded text.
@@ -448,14 +448,15 @@ What goes wrong in the control plane does not stop sending:
 
 - **Each replica sends with a copy of the settings in memory.** Once a second it reads one number that every change raises, and reads the settings only when that moved. The replica that made a change reads them at once.
 - **When the settings cannot be read**, the copy stays in use, the log says so once, and bell looks again a second later.
-- **When one channel is broken**, such as one whose secrets no longer open, that channel goes on with the last version that worked, the others are updated as ever, and the console and the log say why. A channel that is broken when bell starts has none: its deliveries are tried again, not failed.
+- **When one channel or app is broken**, such as one whose secrets no longer open or whose row cannot be read after a change by hand, it alone goes on with the last settings that worked. The others are updated as ever, and the console and the log say why.
+- **When it is broken as bell starts**, there are none from before, and only it stops. The deliveries of such a channel wait without counting an attempt, until the notification expires or, without an `expireTime`, for a day; then they are tried `delivery.max_attempts` times and fail. An app whose settings cannot be read takes no notifications meanwhile, with `BELL_APP_UNUSABLE` (HTTP 503), as its limits are not known. A save in the console repairs either.
 - **Mistakes are refused** when they are saved, and `AdminService` takes a few calls at a time, so that it cannot use up the database connections.
 
 bell is one process on purpose. Sending needs the database anyway, for the outbox and the inbox, so a second process would not keep it running through an outage; operators' calls are few and need no scaling; and another process means another identity and deployment. Split them when the console's API has to live in a network of its own, or when one bell is to manage several that cannot share a database. To keep the control plane away from clients, do not route `/v1/admin/` at the gateway that they use, or leave `console.app` empty in the replicas that serve them.
 
 ## Secrets
 
-The secrets of channels and the apps' ward keys are in the database, sealed with AES-256-GCM by [seal/safe](https://github.com/luminyra/seal) and bound to the app, the channel and the version, so that one cannot be moved to another place. Of `bk_` keys bell keeps only the SHA-256. No API, log, error or audit event has them.
+The secrets of channels and the apps' ward keys are in the database, sealed with AES-256-GCM by [seal/safe](https://github.com/luminyra/seal) and bound to where they belong: the app, the channel, the version, and the settings beside them. They open in no other row, and not when somebody who can write to the database, but has not the key, puts the address of a server of theirs beside them. After such a change enter them again. Of `bk_` keys bell keeps only the SHA-256. No API, log, error or audit event has them.
 
 The key that seals them is in bell's configuration, not in the database:
 
@@ -466,7 +467,7 @@ key_id = "1"
 ```
 
 - **Keep a copy of it**, apart from the database's backups: together they open every secret. Without it, channels and ward keys must be entered again; nothing else is lost.
-- **To replace it**, make a new one with `bell keygen`, set it as `key` with another `key_id`, move the old one to `previous = { "1" = "…" }`, and restart every replica. At its start bell seals everything with the new key; once that is in the log, the old one can go.
+- **To replace it**, make a new one with `bell keygen`, set it as `key` with another `key_id`, move the old one to `previous = { "1" = "…" }`, and restart every replica. At its start bell seals everything with the new key. A replica that still ran with the old key may have saved something meanwhile, so once all have the new one, restart one more time: when its log says `every stored secret is sealed with the current key`, the old one can go.
 
 ## API
 
@@ -479,7 +480,7 @@ gRPC on `grpc.addr` and HTTP/JSON on `http.addr`, from [api/proto/bell/v1](api/p
 | `InboxService` | `ListInbox`, `GetUnreadCount`, `MarkRead`, `MarkAllRead`, `GetPreferences`, `UpdatePreferences` | Users with ward tokens or quay's identity; backends with a key and `Bell-User-Id` |
 | `bell.admin.v1.AdminService` | What [the console](#the-console) does, under `/v1/admin/` | Operators with ward tokens of `console.app` and a role |
 
-Errors carry the domain `bell.luminyra.dev` and a reason: `BELL_INVALID_ARGUMENT`, `BELL_NOT_FOUND`, `BELL_UNKNOWN_TEMPLATE`, `BELL_TEMPLATE_EXISTS`, `BELL_TEMPLATE_CHANGED`, `BELL_NOT_RESENDABLE`, `BELL_FORBIDDEN`, `BELL_USER_DELETED`, `BELL_UNKNOWN_APP`, `BELL_UNAUTHENTICATED`. Those of `AdminService` alone are `BELL_APP_EXISTS`, `BELL_APP_IN_USE`, `BELL_UNKNOWN_CHANNEL`, `BELL_UNKNOWN_KEY`, `BELL_SETTINGS_CHANGED`, `BELL_INTERNAL_ADDRESS`, `BELL_WARD_UNAVAILABLE` and `BELL_BUSY`.
+Errors carry the domain `bell.luminyra.dev` and a reason: `BELL_INVALID_ARGUMENT`, `BELL_NOT_FOUND`, `BELL_UNKNOWN_TEMPLATE`, `BELL_TEMPLATE_EXISTS`, `BELL_TEMPLATE_CHANGED`, `BELL_NOT_RESENDABLE`, `BELL_FORBIDDEN`, `BELL_USER_DELETED`, `BELL_UNKNOWN_APP`, `BELL_APP_UNUSABLE`, `BELL_UNAUTHENTICATED`. Those of `AdminService` alone are `BELL_APP_EXISTS`, `BELL_APP_IN_USE`, `BELL_UNKNOWN_CHANNEL`, `BELL_UNKNOWN_KEY`, `BELL_SETTINGS_CHANGED`, `BELL_INTERNAL_ADDRESS`, `BELL_WARD_UNAVAILABLE` and `BELL_BUSY`.
 
 ## Go SDK
 

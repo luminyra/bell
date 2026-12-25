@@ -505,7 +505,9 @@ func (a movedApp) store(ctx context.Context, db *persistence.Store, s *settings.
 		return err
 	}
 	app := a.App
-	app.SealWardKey(s.Secrets, a.wardKey)
+	if err := app.SealWardKey(s.Secrets, a.wardKey); err != nil {
+		return err
+	}
 	if _, err := s.AddApp(ctx, app); err != nil {
 		return fmt.Errorf("app %s: %w", a.ID, err)
 	}
