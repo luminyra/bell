@@ -146,6 +146,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - What the console says about a sign-in at ward that failed is in the language of the page.
 - After a restart of PostgreSQL the first requests no longer fail with an internal error: bell does not use a pooled connection that the server has closed, with the driver of `cask/postgres`, and begins a transaction again when its connection is lost meanwhile.
 
+### Security
+
+- An error about the configuration no longer quotes a value that is malformed or lacks its quotation marks, which may be a secret, and one about `nats.url` does not quote the address, which may hold a password.
+- **Breaking:** `telemetry.otlp_endpoint` must be `host:port` or a gRPC target such as `dns:///collector:4317`; one with `http://`, `https://` or a password is refused at the start, without quoting it. A `nats.url` needs a scheme or a port, as in `nats://nats` or `nats:4222`: a password in its place was looked up as the name of a server, and the log told it.
+
 ## [0.11.0] - 2026-12-23
 
 Released as `v0.11.0`. The schema is unchanged. Deploy the console again.
