@@ -31,7 +31,7 @@ func (h planNotification) Handle(ctx context.Context, c PlanNotification) (struc
 	}
 	if ok {
 		if who, err = s.lookUp(ctx, n, t); err != nil {
-			return struct{}{}, err
+			return struct{}{}, s.putOff(ctx, n, nil, err)
 		}
 	}
 	_, err = s.useCases().recordPlan.Handle(ctx, RecordPlan{Notification: n, Contact: who.contact, Preferences: who.prefs})

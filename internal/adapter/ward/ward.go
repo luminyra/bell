@@ -7,6 +7,7 @@ package ward
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"time"
 
@@ -71,6 +72,16 @@ func (c *Client) bound(ctx context.Context) (context.Context, context.CancelFunc
 	return ctx, func() {}
 }
 
+// answer marks an error of a call as notifications.ErrUnanswered, unless ward
+// answered with it.
+func answer(err error) error {
+	switch status.Code(err) {
+	case codes.Unavailable, codes.DeadlineExceeded, codes.ResourceExhausted, codes.Internal, codes.Unknown, codes.Aborted, codes.Canceled:
+		return fmt.Errorf("%w: %w", notifications.ErrUnanswered, err)
+	}
+	return err
+}
+
 // Contact returns a user's verified addresses.
 func (c *Client) Contact(ctx context.Context, app, user string) (notifications.Contact, error) {
 	if c.api == nil || !c.keyed[app] {
@@ -87,7 +98,7 @@ func (c *Client) Contact(ctx context.Context, app, user string) (notifications.C
 		return notifications.Contact{}, nil
 	}
 	if err != nil {
-		return notifications.Contact{}, err
+		return notifications.Contact{}, answer(err)
 	}
 	contact := notifications.Contact{Found: true, Disabled: u.GetDisabled()}
 	if u.GetEmailVerified() {
@@ -120,7 +131,7 @@ func (c *Client) WeChatOpenID(ctx context.Context, app, user, account string) (s
 		return "", nil
 	}
 	if err != nil {
-		return "", err
+		return "", answer(err)
 	}
 	for _, id := range r.GetIdentities() {
 		if openID := id.GetOpenIds()[account]; id.GetIssuer() == weChatIssuer && openID != "" {
@@ -157,7 +168,7 @@ func (c *Client) CredentialAdmins(ctx context.Context, app, organization string)
 			return nil, true, nil
 		}
 		if err != nil {
-			return nil, true, err
+			return nil, true, answer(err)
 		}
 		for _, m := range page.GetMembers() {
 			if !slices.Contains(m.GetRoles(), roleCredentialAdmin) {
@@ -165,7 +176,7 @@ func (c *Client) CredentialAdmins(ctx context.Context, app, organization string)
 			}
 			agent, err := c.isAgent(ctx, a, m.GetUserId())
 			if err != nil {
-				return nil, true, err
+				return nil, true, answer(err)
 			}
 			if !agent {
 				out = append(out, m.GetUserId())
@@ -195,7 +206,7 @@ func (c *Client) ManagesCredentials(ctx context.Context, app, organization, user
 		return false, nil
 	}
 	if err != nil {
-		return false, err
+		return false, answer(err)
 	}
 	return !slices.Contains(access.GetRoles(), roleAgent) && slices.ContainsFunc(access.GetOrganizations(), func(m *accessv1.Membership) bool {
 		return m.GetOrganization().GetOrganizationId() == organization && slices.Contains(m.GetRoles(), roleCredentialAdmin)
@@ -222,7 +233,8 @@ func (c *Client) PushTargets(ctx context.Context, app, user string) ([]Target, e
 	}
 	ctx, cancel := c.bound(ctx)
 	defer cancel()
-	return c.api.PushTargets(ctx, app, user)
+	targets, err := c.api.PushTargets(ctx, app, user)
+	return targets, answer(err)
 }
 
 // Unregister tells ward that a push service no longer takes a token.
