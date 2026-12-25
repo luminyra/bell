@@ -251,6 +251,10 @@ func TestWebhook(t *testing.T) {
 			}
 			return nil
 		},
+		InboxUpdated: func(_ context.Context, m event.Message[event.InboxItemData]) error {
+			got = append(got, "updated "+m.Data.Outcome)
+			return nil
+		},
 		InboxRead: func(_ context.Context, m event.Message[event.InboxReadData]) error {
 			got = append(got, "read "+strconv.FormatInt(m.Data.UnreadCount, 10))
 			return nil
@@ -273,6 +277,7 @@ func TestWebhook(t *testing.T) {
 		code   int
 	}{
 		{`{"type":"inbox.created","data":{"appId":"shop","title":"Shipped"}}`, secret, 204},
+		{`{"type":"inbox.updated","data":{"outcome":"approved"}}`, secret, 204},
 		{`{"type":"inbox.read","data":{"appId":"shop","unreadCount":2}}`, secret, 204},
 		{`{"type":"delivery.finished","data":{"channel":"sms","state":"sent"}}`, secret, 204},
 		{`{"type":"notification","data":{"body":"hi"}}`, secret, 204},
@@ -289,7 +294,7 @@ func TestWebhook(t *testing.T) {
 	if code := post(t, handler, `{"type":"inbox.created","data":{"title":"Again"}}`, secret); code != 500 {
 		t.Errorf("a failing function: %d", code)
 	}
-	want := "msg_1 Shipped|read 2|sms sent|notification hi|msg_1 Again"
+	want := "msg_1 Shipped|updated approved|read 2|sms sent|notification hi|msg_1 Again"
 	if strings.Join(got, "|") != want {
 		t.Errorf("got %q", strings.Join(got, "|"))
 	}
