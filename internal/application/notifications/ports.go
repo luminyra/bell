@@ -55,8 +55,9 @@ type Store interface {
 	// them alone.
 	CloseThread(ctx context.Context, app string, t notify.Thread, user string, at time.Time) ([]notify.Notification, []notify.InboxItem, error)
 	// OverdueThreads returns up to limit rounds whose time was over at at
-	// and that inboxes still show as open, each up to its latest.
-	OverdueThreads(ctx context.Context, at time.Time, limit int) ([]Ask, error)
+	// and that inboxes still show as open, each up to its latest, in order
+	// and after the round of after.
+	OverdueThreads(ctx context.Context, at time.Time, after Ask, limit int) ([]Ask, error)
 	// RestrictedAsks returns the open rounds at at, by user, that only the
 	// credential managers of an organization may see.
 	RestrictedAsks(ctx context.Context, at time.Time) ([]Ask, error)
@@ -154,7 +155,12 @@ type Templates interface {
 	At(ctx context.Context, app, name string, version int) (templates.Resolved, error)
 }
 
-// Directory looks users up in ward.
+// ErrUnanswered says that ward gave no answer: it is down, out of reach or
+// busy, and will answer later.
+var ErrUnanswered = errors.New("ward did not answer")
+
+// Directory looks users up in ward. An error matches ErrUnanswered when it was
+// ward that gave no answer.
 type Directory interface {
 	Contact(ctx context.Context, app, user string) (Contact, error)
 	// WeChatOpenID returns the openid of user for the Official Account whose
@@ -168,7 +174,8 @@ type Directory interface {
 
 // Senders send on each channel but the inbox. Their errors match ErrRefused
 // for a notification the channel will never take, and ErrNoDevices for a
-// user without a device to push to; any other error is tried again.
+// user without a device to push to, and ErrUnanswered as those of Directory do;
+// any other error is tried again.
 type Senders interface {
 	Email(ctx context.Context, app, to string, c templates.Content, id string) error
 	SMS(ctx context.Context, app string, m SMSMessage) (string, error)

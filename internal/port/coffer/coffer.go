@@ -27,6 +27,7 @@ import (
 	coffersdk "github.com/luminyra/coffer/sdk"
 	"github.com/luminyra/dove"
 	dovenats "github.com/luminyra/dove/nats"
+	"github.com/luminyra/resil"
 	"github.com/nats-io/nats.go/jetstream"
 )
 
@@ -135,6 +136,11 @@ func (n *Notices) approvers(ctx context.Context, log *slog.Logger, d event.Appro
 	if d.OrganizationID != "" {
 		admins, known, err := n.Approvers.CredentialAdmins(ctx, d.AppID, d.OrganizationID)
 		switch {
+		case errors.Is(err, notifications.ErrUnanswered):
+			// It comes again until the request expires: what matches
+			// ErrRejected does not count towards maxAttempts.
+			log.WarnContext(ctx, "coffer event waits: ward does not say who may approve", slog.Any("error", err))
+			return nil, fmt.Errorf("who may approve: %w: %w", resil.ErrRejected, err)
 		case err != nil:
 			return nil, fmt.Errorf("who may approve: %w", err)
 		case known:
@@ -207,6 +213,10 @@ func (n *Notices) close(ctx context.Context, app string, t notify.Thread, o noti
 	return n.Service.CloseThread(ctx, notifications.CloseThread{App: app, Thread: t, Outcome: o, Words: Todo})
 }
 
+// outcomeLifetime is for how long bell tries to tell of an outcome, such as
+// while ward does not answer.
+const outcomeLifetime = 24 * time.Hour
+
 // send accepts the notification of one event to one user, once. What can
 // never be sent is dropped; other failures are returned, to have the event
 // delivered again.
@@ -221,6 +231,8 @@ func (n *Notices) send(ctx context.Context, log *slog.Logger, m message, user st
 	}
 	if round.Key != "" {
 		draft.ExpireTime, draft.Organization = d.ExpireTime, d.OrganizationID
+	} else {
+		draft.ExpireTime = n.now().Add(outcomeLifetime)
 	}
 	_, _, err := n.Service.Send(ctx, d.AppID, draft)
 	switch {
@@ -265,7 +277,7 @@ type Config struct {
 	Middleware []dove.Middleware
 }
 
-// maxAttempts bounds the tries of an event, a second apart at first and then
+// maxAttempts bounds the tries of an event that bell cannot handle, a second apart at first and then
 // up to five minutes, which is about eight hours: a request has expired by
 // then.
 const maxAttempts = 100

@@ -15,6 +15,7 @@ import (
 	"github.com/luminyra/bell/internal/domain/notify"
 	"github.com/luminyra/bell/internal/port/coffer"
 	"github.com/luminyra/coffer/event"
+	"github.com/luminyra/resil"
 )
 
 // bell records what it is asked, and fails to send to the users of fails.
@@ -67,6 +68,18 @@ func handle(t *testing.T, b *bell, typ event.Type, change func(*event.ApprovalDa
 	}
 	n := &coffer.Notices{Service: b, Approvers: b, Apps: []string{"shop"}, Now: func() time.Time { return at }, Logger: slog.New(slog.DiscardHandler)}
 	return n.Handlers().Handle(t.Context(), "evt", body)
+}
+
+// While ward does not answer, a request comes again without end, but for its
+// own.
+func TestWardDoesNotAnswer(t *testing.T) {
+	b := &bell{err: notifications.ErrUnanswered}
+	if err := handle(t, b, event.ApprovalRequested, nil); !errors.Is(err, resil.ErrRejected) || !errors.Is(err, notifications.ErrUnanswered) {
+		t.Errorf("counted: %v", err)
+	}
+	if err := handle(t, b, event.ApprovalRequested, func(d *event.ApprovalData) { d.ExpireTime = at }); err != nil || len(b.sent) != 0 {
+		t.Errorf("expired: %v, told %s", err, b.told())
+	}
 }
 
 func TestWhoIsTold(t *testing.T) {
@@ -134,7 +147,7 @@ func TestWhatIsTold(t *testing.T) {
 	keys := map[string]bool{}
 	names := []string{"coffer.todo.approved", "coffer.todo.denied", "coffer.todo.expired", "coffer.todo.superseded", "coffer.todo.canceled", "coffer.todo.withdrawn"}
 	for i, d := range b.sent {
-		if asks := i == 0; asks != (d.Thread.Key == "coffer:inv") || asks != d.ExpireTime.Equal(at.Add(time.Hour)) || asks != (d.Organization == "org") {
+		if asks := i == 0; asks != (d.Thread.Key == "coffer:inv") || !d.ExpireTime.Equal(at.Add(map[bool]time.Duration{true: time.Hour, false: 24 * time.Hour}[asks])) || asks != (d.Organization == "org") {
 			t.Errorf("%s: thread %+v, expires %v, for %q", d.Template, d.Thread, d.ExpireTime, d.Organization)
 		}
 		if d.IdempotencyKey != "coffer:evt:"+d.Recipient.UserID {

@@ -243,7 +243,7 @@ Each user has preferences, which they set with their ward token and backends set
 
 ## Delivery
 
-Notifications are planned and delivered from a transactional outbox in PostgreSQL: work staged in the transaction that stores it, relayed after it commits, and retried with backoff from `delivery.retry_delay` to `delivery.max_retry_delay` up to `delivery.max_attempts`, after which the delivery fails with `error`. Rate limits are counted in PostgreSQL across replicas:
+Notifications are planned and delivered from a transactional outbox in PostgreSQL: work staged in the transaction that stores it, relayed after it commits, and retried with backoff from `delivery.retry_delay` to `delivery.max_retry_delay` up to `delivery.max_attempts`, after which the delivery fails with `error`. While ward does not answer, a notification with an `expireTime` counts no attempts: bell asks again within a minute each time until it expires. Rate limits are counted in PostgreSQL across replicas:
 
 ```toml
 limits = [
@@ -343,7 +343,7 @@ enabled = true
 - **What a notice says**: the action, the credential's name, the deadline and coffer's link. Never a secret, a token, a parameter or who else is involved. The data are `action`, `effect`, `credential`, `expires`, `url` and `invocation`.
 - **Once it is settled**, what was not yet sent of a request is not sent any more, and its inbox items change: they get a `closeTime` and an `outcome`, `approved`, `denied`, `expired`, `canceled`, or `superseded` when asked again, and the words of `coffer.todo.<outcome>`. Every `check_every`, with or without an event, bell closes the requests whose time is over as `expired`, and those of people who no longer manage the organization's credentials as `withdrawn`, for them alone. A denial that withdraws an approval counts. A request that comes after its outcome is not sent. Mail and push messages already sent cannot change, so they name the deadline.
 
-Events may come twice and in any order. An event of an app that bell does not serve is dropped; one that bell cannot handle, as while ward or its database is down, comes again for about eight hours. Users may opt out of `approvals`, and a locale file or a `[[templates.list]]` entry of the same name rewords the templates.
+Events may come twice and in any order. An event of an app that bell does not serve is dropped; one that bell cannot handle, as while its database is down, comes again for about eight hours. While ward does not answer, a request waits until it expires, whether bell is still to ask who may approve or already to deliver the notices; the notice of an outcome waits for up to a day. Users may opt out of `approvals`, and a locale file or a `[[templates.list]]` entry of the same name rewords the templates.
 
 ## When ward deletes a user
 

@@ -70,13 +70,15 @@ func (s *Store) CloseThread(ctx context.Context, app string, t notify.Thread, us
 }
 
 // OverdueThreads returns up to limit rounds whose time was over at at and that
-// inboxes still show as open.
-func (s *Store) OverdueThreads(ctx context.Context, at time.Time, limit int) ([]notifications.Ask, error) {
+// inboxes still show as open, in order and after the round of after.
+func (s *Store) OverdueThreads(ctx context.Context, at time.Time, after notifications.Ask, limit int) ([]notifications.Ask, error) {
 	return s.asks(ctx, `
 		SELECT n.app_id, n.thread, max(n.thread_at) AS thread_at, '' AS organization_id, '' AS user_id
 		FROM inbox_items i JOIN notifications n ON n.id = i.notification_id
-		WHERE i.expires_at <= @at AND i.closed_at IS NULL AND n.thread <> '' GROUP BY n.app_id, n.thread LIMIT @limit`,
-		cask.Args{"at": at, "limit": limit})
+		WHERE i.expires_at <= @at AND i.closed_at IS NULL AND n.thread <> ''
+			AND (n.app_id, n.thread) > (@app::text, @thread::text)
+		GROUP BY n.app_id, n.thread ORDER BY n.app_id, n.thread LIMIT @limit`,
+		cask.Args{"app": after.App, "thread": after.Thread.Key, "at": at, "limit": limit})
 }
 
 // RestrictedAsks returns whom the notifications ask that are open at at and
