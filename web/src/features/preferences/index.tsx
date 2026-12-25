@@ -35,13 +35,12 @@ export function Preferences() {
   return (
     <>
       <PageHeader title={t("nav.pages.preferences")} description={t("preferences.description")} />
-      <FindUser key={`${app} ${user}`} value={user} onFind={(user) => void navigate({ to: "/apps/$app/preferences", params: { app }, search: user ? { user } : {} })} />
+      <Card className="mb-5 gap-0 py-0">
+        <FindUser key={`${app} ${user}`} value={user} onFind={(user) => void navigate({ to: "/apps/$app/preferences", params: { app }, search: user ? { user } : {} })} />
+        {!user && <EmptyState icon={UserRound}>{t("preferences.start")}</EmptyState>}
+      </Card>
       <ErrorAlert error={q.error} className="mb-4" />
-      {!user ? (
-        <Card className="py-0">
-          <EmptyState icon={UserRound}>{t("preferences.start")}</EmptyState>
-        </Card>
-      ) : q.isPending ? (
+      {!user ? null : q.isPending ? (
         <Skeleton className="h-64 rounded-xl" />
       ) : (
         q.data && <Shown app={app} user={user} preferences={q.data} />
@@ -54,14 +53,14 @@ function FindUser({ value, onFind }: { value: string; onFind: (user: string) => 
   const { t } = useTranslation();
   const [text, setText] = useState(value);
   return (
-    <form role="search" className="mb-6 flex max-w-xl items-center gap-2" onSubmit={(e) => { e.preventDefault(); onFind(text.trim()); }}>
-      <InputGroup className="min-w-0 flex-1">
+    <form role="search" className={cn("flex items-center gap-2 px-4 py-2.5 sm:px-5", !value && "border-b")} onSubmit={(e) => { e.preventDefault(); onFind(text.trim()); }}>
+      <InputGroup className="h-8 min-w-0 flex-1 sm:max-w-80">
         <InputGroupAddon>
           <Search />
         </InputGroupAddon>
         <InputGroupInput type="search" autoComplete="off" spellCheck={false} aria-label={t("preferences.find")} placeholder={t("preferences.find")} value={text} onChange={(e) => setText(e.target.value)} />
       </InputGroup>
-      <Button type="submit" size="lg" variant="outline" className="h-10">{t("common.search")}</Button>
+      <Button type="submit" size="sm" variant="outline">{t("common.search")}</Button>
     </form>
   );
 }

@@ -1,4 +1,5 @@
 import { ConfirmDialog } from "@luminyra/console/confirm-dialog";
+import { DetailHeader } from "@luminyra/console/detail-header";
 import { ErrorAlert } from "@luminyra/console/error-alert";
 import { PageHeader } from "@luminyra/console/page-header";
 import { Segmented } from "@luminyra/console/segmented";
@@ -8,12 +9,14 @@ import { Skeleton } from "@luminyra/console/ui/skeleton";
 import { Spinner } from "@luminyra/console/ui/spinner";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi, useBlocker } from "@tanstack/react-router";
-import { FlaskConical, Pencil, Rocket, Save } from "lucide-react";
+import { FileText, FlaskConical, Pencil, Rocket, Save } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
+import { When } from "@luminyra/console/when";
 import { DiffView } from "@/components/diff-view";
+import { useChannelName } from "@/components/labels";
 import { useSession } from "@/context/session";
 import { DeliveryEditor } from "@/features/templates/delivery-editor";
 import { PreviewPane } from "@/features/templates/preview-pane";
@@ -76,6 +79,16 @@ function Words({ app, name, content, onChange, locale, setLocale, channel, setCh
   );
 }
 
+// useFacts is what a template is for and where it goes.
+function useFacts(content: TemplateContent): [string, ReactNode][] {
+  const { t } = useTranslation();
+  const channelName = useChannelName();
+  return [
+    [t("fields.category"), content.category],
+    [t("fields.channels"), reachable(content).map(channelName).join(t("templates.comma"))],
+  ];
+}
+
 // useWords is what one looks at: a locale, a channel that the content
 // still has, and sample data, each value its own name until typed over.
 function useWords(app: App, content: TemplateContent) {
@@ -107,6 +120,7 @@ function Own({ app, template, configured }: { app: App; template: Template; conf
   // here; then saving fails and says so.
   if (!dirty && BigInt(template.revision) > BigInt(saved.revision)) take(template);
   const words = useWords(app, content);
+  const facts = useFacts(content);
   const [testing, setTesting] = useState(false);
   const save = useMutation({
     mutationFn: () => api.put<Template>(templatePath(app.appId, name), { revision: saved.revision, content }),
@@ -128,14 +142,17 @@ function Own({ app, template, configured }: { app: App; template: Template; conf
   const tests = testableOf(saved.content ?? {});
   return (
     <>
-      <PageHeader
-        title={name}
-        description={
-          <span className="flex flex-wrap items-center gap-2">
+      <DetailHeader
+        name={name}
+        icon={FileText}
+        label={t("templates.about")}
+        facts={[...facts, [t("templates.updated"), <When key="updated" value={saved.updateTime} ago />]]}
+        status={
+          <>
             {live ? <Badge variant="success">{t("templates.live", { version: live })}</Badge> : <Badge variant="outline">{t("templates.draft")}</Badge>}
             {dirty ? <Badge variant="warning">{t("templates.unsaved")}</Badge> : live > 0 && running.data && !published && <Badge variant="outline">{t("templates.unpublished")}</Badge>}
             <span>{live ? t("templates.liveHint") : t(configured ? "templates.draftOverConfigured" : "templates.draftHint")}</span>
-          </span>
+          </>
         }
         actions={
           me.admin && (
@@ -230,6 +247,7 @@ function Configured({ app, template }: { app: App; template: ConfiguredTemplate 
   const { me } = useSession();
   const client = useQueryClient();
   const words = useWords(app, template.content);
+  const facts = useFacts(template.content);
   const customize = useMutation({
     mutationFn: () => api.post<Template>(appPath(app.appId, "/templates"), { name: template.name, content: template.content }),
     meta: { invalidates: [["templates"], ["audit"]] },
@@ -246,7 +264,7 @@ function Configured({ app, template }: { app: App; template: ConfiguredTemplate 
   );
   return (
     <>
-      <PageHeader title={template.name} description={t("templates.configuredHint", { app: app.name })} actions={action} />
+      <DetailHeader name={template.name} icon={FileText} label={t("templates.about")} facts={facts} status={<Badge variant="outline">{t("templates.configured")}</Badge>} description={t("templates.configuredHint", { app: app.name })} actions={action} />
       <Way app={app} name={template.name} content={template.content} />
       <Words app={app} name={template.name} content={template.content} {...words} />
     </>

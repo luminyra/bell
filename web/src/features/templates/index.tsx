@@ -5,6 +5,7 @@ import { FormDialog } from "@luminyra/console/form-dialog";
 import { FormField } from "@luminyra/console/form-field";
 import { columns } from "@luminyra/console/lib/table";
 import { PageHeader } from "@luminyra/console/page-header";
+import { Figure, Figures } from "@luminyra/console/section";
 import { SelectDropdown } from "@luminyra/console/select-dropdown";
 import { Badge } from "@luminyra/console/ui/badge";
 import { Button } from "@luminyra/console/ui/button";
@@ -14,7 +15,7 @@ import { When } from "@luminyra/console/when";
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { cn } from "cn";
-import { Plus } from "lucide-react";
+import { CircleCheck, FilePen, FileText, Plus, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
@@ -55,6 +56,9 @@ export function Templates() {
   const rows = new Map<string, Row>((configured.data ?? []).map((c) => [c.name, { name: c.name, content: c.content, configured: true }]));
   for (const x of own.data ?? []) rows.set(x.name, { name: x.name, content: x.liveVersion || !rows.has(x.name) ? x.content : rows.get(x.name)?.content, own: x, configured: rows.has(x.name) });
   const list = [...rows.values()].sort((a, b) => a.name.localeCompare(b.name));
+  // Not used by bell: a draft that never went live and covers nothing.
+  const idle = list.filter((r) => r.own && !r.own.liveVersion && !r.configured).length;
+  const partly = list.filter((r) => reachable(r.content ?? {}).some(unready)).length;
   const col = columns<Row>();
   const cols = col.columns([
     col.accessor("name", {
@@ -94,6 +98,14 @@ export function Templates() {
   return (
     <>
       <PageHeader title={t("nav.pages.templates")} description={t("templates.description")} actions={me.admin && app && <Create app={app} />} />
+      {list.length > 0 && !own.isPending && (
+        <Figures className="mb-5">
+          <Figure icon={FileText} label={t("nav.pages.templates")} value={list.length} sub={t("templates.figures.configured", { count: list.filter((r) => !r.own?.liveVersion && r.configured).length })} />
+          <Figure icon={CircleCheck} label={t("templates.figures.live")} value={list.filter((r) => r.own?.liveVersion).length} sub={t("templates.figures.liveNote")} />
+          <Figure icon={FilePen} label={t("templates.figures.unused")} value={idle} sub={t(idle ? "templates.figures.unusedNote" : "templates.figures.allUsed")} />
+          <Figure icon={TriangleAlert} label={t("templates.partly")} value={partly} tone={partly ? "alert" : undefined} sub={t(partly ? "templates.figures.partlyNote" : "templates.figures.allReady")} />
+        </Figures>
+      )}
       <Card className="py-0"><DataTable error={error} key={id} columns={cols} rowId={(r) => r.name} data={list} loading={own.isPending || configured.isPending} search={t("common.search")} empty={t("templates.none")} /></Card>
     </>
   );
