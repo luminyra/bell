@@ -315,3 +315,52 @@ func TestDeliverToReviewers(t *testing.T) {
 		t.Errorf("without the role: %s", got)
 	}
 }
+
+// What asks a reviewer for something waits for a key that ward takes for longer
+// than anything else waits, and is delivered then.
+func TestReviewersWaitForAKey(t *testing.T) {
+	s, st := setup(t)
+	now := time.Now().Truncate(time.Millisecond)
+	s.Now = func() time.Time { return now }
+	s.Reviewers = map[string][]string{"lark": {"reviewer"}}
+	send := func(thread string) string {
+		t.Helper()
+		n, _, err := s.Send(t.Context(), "a", notifications.Draft{Recipient: notify.Recipient{UserID: "u"}, Template: "i", Data: map[string]string{"x": "X"}, Thread: notify.Thread{Key: thread, Time: time.Unix(0, 0)}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n.ID
+	}
+	id := send("lark:1")
+	refused := directory{t: t, err: fmt.Errorf("%w: revoked", notifications.ErrWardKey)}
+	job := st.take()
+	for _, run := range []func(context.Context, string) error{s.Plan, s.Deliver} {
+		s.Directory = refused
+		for range 5 {
+			now = now.Add(10 * notifications.MaxWait)
+			if err := run(t.Context(), string(job[0].Payload)); err != nil {
+				t.Fatalf("counted as an attempt: %v", err)
+			}
+			if job = st.take(); len(job) != 1 {
+				t.Fatalf("%d jobs", len(job))
+			}
+		}
+		s.Directory = directory{t: t}
+		if err := run(t.Context(), string(job[0].Payload)); err != nil {
+			t.Fatal(err)
+		}
+		job = st.take()
+	}
+	if got := states(t, s, id); !slices.Equal(got, []string{"inbox delivered "}) {
+		t.Errorf("states: %v", got)
+	}
+	// Anything else that does not expire fails as before.
+	send("other")
+	now = now.Add(time.Second)
+	s.Directory = refused
+	plan := st.take()
+	now = now.Add(notifications.MaxWait + time.Second)
+	if err := s.Plan(t.Context(), string(plan[len(plan)-1].Payload)); !errors.Is(err, notifications.ErrWardKey) {
+		t.Errorf("another waits too: %v", err)
+	}
+}

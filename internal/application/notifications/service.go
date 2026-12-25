@@ -13,6 +13,7 @@ import (
 	"uuid"
 
 	"github.com/luminyra/bell/internal/application/audit"
+	"github.com/luminyra/bell/internal/application/operators"
 	"github.com/luminyra/bell/internal/application/templates"
 	"github.com/luminyra/bell/internal/domain/notify"
 	"github.com/luminyra/writ"
@@ -41,6 +42,9 @@ type Service struct {
 	// asks, by notify.Thread.Source, such as lark. What it asks waits for
 	// one of them without end.
 	Reviewers map[string][]string
+	// ConsoleApp is the app that operators sign in to, for which bell takes
+	// only what package operators lists. Empty is none.
+	ConsoleApp string
 	// Commit runs each command in a transaction of the Store and stages
 	// the integration messages of the events it raised in the same one.
 	// outbound.Events.Commit builds it with writsql.Commit. Nil runs
@@ -79,6 +83,7 @@ type useCases struct {
 	markRead       writ.Command[MarkRead, int64]
 	markAllRead    writ.Command[MarkAllRead, int64]
 	setPreferences writ.Command[SetPreferences, notify.Preferences]
+	setNotices     writ.Command[SetNotices, Notices]
 
 	resend writ.Command[ResendDelivery, Resent]
 
@@ -120,6 +125,7 @@ func (s *Service) useCases() *useCases {
 			markRead:       writ.NewCommand("notifications.MarkRead", markRead{s}, writes...),
 			markAllRead:    writ.NewCommand("notifications.MarkAllRead", markAllRead{s}, writes...),
 			setPreferences: writ.NewCommand("notifications.SetPreferences", setPreferences{s}, writes...),
+			setNotices:     writ.NewCommand("notifications.SetNotices", setNotices{s}, writes...),
 
 			resend: writ.NewCommand("notifications.Resend", resendDelivery{s}, writes...),
 
@@ -239,6 +245,21 @@ func (s *Service) chain(n notify.Notification, t templates.Resolved, who recipie
 	}
 }
 
+// admits reports whether n is something that bell sends for its app: anything
+// but for the app of the operators.
+func (s *Service) admits(n notify.Notification) bool {
+	return !s.operators(n.App) || operators.Takes(n)
+}
+
+// lets reports whether n may go on c at all, which is only a question for the
+// app of the operators.
+func (s *Service) lets(n notify.Notification, c notify.Channel) bool {
+	return !s.operators(n.App) || operators.Takes(n) && operators.Uses(c)
+}
+
+// operators reports whether app is the one that operators sign in to.
+func (s *Service) operators(app string) bool { return app != "" && app == s.ConsoleApp }
+
 // app returns the app id as it is set up now, without channels when it is
 // none of bell's.
 func (s *Service) app(id string) App {
@@ -261,6 +282,12 @@ func (s *Service) plan(n notify.Notification, t templates.Resolved, who recipien
 	app := s.app(n.App)
 	user := n.Recipient.UserID
 	required := t.Category(n.Category).Required
+	optedOut := !required && who.prefs.OptedOut(n.Category, c)
+	if s.operators(n.App) {
+		// Their to-dos cannot be turned off, and what tells of them by other
+		// ways can be, whatever the category says.
+		optedOut = c != notify.Inbox && who.prefs.OptedOut(n.Category, c)
+	}
 	// named is the address the notification itself gives for c, which is
 	// used even for a user ward does not have or has disabled.
 	var named string
@@ -279,13 +306,15 @@ func (s *Service) plan(n notify.Notification, t templates.Resolved, who recipien
 		d.Address = named
 	}
 	switch {
+	case !s.lets(n, c):
+		return skip(notify.ReasonNotAllowed) // accepted before it was the operators' app.
 	case !app.has(c), c.Chat() && d.Address != "" && !app.Chats[c].reaches(notify.ChatAt(d.Address)):
 		return skip(notify.ReasonNotConfigured)
 	case user != "" && named == "" && (!who.contact.Found || who.contact.Disabled):
 		return skip(notify.ReasonUnknownUser)
 	case (c == notify.Email || c == notify.SMS || c.Chat()) && d.Address == "", c.NeedsUser() && user == "":
 		return skip(notify.ReasonNoAddress)
-	case user != "" && !required && who.prefs.OptedOut(n.Category, c):
+	case user != "" && optedOut:
 		return skip(notify.ReasonOptedOut)
 	case c == notify.SMS && !app.texts(d.Address):
 		return skip(notify.ReasonCountry)

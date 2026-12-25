@@ -4,7 +4,7 @@ go 1.27.0
 
 require (
 	github.com/luminyra/beam v0.4.1-0.20261225193051-85c6dcb86805
-	github.com/luminyra/bell/api v0.2.1-0.20261225201317-73a59d7dfbf3
+	github.com/luminyra/bell/api v0.2.1-0.20261225205949-f43bdbdb7348
 	github.com/luminyra/bell/event v0.1.1-0.20261225143420-44316fcd171f
 	github.com/luminyra/bell/sdk v0.4.1-0.20261225143521-c70ccf318b2c
 	github.com/luminyra/cask v0.8.1-0.20261225174731-037a36354a58

@@ -23,6 +23,7 @@ import (
 	"github.com/luminyra/bell/internal/adapter/chat"
 	"github.com/luminyra/bell/internal/adapter/providers"
 	"github.com/luminyra/bell/internal/application/notifications"
+	"github.com/luminyra/bell/internal/application/operators"
 	"github.com/luminyra/bell/internal/application/settings"
 	"github.com/luminyra/bell/internal/application/templates"
 	"github.com/luminyra/bell/internal/domain/notify"
@@ -146,6 +147,10 @@ func (s *Settings) next(ctx context.Context, old *snapshot, all settings.Everyth
 		}
 	}
 	for _, c := range all.Channels {
+		if c.App == s.ConsoleApp && c.Enabled && !operators.Uses(c.Channel.Channel) {
+			s.Config.Logger.ErrorContext(ctx, "a channel is not used: operators sign in to its app, and are told of what waits for them by the inbox, email and push alone; delete it in the console", slog.String("app", c.App), slog.String("channel", string(c.Channel.Channel)))
+			continue
+		}
 		if a := next.apps[c.App]; a != nil && a.Enabled && c.Enabled {
 			var before *channel
 			if o := old.apps[c.App]; o != nil {

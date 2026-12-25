@@ -1,7 +1,7 @@
 import type { Cursor } from "@luminyra/console/data-table/data-table";
 import { infiniteQueryOptions, queryOptions, useInfiniteQuery } from "@tanstack/react-query";
 
-import { api, ApiError, type App, type AppKey, appPath, type AppSettings, type AuditEvent, type Channel, channelPath, type ChannelSettings, type ChannelStatus, type ChannelVersion, type ConfiguredTemplate, enc, type InboxItem, type NotificationView, type Overview, type Preferences, type Template, templatePath, type TemplateVersion } from "@/lib/api";
+import { api, ApiError, type App, type AppKey, appPath, type AppSettings, type AuditEvent, type Channel, channelPath, type ChannelSettings, type ChannelStatus, type ChannelVersion, type ConfiguredTemplate, enc, type InboxItem, type MyNotices, type NotificationView, type Overview, type Preferences, type Template, templatePath, type TemplateVersion } from "@/lib/api";
 import { type AuditFilter, auditSearch, type NotificationFilter, notificationSearch } from "@/lib/filters";
 import { qk } from "@/lib/query-keys";
 
@@ -29,6 +29,7 @@ const pageSize = 20;
 export const todosQuery = pages<InboxItem>(qk.todos(), (pageToken) => api.get("inbox", { pageSize, pageToken }), "items");
 // unreadQuery counts the operator's unread items, once a minute.
 export const unreadQuery = queryOptions({ queryKey: qk.unread(), queryFn: () => api.get<{ unreadCount?: string }>("inbox", { pageSize: 1 }).then((r) => Number(r.unreadCount ?? 0)), refetchInterval: 60_000 });
+export const noticesQuery = queryOptions({ queryKey: qk.notices(), queryFn: () => api.get<MyNotices>("inbox/notices") });
 
 export const notificationsQuery = (app: string, filter: NotificationFilter) =>
   pages<NotificationView>(qk.notifications(app, filter), (pageToken) => api.post("notifications:search", { ...notificationSearch(app, filter), pageSize, pageToken }), "notifications");

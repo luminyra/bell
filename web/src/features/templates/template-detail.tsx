@@ -257,7 +257,7 @@ function Configured({ app, template }: { app: App; template: ConfiguredTemplate 
       toast.success(t("templates.customized"));
     },
   });
-  const action: ReactNode = me.admin && (
+  const action: ReactNode = me.admin && !app.operators && (
     <Button disabled={customize.isPending} onClick={() => customize.mutate()}>
       {customize.isPending ? <Spinner /> : <Pencil />}
       {t("templates.customize")}
@@ -265,7 +265,7 @@ function Configured({ app, template }: { app: App; template: ConfiguredTemplate 
   );
   return (
     <>
-      <DetailHeader name={template.name} icon={FileText} label={t("templates.about")} facts={facts} status={<Badge variant="outline">{t("templates.configured")}</Badge>} description={t("templates.configuredHint", { app: app.name })} actions={action} />
+      <DetailHeader name={template.name} icon={FileText} label={t("templates.about")} facts={facts} status={<Badge variant="outline">{t("templates.configured")}</Badge>} description={t(app.operators ? "templates.operators" : "templates.configuredHint", { app: app.name })} actions={action} />
       <Way app={app} name={template.name} content={template.content} />
       <Words app={app} name={template.name} content={template.content} {...words} />
     </>

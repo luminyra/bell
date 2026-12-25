@@ -109,7 +109,8 @@ check_every = "1m"
 
 # The reports that users make in lark and murmur, told to the users of
 # console.app who hold one of roles there. Add that app in the console, with a
-# key of it from ward that only reads.
+# key of it from ward that only reads. bell takes such a key only with
+# ward.address set, above. Nothing but these reports goes out for that app.
 [lark]
 enabled = false
 stream = "LARK_EVENTS"

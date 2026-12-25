@@ -133,6 +133,20 @@ func TestApps(t *testing.T) {
 			t.Errorf("takes the key %q", digest)
 		}
 	}
+	// Nor is a channel but those of what operators are told, however it came
+	// into the database.
+	src.all.Channels = nil
+	for _, c := range notify.Channels {
+		src.all.Channels = append(src.all.Channels, settings.Configured{Channel: settings.Channel{App: "console", Channel: c, Enabled: true}, Version: settings.Version{App: "console", Channel: c}})
+	}
+	src.revision++
+	if err := s.Refresh(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if a, _ := s.App("console"); !a.Email || !a.Push || a.NoInbox || a.SMS || a.Webhook || len(a.Chats) != 0 || s.Accepts("console", "notification") {
+		t.Errorf("the channels of the console's app: %+v", a)
+	}
+	src.all.Channels = nil
 	reads := settings.App{ID: "console", Enabled: true}
 	seal(&reads, keys, "rk_console")
 	src.all.Apps[2] = reads

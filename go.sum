@@ -40,8 +40,8 @@ github.com/klauspost/compress v1.21.0 h1:sGk6j2IOVftytfzKQhHFlCqk29knNsn5S4tp4k0
 github.com/klauspost/compress v1.21.0/go.mod h1:LUdAzn7YLVvxLpc7y3V1m40wESHTgc1422pwwBSKYuI=
 github.com/luminyra/beam v0.4.1-0.20261225193051-85c6dcb86805 h1:wTK1ABIT2iLRU2a/rxeRvV9k3XbKL26p37DkVmgkZCo=
 github.com/luminyra/beam v0.4.1-0.20261225193051-85c6dcb86805/go.mod h1:ZYlaRhkDUIMfrx5F4BKXCef0LrjEneapda1KzLE7PNM=
-github.com/luminyra/bell/api v0.2.1-0.20261225201317-73a59d7dfbf3 h1:6v3HatIMuN/6ionQNmXsqoU0eNAGJ1D00OwlUHEqpyA=
-github.com/luminyra/bell/api v0.2.1-0.20261225201317-73a59d7dfbf3/go.mod h1:/7OurYmjYqwOROewZBAre6dkOxNTZwNv9v8Nmoflp98=
+github.com/luminyra/bell/api v0.2.1-0.20261225205949-f43bdbdb7348 h1:01o2ORec+L8g57kKID6TKiBm5H/PNg6pyNBbO2Mhrlw=
+github.com/luminyra/bell/api v0.2.1-0.20261225205949-f43bdbdb7348/go.mod h1:/7OurYmjYqwOROewZBAre6dkOxNTZwNv9v8Nmoflp98=
 github.com/luminyra/bell/event v0.1.1-0.20261225143420-44316fcd171f h1:E6YfjA0fRyF6Awjy3pcPqSLVIS/dMrh6qlw79yogFZA=
 github.com/luminyra/bell/event v0.1.1-0.20261225143420-44316fcd171f/go.mod h1:xIOH/HjiUyF8kcggDObSCtKBXxpMxQByyixROoEesXk=
 github.com/luminyra/bell/sdk v0.4.1-0.20261225143521-c70ccf318b2c h1:DG7eB7x0MDyllPYx55h9OVp3wKOkbYnl8+lB4MFefeM=

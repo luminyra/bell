@@ -8,6 +8,7 @@ export const qk = {
   me: (session: string) => ["me", session] as const,
   todos: () => ["todos"] as const,
   unread: () => ["todos-unread"] as const,
+  notices: () => ["todos-notices"] as const,
   apps: () => ["apps"] as const,
   overview: (app: string, hours: number) => ["overview", app, hours] as const,
   recent: (app: string, hours: number) => ["recent", app, hours] as const,

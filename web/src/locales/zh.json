@@ -25,6 +25,13 @@
   },
   "todos": {
     "description": "平台各服务等你处理的事项和处理结果，只有你自己能看到。",
+    "notices": {
+      "title": "举报通知",
+      "hint": "这个列表始终会显示举报，这里只管另外的提醒。",
+      "email": "邮件",
+      "push": "推送",
+      "off": "bell 还没启用这个渠道"
+    },
     "alone": "你没有 bell 控制台的角色，这里只显示其他服务等你处理的事项。",
     "none": "没有等你处理的事项。",
     "unread": "未读：",
@@ -198,7 +205,10 @@
     "channelOf": "{{channel}}，{{name}}",
     "todo": "待处理",
     "todoNone": "邮件渠道已配置，通知都已正常安排。",
-    "emailless": "{{name}} 的邮件不会发出，其他渠道不受影响。"
+    "emailless": "{{name}} 的邮件不会发出，其他渠道不受影响。",
+    "wardKeyTitle": "ward 不再接受 {{name}} 的密钥",
+    "wardKey": "bell 查不到它的用户，邮件、短信和推送只能发到后端写明的地址。请换一个新密钥。",
+    "wardKeyOperators": "举报通知都在等待，还没有人收到。换上新的只读密钥后会自动发出。"
   },
   "notifications": {
     "description": "这个应用请求发送的通知，最新的在前。",
@@ -457,6 +467,7 @@
   },
   "templates": {
     "description": "决定这个应用通知内容的模板。应用自己的模板启用后，会取代 bell 自带的同名模板。",
+    "operators": "管理员用这个应用登录，发给他们的内容由 bell 固定，所以它没有自己的模板。",
     "wordedBy": "使用中",
     "updated": "编辑时间",
     "none": "还没有模板。",

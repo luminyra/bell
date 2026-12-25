@@ -98,7 +98,7 @@ export function Templates() {
   const error = own.error ?? configured.error;
   return (
     <>
-      <PageHeader title={t("nav.pages.templates")} description={t("templates.description")} actions={me.admin && app && <Create app={app} />} />
+      <PageHeader title={t("nav.pages.templates")} description={t(app?.operators ? "templates.operators" : "templates.description")} actions={me.admin && app && !app.operators && <Create app={app} />} />
       {list.length > 0 && !own.isPending && (
         <Figures className="mb-5">
           <Figure icon={FileText} label={t("nav.pages.templates")} value={list.length} sub={t("templates.figures.configured", { count: list.filter((r) => !r.own?.liveVersion && r.configured).length })} />

@@ -29,6 +29,9 @@ func (c CreateTemplate) Validate() error {
 type createTemplate struct{ s *Service }
 
 func (h createTemplate) Handle(ctx context.Context, c CreateTemplate) (Template, error) {
+	if h.s.builtinOnly(c.App) {
+		return Template{}, notify.Invalid("app_id", "Operators sign in to this app. bell words what it tells them, so the app has no templates of its own.")
+	}
 	n, err := h.s.Store.CountTemplates(ctx, c.App)
 	if err != nil {
 		return Template{}, err

@@ -44,7 +44,7 @@ var viewerMethods = map[string]bool{
 // ownMethods are the methods of AdminService about the caller alone, for
 // whoever signs in to the console's app. Those who settle reports in lark need
 // no role in bell to see that one waits.
-var ownMethods = map[string]bool{"ListMyInbox": true, "MarkMyInboxRead": true}
+var ownMethods = map[string]bool{"ListMyInbox": true, "MarkMyInboxRead": true, "GetMyNotices": true, "SetMyNotices": true}
 
 // Operators authenticates the people who use the console: by ward's access
 // tokens of the console's app, and by nothing else.

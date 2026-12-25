@@ -8,6 +8,7 @@ import (
 
 	"github.com/luminyra/bell/internal/application/audit"
 	"github.com/luminyra/bell/internal/application/notifications"
+	"github.com/luminyra/bell/internal/application/operators"
 	"github.com/luminyra/bell/internal/application/templates"
 	"github.com/luminyra/bell/internal/domain/notify"
 	"github.com/luminyra/hail"
@@ -34,6 +35,9 @@ type ChannelTest struct {
 // TestChannel sends one message through a channel, as id, and returns what
 // came of it.
 func (s *Service) TestChannel(ctx context.Context, id string, r ChannelTest) (TestRecord, error) {
+	if r.App != "" && r.App == s.Settings.ConsoleApp && !operators.Uses(r.Channel) {
+		return TestRecord{}, notify.Invalid("channel", "Operators sign in to this app, which has no such channel.")
+	}
 	c, err := s.Settings.Channel(ctx, r.App, r.Channel)
 	if err != nil {
 		return TestRecord{}, err

@@ -325,6 +325,16 @@ func (s *Service) SetWardKey(ctx context.Context, c SetWardKey) (App, error) {
 	return changed(ctx, s, s.useCases().setWardKey, c)
 }
 
+// WardKeyRefused reports whether ward refuses the key that is stored for a, such
+// as one that was revoked. bell then looks up none of the app's users.
+func (s *Service) WardKeyRefused(ctx context.Context, a App) bool {
+	if a.WardKey == "" || s.Ward == nil || s.NoWardKeys {
+		return false
+	}
+	key, err := a.OpenWardKey(s.Secrets)
+	return err == nil && s.Ward.Refuses(ctx, a.ID, key)
+}
+
 // DeleteApp deletes an app that has never been used, with its keys, channels
 // and templates. One that has is notify.ErrAppInUse: its users may still have
 // notifications, which must go when ward deletes them.

@@ -23,13 +23,13 @@ const wardIcon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><r
 const apps: App[] = [
   { appId: shop, name: "山隅书店", defaultLocale: "zh-CN", categories, enabled: true },
   { appId: notes, name: "Fieldnotes", defaultLocale: "en", categories, enabled: true },
-  { appId: "77617264-0000-8000-8000-636f6e736f6c", name: "Luminyra 控制台", defaultLocale: "zh-CN", categories, enabled: true, operators: true },
+  { appId: "77617264-0000-8000-8000-636f6e736f6c", name: "Luminyra 控制台", defaultLocale: "zh-CN", categories, enabled: true, operators: true, wardKeyRefused: true },
 ];
 
 // What waits for the operator, or did.
 const todo = (n: number, template: string, title: string, body: string, ago: number, more: Partial<InboxItem> = {}): InboxItem => ({ id: `todo-${n}`, template, title, body, createTime: at(ago), data: { url: "https://console.example.com/#/reports/" + n }, ...more });
 const todos: InboxItem[] = [
-  todo(1, "lark.report.created", "山隅书店 有消息被举报", "理由：spam，共 3 条。请到 lark 控制台处理。", 0.4),
+  todo(1, "lark.report.created", "山隅书店 有消息被举报", "理由：spam。请到 lark 控制台处理。", 0.4),
   todo(2, "murmur.report.comment", "Fieldnotes 有评论被举报", "理由：abuse。请到 murmur 控制台处理。", 2),
   todo(3, "coffer.approval.requested", "待批准：github.release.create", "使用凭据「发布机器人」。请在截止前到 coffer 批准或拒绝。", 3, { readTime: at(2.5), expireTime: at(-1) }),
   todo(4, "lark.report.created", "举报已处理：山隅书店", "理由：harassment。无需再处理。", 20, { readTime: at(19), closeTime: at(18), outcome: "upheld" }),
@@ -213,6 +213,7 @@ function answer(path: string, q: URLSearchParams, body: Body, fresh: boolean, me
   const served = fresh ? apps.slice(0, 1) : apps;
   if (p === "operator") return { userId: "usr_linxia", name: "林夏", admin: true };
   if (p === "inbox") return { items: todos, unreadCount: "2" };
+  if (p === "inbox/notices") return { email: true, push: true, channels: ["CHANNEL_EMAIL"], ...(method === "PUT" ? { email: false, push: false, ...body } : {}) };
   if (p === "inbox:markRead") return { unreadCount: "0" };
   if (p === "apps") return { apps: served };
   if (p === "overview") return fresh ? { since: at(Number(q.get("hours"))) } : overview(q.get("appId") ?? "", Number(q.get("hours") ?? 24));
@@ -227,7 +228,7 @@ function answer(path: string, q: URLSearchParams, body: Body, fresh: boolean, me
   const [, app, slash, rest] = /^apps\/([^/:]+)(\/?)(.*)$/.exec(p) ?? [];
   if (!served.some((a) => a.appId === app)) return undefined;
   if (!slash && !rest) return appSettings(served.find((a) => a.appId === app)!);
-  if (rest === "channels") return { channels: fresh ? channelsOf(notes).map((c) => ({ channel: c.channel, setup: c.channel === "CHANNEL_INBOX" ? "CHANNEL_SETUP_ON" : "CHANNEL_SETUP_ABSENT" })) : channelsOf(app) };
+  if (rest === "channels") return { channels: fresh ? channelsOf(notes).map((c) => ({ channel: c.channel, setup: c.channel === "CHANNEL_INBOX" ? "CHANNEL_SETUP_ON" : "CHANNEL_SETUP_ABSENT" })) : channelsOf(app).filter((c) => !served.find((a) => a.appId === app)?.operators || ["CHANNEL_INBOX", "CHANNEL_EMAIL", "CHANNEL_PUSH"].includes(c.channel)) };
   if (rest === "keys") return method === "POST" ? { key: keys[0], secret: "bk_look0123456789abcdef0123456789abcdef" } : { keys: fresh ? [] : keys };
   if (rest.startsWith("channels/") || rest === ":setWardKey" || rest.startsWith("keys/")) {
     const [, name = "", tail = ""] = /^channels\/(\w+)(.*)$/.exec(rest) ?? [];

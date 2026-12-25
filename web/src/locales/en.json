@@ -25,6 +25,13 @@
   },
   "todos": {
     "description": "What waits for you in the platform's services, and what came of it. Only you see this list.",
+    "notices": {
+      "title": "Tell me of reports",
+      "hint": "Besides this list, which always has them.",
+      "email": "Email",
+      "push": "Push",
+      "off": "bell has not turned this on"
+    },
     "alone": "You have no role in bell's console. This is what other services ask of you.",
     "none": "Nothing waits for you.",
     "unread": "Unread:",
@@ -198,7 +205,10 @@
     "channelOf": "{{channel}}, {{name}}",
     "todo": "To do",
     "todoNone": "Email is set up and every notification was planned.",
-    "emailless": "{{name}} sends no email. Its other channels work as before."
+    "emailless": "{{name}} sends no email. Its other channels work as before.",
+    "wardKeyTitle": "ward refuses the key of {{name}}",
+    "wardKey": "bell cannot look up its users: email, texts and push reach only the addresses that a backend names. Set a new key.",
+    "wardKeyOperators": "Reports wait and nobody is told of them. They are sent once you set a new read-only key."
   },
   "notifications": {
     "description": "What this app asked bell to send, the newest first.",
@@ -457,6 +467,7 @@
   },
   "templates": {
     "description": "What words this app's notifications. A live template of the app takes the place of the one of the same name that comes with bell.",
+    "operators": "Operators sign in to this app. bell words what it tells them, so it has no templates of its own.",
     "wordedBy": "In use",
     "updated": "Edited",
     "none": "There are no templates yet.",

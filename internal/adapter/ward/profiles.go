@@ -21,6 +21,10 @@ const (
 	// not asked again after it did not answer: the console asks at each page.
 	profileTTL   = time.Minute
 	profileRetry = 10 * time.Second
+	// refusalTTL is how long ward's word on a stored key is kept, and
+	// refusalTimeout how long a page of the console waits for it.
+	refusalTTL     = time.Minute
+	refusalTimeout = 3 * time.Second
 )
 
 // Profiles asks ward over HTTP what its apps are called.
@@ -36,6 +40,16 @@ type Profiles struct {
 	mu    sync.Mutex
 	known map[string]profile
 	down  time.Time // when ward may be asked again.
+
+	keysMu sync.Mutex
+	keys   map[string]verdict // by app.
+}
+
+// verdict is what ward said of the key of an app.
+type verdict struct {
+	key     string
+	refused bool
+	at      time.Time
 }
 
 type profile struct {
@@ -105,6 +119,31 @@ func (p *Profiles) CheckKey(ctx context.Context, app, key string) (ok, readOnly 
 	}
 	readOnly, err = p.readsOnly(ctx, key)
 	return err == nil, readOnly, err
+}
+
+// Refuses reports whether ward takes key no longer for one of app's. It asks
+// once a minute, and is false when ward does not say.
+func (p *Profiles) Refuses(ctx context.Context, app, key string) bool {
+	p.keysMu.Lock()
+	v, ok := p.keys[app]
+	p.keysMu.Unlock()
+	if ok && v.key == key && p.now().Sub(v.at) < refusalTTL {
+		return v.refused
+	}
+	ctx, cancel := context.WithTimeout(ctx, refusalTimeout)
+	defer cancel()
+	taken, _, err := p.CheckKey(ctx, app, key)
+	if ctx.Err() != nil && errors.Is(context.Cause(ctx), context.Canceled) {
+		return false // whoever asked has gone, which says nothing of ward.
+	}
+	v = verdict{key: key, refused: err == nil && !taken, at: p.now()}
+	p.keysMu.Lock()
+	defer p.keysMu.Unlock()
+	if p.keys == nil {
+		p.keys = map[string]verdict{}
+	}
+	p.keys[app] = v
+	return v.refused
 }
 
 // readsOnly asks ward what key is.

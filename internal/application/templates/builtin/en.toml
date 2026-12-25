@@ -175,7 +175,7 @@ body = "With the credential {credential}. It was approved, but your agent did no
 
 [lark.report.created.email]
 subject = "Reported in {app}: messages ({kind})"
-text = "A member of a conversation in {app} reported messages: {messages}. The reason they chose is {kind}. Open the report in lark's console to look at it and settle it.\n\n{url}\n\nIf somebody settled it in the meantime, the page says so."
+text = "A member of a conversation in {app} reported messages. The reason they chose is {kind}. Open the report in lark's console to look at it and settle it.\n\n{url}\n\nIf somebody settled it in the meantime, the page says so."
 
 [lark.report.created.push]
 title = "Messages reported"
@@ -183,7 +183,7 @@ body = "{app}, {kind}"
 
 [lark.report.created.inbox]
 title = "Messages reported in {app}"
-body = "Reason: {kind}. Messages: {messages}. Settle the report in lark's console."
+body = "Reason: {kind}. Settle the report in lark's console."
 
 [lark.todo.dismissed.inbox]
 title = "Report dismissed in {app}"

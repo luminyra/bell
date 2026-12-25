@@ -52,6 +52,9 @@ func TestCredentialAdmins(t *testing.T) {
 	fake.SetOrganization("shop", "org", wardtest.Member{UserID: "ann", Roles: admin}, wardtest.Member{UserID: "bob", Roles: []string{"builder"}},
 		wardtest.Member{UserID: "bot", Roles: admin}, wardtest.Member{UserID: "cat"}, wardtest.Member{UserID: "dan", Roles: admin})
 	fake.SetOrganization("shop", "empty")
+	for _, id := range []string{"ann", "bob", "cat", "dan"} {
+		fake.SetUser("shop", id, wardtest.User{})
+	}
 	c, err := ward.Dial(fake.Addr, true, rpc.ClientOptions{}, keys, 5*time.Second)
 	if err != nil {
 		t.Fatal(err)
@@ -97,6 +100,7 @@ func TestCredentialAdmins(t *testing.T) {
 func TestUnanswered(t *testing.T) {
 	fake := wardtest.Start(t, map[string]string{"sk_shop": "shop"})
 	fake.SetOrganization("shop", "org")
+	fake.SetUser("shop", "ann", wardtest.User{})
 	calls := func(key string) map[string]error {
 		c, err := ward.Dial(fake.Addr, true, rpc.ClientOptions{}, func(string) (string, error) { return key, nil }, 5*time.Second)
 		if err != nil {
@@ -115,8 +119,14 @@ func TestUnanswered(t *testing.T) {
 		}
 	}
 	for call, err := range calls("sk_other") {
-		if err == nil || errors.Is(err, notifications.ErrUnanswered) {
+		if !errors.Is(err, notifications.ErrWardKey) || errors.Is(err, notifications.ErrUnanswered) {
 			t.Errorf("%s with a wrong key: %v", call, err)
+		}
+	}
+	fake.Revoke("sk_shop", true)
+	for call, err := range calls("sk_shop") {
+		if !errors.Is(err, notifications.ErrWardKey) {
+			t.Errorf("%s with a revoked key: %v", call, err)
 		}
 	}
 	fake.Break(true)
@@ -124,5 +134,30 @@ func TestUnanswered(t *testing.T) {
 		if !errors.Is(err, notifications.ErrUnanswered) {
 			t.Errorf("%s without ward: %v", call, err)
 		}
+	}
+}
+
+// TestDisabled checks that a disabled user holds no role, although ward still
+// has theirs, and holds it again once they are enabled.
+func TestDisabled(t *testing.T) {
+	fake := wardtest.Start(t, map[string]string{"sk_shop": "shop"})
+	c, err := ward.Dial(fake.Addr, true, rpc.ClientOptions{}, keys, 5*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c.Close() })
+	fake.SetOrganization("shop", "org", wardtest.Member{UserID: "ann", Roles: []string{"credential_admin"}})
+	for _, disabled := range []bool{false, true, false} {
+		fake.SetUser("shop", "ann", wardtest.User{Roles: []string{"lark.admin"}, Disabled: disabled})
+		holds, err := c.HoldsRole(t.Context(), "shop", "ann", []string{"lark.admin"})
+		if err != nil || holds == disabled {
+			t.Errorf("disabled %v: holds the role %v, %v", disabled, holds, err)
+		}
+		if manages, err := c.ManagesCredentials(t.Context(), "shop", "org", "ann"); err != nil || manages == disabled {
+			t.Errorf("disabled %v: manages credentials %v, %v", disabled, manages, err)
+		}
+	}
+	if holds, err := c.HoldsRole(t.Context(), "shop", "nobody", []string{"lark.admin"}); holds || err != nil {
+		t.Errorf("nobody: %v %v", holds, err)
 	}
 }

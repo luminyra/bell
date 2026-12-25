@@ -12,13 +12,18 @@ import (
 // Why a delivery that was put off still waits.
 const (
 	waitsForWard     = "ward did not answer; bell asks again until the notification expires"
+	waitsForKey      = "ward refuses the app's key, or it cannot be used; bell tries again once the console has another"
 	waitsForSettings = "the settings of the app or the channel cannot be used; bell tries again once they are repaired"
 )
 
 // MaxWait is how long the job of a notification that does not expire waits for
 // settings that can be used, or, if it asks for something, for ward, before its
-// attempts count.
+// attempts count. What asks one of the Reviewers for something waits on: nobody
+// else will tell them.
 const MaxWait = 24 * time.Hour
+
+// withoutEnd is longer than anything waits.
+const withoutEnd = 100 * 365 * 24 * time.Hour
 
 // Postpone puts off a job of the relay that ward gave no answer for, or whose
 // settings cannot be used: the
@@ -91,24 +96,27 @@ func due(n notify.Notification, d *notify.Delivery) time.Time {
 
 // waitEnd returns until when the job of n, or of its delivery d, that ended
 // with err may wait: for ward's answer until n expires, and for settings that
-// can be used up to MaxWait, too, as for one that asks for something without end.
-// It is zero for any other error.
-func waitEnd(n notify.Notification, d *notify.Delivery, err error) time.Time {
+// can be used up to MaxWait, too, as for one that asks for something. One that
+// asks the Reviewers waits for either without end. It is zero for any other
+// error.
+func (s *Service) waitEnd(n notify.Notification, d *notify.Delivery, err error) time.Time {
+	ward, settings := errors.Is(err, ErrUnanswered) || errors.Is(err, ErrWardKey), errors.Is(err, ErrUnusable)
 	switch {
-	case errors.Is(err, ErrUnanswered) && (!n.ExpireTime.IsZero() || n.Thread.Key == ""):
-		return n.ExpireTime
-	case errors.Is(err, ErrUnanswered): // it asks for something without end.
-	case !errors.Is(err, ErrUnusable):
+	case !ward && !settings:
 		return time.Time{}
 	case !n.ExpireTime.IsZero():
 		return n.ExpireTime
+	case len(s.Reviewers[n.Thread.Source()]) > 0:
+		return due(n, d).Add(withoutEnd)
+	case !settings && n.Thread.Key == "":
+		return time.Time{}
 	}
 	return due(n, d).Add(MaxWait)
 }
 
 // waits reports whether the job that ended with err is one to put off.
 func (s *Service) waits(n notify.Notification, d *notify.Delivery, err error) bool {
-	return waitEnd(n, d, err).After(s.now())
+	return s.waitEnd(n, d, err).After(s.now())
 }
 
 // putOff postpones the job of n that ended with err when only ward's answer
@@ -118,9 +126,12 @@ func (s *Service) putOff(ctx context.Context, n notify.Notification, d *notify.D
 		return err
 	}
 	reason := waitsForWard
-	if errors.Is(err, ErrUnusable) {
+	switch {
+	case errors.Is(err, ErrUnusable):
 		reason = waitsForSettings
+	case errors.Is(err, ErrWardKey):
+		reason = waitsForKey
 	}
-	_, err = s.useCases().postpone.Handle(ctx, Postpone{Notification: n, Delivery: d, Until: waitEnd(n, d, err), Reason: reason})
+	_, err = s.useCases().postpone.Handle(ctx, Postpone{Notification: n, Delivery: d, Until: s.waitEnd(n, d, err), Reason: reason})
 	return err
 }

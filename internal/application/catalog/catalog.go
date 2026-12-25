@@ -110,6 +110,10 @@ type Service struct {
 	// Base returns the default locale and the categories of an app's
 	// templates. Nil gives every app those of Builtin.
 	Base func(app string) templates.Base
+	// ConsoleApp is the app that operators sign in to, which has the built-in
+	// templates alone: whoever words what operators are told could send them to
+	// a page of their own.
+	ConsoleApp string
 	// Layers are the outermost layers of every use case.
 	Layers []writ.Layer
 	// Commit runs each command in a transaction. Nil runs it in one of the
@@ -217,9 +221,14 @@ func (s *Service) Categories(app string) []templates.Category {
 	return s.Builtin.For(s.base(app)).Categories()
 }
 
+func (s *Service) builtinOnly(app string) bool { return app != "" && app == s.ConsoleApp }
+
 // Live returns the live version of app's template named name, else the
 // built-in template.
 func (s *Service) Live(ctx context.Context, app, name string) (templates.Resolved, error) {
+	if s.builtinOnly(app) {
+		return s.At(ctx, app, name, 0)
+	}
 	version, err := s.Store.LiveVersion(ctx, app, name)
 	if err != nil {
 		return templates.Resolved{}, err
@@ -231,7 +240,7 @@ func (s *Service) Live(ctx context.Context, app, name string) (templates.Resolve
 // version 0.
 func (s *Service) At(ctx context.Context, app, name string, version int) (templates.Resolved, error) {
 	now := s.Builtin.For(s.base(app))
-	if version == 0 {
+	if version == 0 || s.builtinOnly(app) {
 		return now.At(ctx, app, name, 0)
 	}
 	k := key{app, name, version}

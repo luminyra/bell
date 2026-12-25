@@ -108,7 +108,7 @@ func TestReports(t *testing.T) {
 	do("POST", appsPath+"/"+console+":setWardKey", map[string]any{"key": "rk_" + console}, nil, 200)
 
 	it := e.todos("ann", "Messages reported in Shop")[0]
-	if it.Body != "Reason: spam. Messages: 3. Settle the report in lark's console." || it.ExpireTime != nil || it.CloseTime != nil {
+	if it.Body != "Reason: spam. Settle the report in lark's console." || it.ExpireTime != nil || it.CloseTime != nil {
 		t.Errorf("%+v", it)
 	}
 	e.todos("ben")
@@ -129,6 +129,9 @@ func TestReports(t *testing.T) {
 	// Two reports of a comment are one case, and one to-do.
 	murmur("m-1", "case-1", "comment-1")
 	murmur("m-2", "case-1", "comment-1")
+	// Deliveries run at once, so the next is reported when these are there.
+	e.todos("ann", "A comment was reported in Shop", "Messages reported in Shop")
+	e.todos("cat", "A comment was reported in Shop")
 	murmur("m-3", "case-2", "")
 	e.todos("ann", "A post was reported in Shop", "A comment was reported in Shop", "Messages reported in Shop")
 	e.todos("cat", "A post was reported in Shop", "A comment was reported in Shop")

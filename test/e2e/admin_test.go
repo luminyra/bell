@@ -69,7 +69,7 @@ func TestAdminAccess(t *testing.T) {
 			"no role": e.operator("mallory"), "another role": e.operator("mallory", "admin", "weir.admin"), "a machine": e.operator("machine_1", "bell.admin"),
 		} {
 			want := codes.PermissionDenied
-			if own := m.MethodName == "ListMyInbox" || m.MethodName == "MarkMyInboxRead"; own && who != "a machine" {
+			if own := slices.Contains([]string{"ListMyInbox", "MarkMyInboxRead", "GetMyNotices", "SetMyNotices"}, m.MethodName); own && who != "a machine" {
 				want = codes.OK // of one's own to-dos, such as a report to settle in lark.
 			}
 			if got := code(token, method); got != want {

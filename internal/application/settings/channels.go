@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/luminyra/bell/internal/application/audit"
+	"github.com/luminyra/bell/internal/application/operators"
 	"github.com/luminyra/bell/internal/domain/notify"
 	"github.com/luminyra/conf/stored"
 )
@@ -46,10 +47,22 @@ func (c SaveChannel) Validate() error {
 	return nil
 }
 
+// admits refuses a channel that the app of the operators may not have, as an
+// error matching notify.ErrInvalid: see package operators.
+func (s *Service) admits(app string, c notify.Channel) error {
+	if app != "" && app == s.ConsoleApp && !operators.Uses(c) {
+		return notify.Invalid("channel", "Operators sign in to this app. bell tells them of what waits for them by the inbox, email and push alone.")
+	}
+	return nil
+}
+
 type saveChannel struct{ s *Service }
 
 func (h saveChannel) Handle(ctx context.Context, c SaveChannel) (Configured, error) {
 	s := h.s
+	if err := s.admits(c.App, c.Channel); err != nil {
+		return Configured{}, err
+	}
 	if _, err := s.change(ctx, c.App); err != nil {
 		return Configured{}, err
 	}
@@ -111,6 +124,9 @@ func (s *Service) addVersion(ctx context.Context, c Channel, plain, secrets map[
 // AddChannel sets up a channel that the app does not have, with settings that
 // were checked, in the transaction of ctx.
 func (s *Service) AddChannel(ctx context.Context, app string, c notify.Channel, plain, secrets map[string]string, enabled bool) (Configured, error) {
+	if err := s.admits(app, c); err != nil {
+		return Configured{}, err
+	}
 	now := s.now()
 	revision, err := s.Store.SettingsRevision(ctx)
 	if err != nil {
@@ -161,6 +177,9 @@ func (s *Service) turn(ctx context.Context, c Configured, on bool) (Configured, 
 	action := audit.DisableChannel
 	if on {
 		action = audit.EnableChannel
+		if err := s.admits(c.App, c.Channel.Channel); err != nil {
+			return Configured{}, err
+		}
 		if err := s.usable(c.Version); err != nil {
 			return Configured{}, err
 		}

@@ -196,11 +196,11 @@ func registerAdapters(c *ioc.Container) {
 		return &catalog.Service{
 			Store:   c.Need[*persistence.Store](),
 			Builtin: c.Need[*templates.Set](),
-			Base:    c.Need[*live.Settings]().Base,
-			Layers:  []writ.Layer{otelwrit.Middleware(c.Need[*telemetry.Instruments]()), writ.Log(logger)},
-			Commit:  writ.Transaction(db),
-			Audit:   c.Need[*wake.Recorder](),
-			Logger:  logger,
+			Base:    c.Need[*live.Settings]().Base, ConsoleApp: c.Need[Config]().Console.App,
+			Layers: []writ.Layer{otelwrit.Middleware(c.Need[*telemetry.Instruments]()), writ.Log(logger)},
+			Commit: writ.Transaction(db),
+			Audit:  c.Need[*wake.Recorder](),
+			Logger: logger,
 		}, nil
 	})
 	c.Provide(func(c *ioc.Container) (*console.Service, error) {
@@ -225,12 +225,12 @@ func registerAdapters(c *ioc.Container) {
 			Senders:   c.Need[*channels.Senders](),
 			Templates: c.Need[*catalog.Service](),
 			Limits:    c.Need[*outbound.Limits](),
-			Reviewers: c.Need[Config]().reviewers(),
-			Apps:      c.Need[*live.Settings](),
-			Layers:    []writ.Layer{otelwrit.Middleware(c.Need[*telemetry.Instruments]()), writ.Log(logger, writ.RefusedWhen(notify.Moot))},
-			Commit:    c.Need[*outbound.Events]().Commit(db, c.Need[workOutbox]().Outbox, events),
-			Audit:     c.Need[*wake.Recorder](),
-			Logger:    logger,
+			Reviewers: c.Need[Config]().reviewers(), ConsoleApp: cfg.Console.App,
+			Apps:   c.Need[*live.Settings](),
+			Layers: []writ.Layer{otelwrit.Middleware(c.Need[*telemetry.Instruments]()), writ.Log(logger, writ.RefusedWhen(notify.Moot))},
+			Commit: c.Need[*outbound.Events]().Commit(db, c.Need[workOutbox]().Outbox, events),
+			Audit:  c.Need[*wake.Recorder](),
+			Logger: logger,
 		}, nil
 	})
 }

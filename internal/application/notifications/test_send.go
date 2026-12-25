@@ -69,6 +69,11 @@ func (s *Service) CheckTest(t Test) error {
 	if t.Channel != notify.Email && t.Channel != notify.SMS && !t.Channel.Chat() {
 		return notify.Invalid("channel", "Tests of a template go by email, SMS and the chat channels.")
 	}
+	if s.operators(t.App) {
+		// It has no templates of its own to test, and its channels are tested
+		// with fixed words.
+		return notify.Invalid("name", "Operators sign in to this app, which has bell's own templates alone.")
+	}
 	if err := CheckAddress(t.Channel, t.Address); err != nil {
 		return err
 	}

@@ -131,6 +131,9 @@ type sendNotification struct{ s *Service }
 
 func (h sendNotification) Handle(ctx context.Context, c SendNotification) (Sent, error) {
 	s, d := h.s, c.Draft
+	if !s.admits(notify.Notification{App: c.App, Recipient: d.Recipient, Template: d.Template, Data: d.Data, Thread: d.Thread}) {
+		return Sent{}, notify.Invalid("template", "Operators sign in to this app. bell tells them of what waits for them in the platform's services, and takes nothing else for them.")
+	}
 	if s.app(c.App).Unusable {
 		return Sent{}, notify.ErrAppUnusable
 	}

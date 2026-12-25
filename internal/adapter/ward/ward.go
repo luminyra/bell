@@ -71,8 +71,11 @@ func (c *Client) app(id string) (*wardsdk.App, error) {
 		return nil, nil
 	}
 	key, err := c.keys(id)
-	if err != nil || key == "" {
-		return nil, err
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", notifications.ErrWardKey, err)
+	}
+	if key == "" {
+		return nil, nil
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -93,11 +96,13 @@ func (c *Client) bound(ctx context.Context) (context.Context, context.CancelFunc
 }
 
 // answer marks an error of a call as notifications.ErrUnanswered, unless ward
-// answered with it.
+// answered with it, and as notifications.ErrWardKey when it refused the key.
 func answer(err error) error {
 	switch status.Code(err) {
 	case codes.Unavailable, codes.DeadlineExceeded, codes.ResourceExhausted, codes.Internal, codes.Unknown, codes.Aborted, codes.Canceled:
 		return fmt.Errorf("%w: %w", notifications.ErrUnanswered, err)
+	case codes.Unauthenticated, codes.PermissionDenied:
+		return fmt.Errorf("%w: %w", notifications.ErrWardKey, err)
 	}
 	return err
 }
@@ -207,7 +212,7 @@ func (c *Client) CredentialAdmins(ctx context.Context, app, organization string)
 
 // ManagesCredentials reports whether user is one of those whom
 // CredentialAdmins returns, or true for an app without a secret key, for
-// which ward cannot be asked.
+// which ward cannot be asked. A disabled user manages none.
 func (c *Client) ManagesCredentials(ctx context.Context, app, organization, user string) (bool, error) {
 	a, err := c.app(app)
 	if err != nil {
@@ -216,14 +221,9 @@ func (c *Client) ManagesCredentials(ctx context.Context, app, organization, user
 	if a == nil {
 		return true, nil
 	}
-	ctx, cancel := c.bound(ctx)
-	defer cancel()
-	access, err := a.Access.GetAccess(ctx, &accessv1.GetAccessRequest{UserId: user})
-	if status.Code(err) == codes.NotFound {
-		return false, nil
-	}
+	access, err := c.access(ctx, a, user)
 	if err != nil {
-		return false, answer(err)
+		return false, err
 	}
 	return !slices.Contains(access.GetRoles(), roleAgent) && slices.ContainsFunc(access.GetOrganizations(), func(m *accessv1.Membership) bool {
 		return m.GetOrganization().GetOrganizationId() == organization && slices.Contains(m.GetRoles(), roleCredentialAdmin)
@@ -263,7 +263,8 @@ func (c *Client) holders(ctx context.Context, a *wardsdk.App, roles []string, to
 }
 
 // HoldsRole reports whether user holds any of roles in app, or true for an app
-// without a secret key, for which ward cannot be asked.
+// without a secret key, for which ward cannot be asked. A disabled user holds
+// none.
 func (c *Client) HoldsRole(ctx context.Context, app, user string, roles []string) (bool, error) {
 	a, err := c.app(app)
 	if err != nil {
@@ -272,16 +273,31 @@ func (c *Client) HoldsRole(ctx context.Context, app, user string, roles []string
 	if a == nil {
 		return true, nil
 	}
-	ctx, cancel := c.bound(ctx)
-	defer cancel()
-	access, err := a.Access.GetAccess(ctx, &accessv1.GetAccessRequest{UserId: user})
-	if status.Code(err) == codes.NotFound {
-		return false, nil
-	}
+	access, err := c.access(ctx, a, user)
 	if err != nil {
-		return false, answer(err)
+		return false, err
 	}
 	return slices.ContainsFunc(access.GetRoles(), func(r string) bool { return slices.Contains(roles, r) }), nil
+}
+
+// access returns what user may do, which is nothing when ward does not have
+// them or has disabled them: ward keeps the roles of a disabled user, for when
+// they are enabled again, and says so to whoever asks.
+func (c *Client) access(ctx context.Context, a *wardsdk.App, user string) (*accessv1.Access, error) {
+	ctx, cancel := c.bound(ctx)
+	defer cancel()
+	u, err := a.Users.GetUser(ctx, &userv1.GetUserRequest{UserId: user})
+	if status.Code(err) == codes.NotFound || err == nil && u.GetDisabled() {
+		return &accessv1.Access{}, nil
+	}
+	if err != nil {
+		return nil, answer(err)
+	}
+	access, err := a.Access.GetAccess(ctx, &accessv1.GetAccessRequest{UserId: user})
+	if status.Code(err) == codes.NotFound {
+		return &accessv1.Access{}, nil
+	}
+	return access, answer(err)
 }
 
 func (c *Client) members(ctx context.Context, a *wardsdk.App, organization, token string) (*accessv1.ListMembersResponse, error) {

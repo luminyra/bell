@@ -2,6 +2,7 @@ package rpc
 
 import (
 	"context"
+	"sync"
 	"time"
 
 	adminv1 "github.com/luminyra/bell/api/gen/go/bell/admin/v1"
@@ -17,8 +18,8 @@ import (
 // The methods of AdminService about the apps, their keys and their channels.
 // None of them returns a secret, but for CreateAppKey the key that it made.
 
-func (s *Admin) view(a settings.App, name string) *adminv1.App {
-	out := &adminv1.App{AppId: a.ID, Name: name, DefaultLocale: a.DefaultLocale, Enabled: a.Enabled, Operators: a.ID == s.Settings.ConsoleApp}
+func (s *Admin) view(a settings.App, name string, refused bool) *adminv1.App {
+	out := &adminv1.App{AppId: a.ID, Name: name, DefaultLocale: a.DefaultLocale, Enabled: a.Enabled, Operators: a.ID == s.Settings.ConsoleApp, WardKeyRefused: refused}
 	if a.Problem != nil {
 		out.Problem, out.Stopped = console.Problem(a.Problem), a.DefaultLocale == ""
 	}
@@ -61,14 +62,18 @@ func (s *Admin) appSettings(ctx context.Context, a settings.App, err error) (*ad
 		return nil, err
 	}
 	a = s.inUse(a)
+	refused := s.Settings.WardKeyRefused(ctx, a)
 	out := &adminv1.AppSettings{
-		App: s.view(a, s.Settings.Names(ctx, a.ID)[a.ID]), Revision: a.Revision, WardKeyHint: a.WardKeyHint,
+		App: s.view(a, s.Settings.Names(ctx, a.ID)[a.ID], refused), Revision: a.Revision, WardKeyHint: a.WardKeyHint,
 		CreateTime: timestamp(a.CreateTime), UpdateTime: timestamp(a.UpdateTime),
 	}
 	if a.WardKey != "" {
 		if _, err := a.OpenWardKey(s.Settings.Secrets); err != nil {
 			out.WardKeyProblem = console.Problem(stored.ErrSealed)
 		}
+	}
+	if refused {
+		out.WardKeyProblem = "ward refuses this key: it was revoked, or is of another app. Until there is another, bell looks up none of the app's users, and what waits for an operator is not told. Set a new one."
 	}
 	for _, c := range a.Categories {
 		out.Categories = append(out.Categories, &adminv1.Category{Name: c.Name, Required: c.Required})
@@ -89,9 +94,15 @@ func (s *Admin) ListApps(ctx context.Context, _ *adminv1.ListAppsRequest) (*admi
 		ids[i] = a.ID
 	}
 	names := s.Settings.Names(ctx, ids...)
+	refused := make([]bool, len(apps))
+	var asking sync.WaitGroup
+	for i, a := range apps {
+		asking.Go(func() { refused[i] = s.Settings.WardKeyRefused(ctx, a) })
+	}
+	asking.Wait()
 	out := &adminv1.ListAppsResponse{}
-	for _, a := range apps {
-		out.Apps = append(out.Apps, s.view(s.inUse(a), names[a.ID]))
+	for i, a := range apps {
+		out.Apps = append(out.Apps, s.view(s.inUse(a), names[a.ID], refused[i]))
 	}
 	return out, nil
 }

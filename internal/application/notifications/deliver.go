@@ -21,7 +21,8 @@ import (
 // that is gone or ended already is left alone. When ward does not answer, the
 // delivery of a notification that expires is put off with [Postpone], and
 // counts no attempt; and so is any delivery while the settings of its channel
-// cannot be used, for up to [MaxWait].
+// cannot be used, for up to [MaxWait]. What asks one of the Reviewers for
+// something waits without end.
 type DeliverNotification struct{ ID string }
 
 type deliverNotification struct{ s *Service }
@@ -83,6 +84,9 @@ func (h deliverNotification) attempt(ctx context.Context, n notify.Notification,
 	if !app.has(d.Channel) {
 		// It was turned off, or the app was, since the delivery was planned.
 		return finish(notify.Skipped, notify.ReasonNotConfigured, "")
+	}
+	if !s.lets(n, d.Channel) {
+		return finish(notify.Skipped, notify.ReasonNotAllowed, "")
 	}
 	// Quiet hours, or attempts that failed, may have held it back while its
 	// recipient lost the right to see it.

@@ -158,8 +158,7 @@ var (
 	// as spam, url, the page in its console, which may be empty, and report, its
 	// ID.
 	//
-	// LarkReport tells of messages that a member reported; data messages is how
-	// many.
+	// LarkReport tells of messages that a member reported.
 	LarkReport = reports("lark.report.created")
 	// MurmurPostReport and MurmurCommentReport tell of the first report of a
 	// post, and of a comment.

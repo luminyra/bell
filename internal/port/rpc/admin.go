@@ -65,6 +65,28 @@ func (s *Admin) MarkMyInboxRead(ctx context.Context, r *adminv1.MarkMyInboxReadR
 	return &adminv1.MarkMyInboxReadResponse{UnreadCount: n}, nil
 }
 
+func (s *Admin) GetMyNotices(ctx context.Context, _ *adminv1.GetMyNoticesRequest) (*adminv1.MyNotices, error) {
+	n, err := s.Notifications.Notices(ctx, s.self(ctx))
+	return s.notices(n), err
+}
+
+func (s *Admin) SetMyNotices(ctx context.Context, r *adminv1.SetMyNoticesRequest) (*adminv1.MyNotices, error) {
+	n, err := s.Notifications.SetNotices(ctx, s.self(ctx), notifications.Notices{Email: r.GetEmail(), Push: r.GetPush()})
+	return s.notices(n), err
+}
+
+func (s *Admin) notices(n notifications.Notices) *adminv1.MyNotices {
+	out := &adminv1.MyNotices{Email: n.Email, Push: n.Push}
+	app, _ := s.Notifications.Apps.App(s.Settings.ConsoleApp)
+	if app.Email {
+		out.Channels = append(out.Channels, channels[notify.Email])
+	}
+	if app.Push {
+		out.Channels = append(out.Channels, channels[notify.Push])
+	}
+	return out
+}
+
 func (s *Admin) GetOverview(ctx context.Context, r *adminv1.GetOverviewRequest) (*adminv1.Overview, error) {
 	o, err := s.Console.Overview(ctx, r.GetAppId(), int(r.GetHours()))
 	if err != nil {

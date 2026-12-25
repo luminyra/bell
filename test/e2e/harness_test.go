@@ -378,7 +378,7 @@ func startOn(t testing.TB, nats *natsServer, more string) *env {
 		push: &pusher{recorder: newRecorder[pushed](), statuses: map[string]beam.Status{}},
 		hook: &receiver{}, textKey: hail.NewSecret(), log: &logBuffer{},
 	}
-	e.http = startWardHTTP(t, ring.Handler(time.Minute))
+	e.http = startWardHTTP(t, ring.Handler(time.Minute), e.ward)
 	e.chat = startChat(t)
 	hookSecret := hail.NewSecret()
 	handler, err := bellsdk.Webhook{
@@ -626,9 +626,10 @@ func (e *env) run(path string) {
 	})
 }
 
-// opened puts the fakes in the place of the providers of the app.
+// opened puts the fakes in the place of the providers of the app and of the
+// console's.
 func (e *env) opened(app string, c notify.Channel, o *providers.Opened) {
-	if app != appID {
+	if app != appID && app != console {
 		return
 	}
 	switch c {
@@ -643,7 +644,7 @@ func (e *env) opened(app string, c notify.Channel, o *providers.Opened) {
 
 // startWardHTTP is what ward serves over HTTP: its keys, the names of its
 // apps, and its users, none of whom there is, to who has a key of an app.
-func startWardHTTP(t testing.TB, keys http.Handler) *httptest.Server {
+func startWardHTTP(t testing.TB, keys http.Handler, fake *wardtest.Server) *httptest.Server {
 	t.Helper()
 	names := map[string]string{appID: "Shop", "blog": "Blog", "forum": "Forum", console: "Bell"}
 	mux := http.NewServeMux()
@@ -666,7 +667,7 @@ func startWardHTTP(t testing.TB, keys http.Handler) *httptest.Server {
 	// rk_<app> only reads, and ward would say of rk_full_<app> that it does not.
 	mux.HandleFunc("GET /v1/access/key", func(w http.ResponseWriter, r *http.Request) {
 		app, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer rk_")
-		if !ok {
+		if !ok || fake.Revoked("rk_"+app) {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}

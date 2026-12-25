@@ -351,9 +351,11 @@ enabled = true
 ```
 
 - **Who is told.** The users of `console.app` who hold one of `roles` there: lark, murmur and bell must name the same `console.app`, as [bridge](https://github.com/luminyra/bridge) asks. Those who may only look are not told, as they cannot settle anything. Each is told once of a report, whatever roles and apps they have, and once of everything that waits for the same post.
-- **Set it up** by adding the console's app in the console, with a read-only key of it from ward; see [below](#the-app-of-the-console). Its inbox works at once. Set up its email or push to have those too. Until then, and while nobody has a role or ward does not answer, reports wait, and the log says why.
-- **What a notice says**: the app, the kind of report and a link, if `url` is set. Never what was reported, by whom, or who wrote it: that is on lark's or murmur's page, which records who looks. The data are `app`, `kind`, `report`, `url` and, from lark, `messages`, how many.
-- **Without end.** A to-do stays until the report is settled, also past `retention`. Then nothing more of it is sent, and the words change to `lark.todo.<outcome>` or `murmur.todo.<outcome>`. Every `coffer.check_every` it closes as `withdrawn` for those who hold none of the roles any more. Before each delivery bell asks ward again.
+- **Set it up** by adding the console's app in the console, with a read-only key of it from ward; see [below](#the-app-of-the-console). Its inbox works at once. Set up its email or push to have those too. Until then, and while nobody has a role, ward does not answer or ward refuses the key, such as one that was revoked, reports wait without end, and the log says why. Of a refused key the console says so too, on the overview and the app's settings; once it has another, everything that waited is told.
+- **What a notice says**: the app, the kind of report and a link, if `url` is set. Never what was reported, by whom, or who wrote it: that is on lark's or murmur's page, which records who looks. The data are `app`, `kind`, `report`, its ID, and `url`, and bell refuses a notice with any other.
+- **Without end.** A to-do stays until the report is settled, also past `retention`. Then nothing more of it is sent, and the words change to `lark.todo.<outcome>` or `murmur.todo.<outcome>`. Every `coffer.check_every` it closes as `withdrawn` for those who hold none of the roles any more, or whom ward has disabled. Before each delivery bell asks ward again.
+- **Who gets the role later** is told of what is reported from then on, not of the reports that are open already. A to-do that closed as `withdrawn` stays closed when its user has the role again, or is enabled again. Both find the open reports in lark's and murmur's own consoles, which have all of them.
+- **What can be turned off.** Under *To-dos* each operator turns off the email and the push about reports for themselves, by `PUT /v1/admin/inbox/notices`. The to-do itself cannot be turned off.
 
 ### The app of the console
 
@@ -364,6 +366,18 @@ bell did not serve `console.app` before, and serves it in this way alone, becaus
 - **It has no keys.** bell makes none for it and takes none that the database has. Only the platform's services tell its users something, by their events.
 - **Its key at ward only reads.** bell asks ward what a key is before it saves it, and refuses one that does more. A full key that is in the database from before is not used. Whoever got into bell could read the operators' addresses, and make nobody one.
 - **`InboxService` does not know it.** Tokens of operators work in `AdminService` alone.
+
+An admin of bell is not an operator of everything, and yet chooses the servers that the channels of this app send to. **Whoever sets up a channel can read what goes through it.** A sign-in code that ward texted by way of such a channel would let them sign in as somebody else. So bell sends nothing for the app but what is on a list, [internal/application/operators](internal/application/operators/operators.go), and refuses all else, wherever it comes from:
+
+| | Allowed | Everything else, such as |
+|---|---|---|
+| Notices | `lark.report.created`, `murmur.report.post`, `murmur.report.comment`, each from its own service, and the inbox test `bell.test` | ward's texts, till's and coffer's notices, what a backend sends, a source that is new and not on the list |
+| Data | `app`, `kind`, `report`, `url` | Any other value |
+| Recipient | A user of the app | An address, a phone number or a group that somebody names |
+| Channels | Inbox, email, push | SMS, webhook, WeCom, DingTalk, Feishu, WeChat: they cannot be set up, tested or turned on, and one that the database has is not used |
+| Words | bell's own templates | Templates of the app, which could lead operators to another page |
+
+The mail server that a bell admin sets up therefore sees which app something was reported in, the kind of report, its ID, the link, and the operators' addresses. It sees no codes: ward sends its own mail, by its own SMTP server. With ward's `sms.url` pointed at bell, bell drops a text to a user of `console.app` and logs a warning, so operators cannot sign in by text message: let them use a password, a passkey or an authenticator app.
 
 Other apps may have a read-only key too, and it is enough for all that bell does but one thing: a push token that a push service no longer takes is then not unregistered at ward, and stays until its session ends.
 

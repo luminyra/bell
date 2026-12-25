@@ -163,8 +163,13 @@ type Templates interface {
 // busy, and will answer later.
 var ErrUnanswered = errors.New("ward did not answer")
 
+// ErrWardKey says that bell cannot ask ward about an app's users until an
+// operator sets another key: ward refuses the one it has, such as one that was
+// revoked, or the stored one cannot be used.
+var ErrWardKey = errors.New("ward takes no key that bell has of the app")
+
 // Directory looks users up in ward. An error matches ErrUnanswered when it was
-// ward that gave no answer.
+// ward that gave no answer, and ErrWardKey when the app's key is to blame.
 type Directory interface {
 	Contact(ctx context.Context, app, user string) (Contact, error)
 	// WeChatOpenID returns the openid of user for the Official Account whose
@@ -181,7 +186,7 @@ type Directory interface {
 
 // Senders send on each channel but the inbox. Their errors match ErrRefused
 // for a notification the channel will never take, and ErrNoDevices for a
-// user without a device to push to, and ErrUnanswered as those of Directory do;
+// user without a device to push to, and ErrUnanswered and ErrWardKey as those of Directory do;
 // any other error is tried again.
 type Senders interface {
 	Email(ctx context.Context, app, to string, c templates.Content, id string) error

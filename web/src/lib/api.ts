@@ -118,9 +118,19 @@ export interface App {
   // is sent because of that.
   problem?: string;
   stopped?: boolean;
-  // operators says that operators sign in to it. It has no keys, and its key at
-  // ward only reads.
+  // operators says that operators sign in to it. It has no keys and no templates
+  // of its own, and its key at ward only reads.
   operators?: boolean;
+  // wardKeyRefused says that ward takes its key no longer.
+  wardKeyRefused?: boolean;
+}
+
+// MyNotices are the ways besides this list by which the operator is told of what
+// waits, and which of them bell has turned on.
+export interface MyNotices {
+  email?: boolean;
+  push?: boolean;
+  channels?: Channel[];
 }
 
 // InboxItem is what waits for the operator, or what they were told of.

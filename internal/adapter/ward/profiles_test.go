@@ -107,3 +107,36 @@ func TestCheckKeyThatOnlyReads(t *testing.T) {
 		}
 	}
 }
+
+// Ward is asked once a minute whether it still takes a key, and only its word
+// counts against one.
+func TestRefuses(t *testing.T) {
+	asked, code := 0, http.StatusOK
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		asked++
+		w.WriteHeader(code)
+		_, _ = io.WriteString(w, `{"appId":"shop","readOnly":true}`)
+	}))
+	defer s.Close()
+	now := time.Now()
+	p := &ward.Profiles{URL: s.URL, Now: func() time.Time { return now }}
+	for _, x := range []struct {
+		code int
+		want bool
+	}{{http.StatusOK, false}, {http.StatusUnauthorized, true}, {http.StatusBadGateway, false}, {http.StatusUnauthorized, true}} {
+		code = x.code
+		now = now.Add(2 * time.Minute)
+		before := asked
+		if got := p.Refuses(t.Context(), "shop", "rk_mine"); got != x.want {
+			t.Errorf("%d: refused %v", x.code, got)
+		}
+		first := asked
+		if got := p.Refuses(t.Context(), "shop", "rk_mine"); got != x.want || asked != first || first == before {
+			t.Errorf("%d again: refused %v, asked %d times", x.code, got, asked-before)
+		}
+	}
+	code = http.StatusOK
+	if p.Refuses(t.Context(), "shop", "rk_next") {
+		t.Error("another key is judged by the one before")
+	}
+}

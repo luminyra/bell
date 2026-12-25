@@ -169,6 +169,33 @@ describe("what waits for an operator", { concurrency: 3 }, () => {
     await close();
   });
 
+  test("is told by email and push only as they choose", async () => {
+    const { page, problems, close } = await open("todos");
+    const [email, push] = [page.getByRole("switch", { name: "Email" }), page.getByRole("switch", { name: "Push" })];
+    await email.waitFor();
+    assert.deepEqual([await email.isChecked(), await push.isChecked()], [true, true]);
+    const [sent] = await Promise.all([page.waitForRequest((r) => r.method() === "PUT" && r.url().endsWith("/inbox/notices")), email.click()]);
+    assert.deepEqual(sent.postDataJSON(), { email: false, push: true });
+    await page.waitForFunction(() => document.querySelector("[role=switch]")?.getAttribute("aria-checked") === "false");
+    assert.deepEqual(await audit(page), []);
+    assert.deepEqual(problems, []);
+    await close();
+  });
+
+  test("the overview says that ward refuses a key, and where to set another", async () => {
+    const { page, close } = await open("");
+    await page.getByText("ward refuses the key of Luminyra 控制台").waitFor();
+    await page.getByText("Reports wait and nobody is told of them").waitFor();
+    await close();
+  });
+
+  test("and the words they are told in cannot be changed", async () => {
+    const { page, close } = await open("apps/77617264-0000-8000-8000-636f6e736f6c/templates");
+    await page.getByText("bell words what it tells them").first().waitFor();
+    assert.equal(await page.getByRole("button", { name: "New template" }).count(), 0);
+    await close();
+  });
+
   test("is there for someone without a role in bell, and nothing else is", async () => {
     const { page, problems, close } = await open("", {}, "guest");
     await page.getByRole("heading", { level: 1, name: "To-dos" }).waitFor();

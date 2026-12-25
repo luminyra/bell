@@ -6,9 +6,11 @@
 // services share, and those with a role that settles reports are told: each of
 // them once, whichever apps they operate. A report waits for them without end.
 //
-// A notice says in which app something was reported, as what, and where to look
-// at it. It never holds what was reported, or by whom, or who wrote it: that is
-// on the service's page, which records who looks at it.
+// A notice says in which app something was reported, as what, under which ID, and
+// where to look at it. It never holds what was reported, or by whom, or who wrote
+// it: that is on the service's page, which records who looks at it. Package
+// operators lets through no value but these, since the mail server that bell's
+// admins chose reads them too.
 package reports
 
 import (
@@ -17,7 +19,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"maps"
 	"net/url"
 	"strconv"
 	"strings"
@@ -78,7 +79,6 @@ type Notices struct {
 type report struct {
 	app, id, kind string
 	template      templates.Template
-	data          map[string]string
 }
 
 // thread names what waits for an operator. It never comes back once it is
@@ -105,9 +105,7 @@ func (n *Notices) lark(ctx context.Context, id string, body []byte) error {
 		return err
 	}
 	d := m.Data
-	report := report{
-		app: d.AppID, kind: d.Kind, template: templates.LarkReport, data: map[string]string{"messages": strconv.Itoa(d.MessageCount)},
-	}
+	report := report{app: d.AppID, kind: d.Kind, template: templates.LarkReport}
 	if d.ReportID != 0 {
 		report.id = strconv.FormatInt(d.ReportID, 10)
 	}
@@ -168,17 +166,16 @@ func (n *Notices) opened(ctx context.Context, event string, r report) error {
 	}
 	users, known, err := n.Reviewers.RoleHolders(ctx, n.App, n.Roles)
 	switch {
-	case errors.Is(err, notifications.ErrUnanswered):
-		return n.wait(ctx, log, "ward does not say who may settle it", err)
+	case errors.Is(err, notifications.ErrWardKey):
+		return n.wait(ctx, log, "ward refuses the key of the console's app, or it cannot be used; set another in bell's console", err)
 	case err != nil:
-		return fmt.Errorf("who may settle a report: %w", err)
+		return n.wait(ctx, log, "ward does not say who may settle it", err)
 	case !known:
 		return n.wait(ctx, log, "the console's app has no ward key to find out who may settle it; set one in bell's console", nil)
 	case len(users) == 0:
 		return n.wait(ctx, log, "nobody has a role that settles it", nil)
 	}
 	data := map[string]string{"app": cmp.Or(n.Names(ctx, r.app)[r.app], r.app), "kind": r.kind, "report": r.id, "url": Link(n.URL, r.app, r.id)}
-	maps.Copy(data, r.data)
 	for _, user := range users {
 		_, _, err := n.Service.Send(ctx, n.App, notifications.Draft{
 			// One for all reports of the same thing: the key is of what waits,

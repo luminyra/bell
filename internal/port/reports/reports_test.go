@@ -84,7 +84,8 @@ func TestOpened(t *testing.T) {
 		"no key":          {body: created, waits: true},
 		"not served":      {bell: bell{off: true, users: []string{"a"}, known: true}, body: created, waits: true},
 		"no answer":       {bell: bell{known: true, err: notifications.ErrUnanswered}, body: created, waits: true, err: notifications.ErrUnanswered},
-		"ward refuses":    {bell: bell{known: true, err: down}, body: created, err: down},
+		"key refused":     {bell: bell{known: true, err: notifications.ErrWardKey}, body: created, waits: true, err: notifications.ErrWardKey},
+		"ward refuses":    {bell: bell{known: true, err: down}, body: created, waits: true, err: down},
 		"settled already": {bell: bell{users: []string{"a", "b"}, known: true, fails: notify.ErrThreadClosed}, body: created, sent: 2},
 		"not wordable":    {bell: bell{users: []string{"a"}, known: true, fails: notify.Invalid("x", "x")}, body: created, sent: 1},
 		"database down":   {bell: bell{users: []string{"a", "b"}, known: true, fails: down}, body: created, sent: 1, err: down},
@@ -112,7 +113,7 @@ func TestWhatIsTold(t *testing.T) {
 	}
 	d := b.sent[0]
 	if d.Template != "lark.report.created" || d.Thread.Key != "lark:7" || !d.ExpireTime.IsZero() || d.IdempotencyKey != "lark:7:a" ||
-		d.Data["app"] != "Shop" || d.Data["messages"] != "2" || d.Data["url"] != "https://c.example/shop/7" || d.Data["kind"] != "spam" || len(d.Data) != 5 {
+		d.Data["app"] != "Shop" || d.Data["url"] != "https://c.example/shop/7" || d.Data["kind"] != "spam" || len(d.Data) != 4 {
 		t.Errorf("%+v", d)
 	}
 	post, comment := b.sent[1], b.sent[2]

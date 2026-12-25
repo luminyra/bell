@@ -157,11 +157,17 @@ function Pending({ app, hours }: { app: string; hours: number }) {
   const accepted = int(q.data?.accepted);
   const unplanned = int(q.data?.unplanned);
   const apps = useApps().data ?? [];
+  const refused = apps.filter((a) => a.wardKeyRefused && (!app || a.appId === app));
   const only = app || (apps.length === 1 ? apps[0].appId : "");
   const see = (state: "FAILED" | "ACCEPTED") => only && <Link to="/apps/$app/notifications" params={{ app: only }} search={{ state }} className={moreLink}>{t("flow.see")}</Link>;
   return (
-    <Todos title={t("overview.todo")} count={emailless.length + Number(accepted > 0) + Number(unplanned > 0)} done={t("overview.todoNone")} loading={q.isPending} error={null}>
+    <Todos title={t("overview.todo")} count={refused.length + emailless.length + Number(accepted > 0) + Number(unplanned > 0)} done={t("overview.todoNone")} loading={q.isPending} error={null}>
       {unplanned > 0 && <Todo tone="bad" title={t("overview.unplannedTitle", { count: unplanned })} action={see("FAILED")}>{t("overview.unplanned")}</Todo>}
+      {refused.map((a) => (
+        <Todo key={a.appId} tone="bad" title={t("overview.wardKeyTitle", { name: a.name })} action={<Link to="/apps/$app/settings" params={{ app: a.appId }} className={moreLink}>{t("channels.appSettings")}</Link>}>
+          {t(a.operators ? "overview.wardKeyOperators" : "overview.wardKey")}
+        </Todo>
+      ))}
       {emailless.map((a) => (
         <Todo key={a.appId} icon={<Mail />} title={t("channels.email.title")} action={<Link to="/apps/$app/channels" params={{ app: a.appId }} className={moreLink}>{t("flow.setUp")}</Link>}>
           {t("overview.emailless", { name: a.name })}

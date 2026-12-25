@@ -212,6 +212,9 @@ type Ward interface {
 	// CheckKey reports whether key is one of app's secret keys, and whether
 	// ward says that it only reads.
 	CheckKey(ctx context.Context, app, key string) (ok, readOnly bool, err error)
+	// Refuses reports whether ward takes key no longer for one of app's, as of
+	// about a minute ago. It is false when ward does not say.
+	Refuses(ctx context.Context, app, key string) bool
 }
 
 // Service is the use cases.
@@ -226,7 +229,7 @@ type Service struct {
 	NoWardKeys bool
 	// ConsoleApp is the app that operators sign in to. bell tells its users of
 	// what waits for them in the platform's services, and serves it in no other
-	// way, since whoever is its backend can make its users operators: it has no
+	// way (see package operators), since whoever is its backend can make its users operators: it has no
 	// keys of bell's, so that no backend sends for it, and its key at ward only
 	// reads, so that whoever gets into bell makes nobody an operator.
 	ConsoleApp string

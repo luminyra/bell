@@ -14,6 +14,8 @@ import { api, type InboxItem } from "@/lib/api";
 import { todosQuery, usePages } from "@/lib/queries";
 import { linkOf, todoState } from "@/lib/todo";
 
+import { Notices } from "./notices";
+
 const tones: Record<string, Tone> = { approved: "ok", upheld: "ok", denied: "bad", expired: "warn" };
 
 // TodoList is the operator's items, the newest first. One that was settled, by
@@ -40,6 +42,7 @@ export function TodoList() {
         {unread.length > 0 && <Button size="sm" variant="outline" disabled={read.isPending} onClick={() => read.mutate(unread)}><Check />{t("todos.readAll")}</Button>}
         {cursor.hasMore && <Button size="sm" variant="ghost" disabled={cursor.loading} onClick={() => void cursor.load()}>{t("todos.more")}</Button>}
       </div>
+      <Notices />
     </div>
   );
 }

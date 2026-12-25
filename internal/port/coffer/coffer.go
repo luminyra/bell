@@ -135,7 +135,7 @@ func (n *Notices) approvers(ctx context.Context, log *slog.Logger, d event.Appro
 	if d.OrganizationID != "" {
 		admins, known, err := n.Approvers.CredentialAdmins(ctx, d.AppID, d.OrganizationID)
 		switch {
-		case errors.Is(err, notifications.ErrUnanswered):
+		case errors.Is(err, notifications.ErrUnanswered), errors.Is(err, notifications.ErrWardKey):
 			// It comes again until the request expires: what matches
 			// ErrRejected does not count towards maxAttempts.
 			log.WarnContext(ctx, "coffer event waits: ward does not say who may approve", slog.Any("error", err))

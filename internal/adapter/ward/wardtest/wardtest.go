@@ -59,6 +59,7 @@ type Server struct {
 	members      map[string][]Member // "<app>/<organization>"
 	unregistered []string
 	broken       bool
+	revoked      map[string]bool // by secret key
 }
 
 // Start serves until the test ends, to callers with keys, by secret key the
@@ -107,6 +108,23 @@ func (s *Server) Break(broken bool) {
 	s.broken = broken
 }
 
+// Revoke has key refused from now on, or taken again.
+func (s *Server) Revoke(key string, revoked bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.revoked == nil {
+		s.revoked = map[string]bool{}
+	}
+	s.revoked[key] = revoked
+}
+
+// Revoked reports whether key is refused.
+func (s *Server) Revoked(key string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.revoked[key]
+}
+
 // Unregistered returns the tokens unregistered, as "<app>/<provider>:<token>".
 func (s *Server) Unregistered() []string {
 	s.mu.Lock()
@@ -121,7 +139,7 @@ func (s *Server) app(ctx context.Context) (string, error) {
 	md, _ := metadata.FromIncomingContext(ctx)
 	for _, v := range md.Get("authorization") {
 		for key, app := range s.keys {
-			if v == "Bearer "+key {
+			if v == "Bearer "+key && !s.revoked[key] {
 				return app, nil
 			}
 		}

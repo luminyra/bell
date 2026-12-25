@@ -106,7 +106,7 @@ func TestDefinitions(t *testing.T) {
 		}
 		configured, _ := s.Template(name)
 		data := map[string]string{}
-		for _, k := range []string{"order", "app", "code", "minutes", "amount", "currency", "description", "payment", "plan", "url", "next_attempt", "trial_end", "action", "credential", "expires", "kind", "messages"} {
+		for _, k := range []string{"order", "app", "code", "minutes", "amount", "currency", "description", "payment", "plan", "url", "next_attempt", "trial_end", "action", "credential", "expires", "kind"} {
 			data[k] = "<" + k + ">"
 		}
 		for _, c := range r.Reachable(r.Template) {

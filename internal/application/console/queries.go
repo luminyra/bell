@@ -3,9 +3,11 @@ package console
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/luminyra/bell/internal/application/notifications"
+	"github.com/luminyra/bell/internal/application/operators"
 	"github.com/luminyra/bell/internal/application/settings"
 	"github.com/luminyra/bell/internal/domain/notify"
 	"github.com/luminyra/conf/stored"
@@ -75,8 +77,14 @@ func (s *Service) channels(ctx context.Context, q ListChannels) ([]ChannelStatus
 	if err != nil {
 		return nil, err
 	}
-	out := make([]ChannelStatus, len(notify.Channels))
-	for i, c := range notify.Channels {
+	out := make([]ChannelStatus, 0, len(notify.Channels))
+	for _, c := range notify.Channels {
+		// The app of the operators has no others to set up. One that the
+		// database has all the same is shown, to be deleted.
+		barred := app.ID == s.Settings.ConsoleApp && !operators.Uses(c)
+		if barred && !slices.ContainsFunc(configured, func(have settings.Configured) bool { return have.Channel.Channel == c }) {
+			continue
+		}
 		x := ChannelStatus{Channel: c, Stats: stats[c]}
 		for _, l := range app.Limits {
 			if l.Channel == c {
@@ -96,8 +104,11 @@ func (s *Service) channels(ctx context.Context, q ListChannels) ([]ChannelStatus
 			if x.InUse, problem = s.Problem(have); problem != nil {
 				x.Problem = Problem(problem)
 			}
+			if barred {
+				x.Problem = "Operators sign in to this app, so bell does not use this channel. Delete it."
+			}
 		}
-		out[i] = x
+		out = append(out, x)
 	}
 	return out, nil
 }
