@@ -10,17 +10,17 @@ require (
 	github.com/luminyra/bell/sdk v0.4.1-0.20261225143521-c70ccf318b2c
 	github.com/luminyra/cask v0.8.0
 	github.com/luminyra/cask/casktest v0.1.0
-	github.com/luminyra/codec v0.7.0
+	github.com/luminyra/codec v0.7.1-0.20261225164310-46bae9676e8c
 	github.com/luminyra/coffer/event v0.0.0-20261225163134-6b9c2ff001a1
 	github.com/luminyra/coffer/sdk v0.2.4-0.20261225163134-6b9c2ff001a1
 	github.com/luminyra/coin v0.1.0
-	github.com/luminyra/conf v0.6.0
+	github.com/luminyra/conf v0.6.1-0.20261225162657-6da6f5c34564
 	github.com/luminyra/conf/consul v0.6.0
 	github.com/luminyra/dial v0.1.0
 	github.com/luminyra/disc v0.6.0
 	github.com/luminyra/disc/consul v0.6.0
 	github.com/luminyra/dove v0.6.0
-	github.com/luminyra/dove/nats v0.9.1-0.20261225162639-6fc54e060407
+	github.com/luminyra/dove/nats v0.9.1-0.20261225164031-edb349e68197
 	github.com/luminyra/dove/outbox v0.6.0
 	github.com/luminyra/dove/smtp v0.3.3
 	github.com/luminyra/errs v0.2.0

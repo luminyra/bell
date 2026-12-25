@@ -70,6 +70,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The console takes over a language and a scheme from its address only when they come with the answer to its own sign-in.
 - What the console says about a sign-in at ward that failed is in the language of the page.
 
+### Security
+
+- An error about the configuration no longer quotes a value that is malformed or lacks its quotation marks, which may be a secret, and one about `nats.url` does not quote the address, which may hold a password.
+
 ## [0.11.0] - 2026-12-23
 
 Released as `v0.11.0`. The schema is unchanged. Deploy the console again.
