@@ -4,7 +4,7 @@ import { outlivesSession } from "@luminyra/console/lib/cache";
 import { callback } from "@luminyra/console/lib/ward";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { type Session, SessionContext } from "@/context/session";
@@ -15,6 +15,8 @@ import { appsQuery } from "@/lib/queries";
 import { qk } from "@/lib/query-keys";
 import { ward } from "@/lib/ward";
 import { router } from "@/router";
+
+const TodosAlone = lazy(() => import("@/features/todos/alone").then((m) => ({ default: m.TodosAlone })));
 
 // expire ends a session that ward no longer accepts; App sets it while
 // someone is signed in.
@@ -114,7 +116,14 @@ export function App() {
 
   if (config.isPending || back.isLoading || (back.isSuccess && session === "" && ward.signedIn())) return <Booting />;
   if (config.isError) return <ErrorAlert error={config.error} className="mx-auto mt-24 max-w-md" />;
-  if (me.error instanceof ApiError && me.error.status === 403) return <NoAccess message={t("noAccess.description")} onSignOut={() => void signOut()} />;
+  if (me.error instanceof ApiError && me.error.status === 403) {
+    // They may still have something to do in another service.
+    return (
+      <Suspense fallback={<Booting />}>
+        <TodosAlone onSignOut={() => void signOut()} none={<NoAccess message={t("noAccess.description")} onSignOut={() => void signOut()} />} />
+      </Suspense>
+    );
+  }
   // Without console.app in its configuration, bell has no admin API.
   if (me.error instanceof ApiError && me.error.status === 404) return <NoAccess message={t("login.off")} onSignOut={() => void signOut()} />;
   if (leaving) return <Leaving />;

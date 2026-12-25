@@ -66,6 +66,9 @@ func (h createKey) Handle(ctx context.Context, c CreateKey) (NewKey, error) {
 
 // AddKey stores what is kept of a key, in the transaction of ctx.
 func (s *Service) AddKey(ctx context.Context, app, name, secret string, admin bool) (Key, error) {
+	if app == s.ConsoleApp {
+		return Key{}, notify.Invalid("app_id", "Operators sign in to this app. Only the platform's own services tell them something through bell, by their events, so it has no keys.")
+	}
 	keys, err := s.Store.Keys(ctx, app)
 	if err != nil {
 		return Key{}, err

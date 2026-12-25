@@ -151,7 +151,40 @@ var (
 	CofferTodoSuperseded = settled("coffer.todo.superseded")
 	CofferTodoCanceled   = settled("coffer.todo.canceled")
 	CofferTodoWithdrawn  = settled("coffer.todo.withdrawn")
+
+	// The notices of reports that users made in lark and murmur, to those who
+	// operate them, in the reports category, by mail, push and the inbox: data
+	// app, what ward calls the app, kind, one of the service's configuration such
+	// as spam, url, the page in its console, which may be empty, and report, its
+	// ID.
+	//
+	// LarkReport tells of messages that a member reported; data messages is how
+	// many.
+	LarkReport = reports("lark.report.created")
+	// MurmurPostReport and MurmurCommentReport tell of the first report of a
+	// post, and of a comment.
+	MurmurPostReport    = reports("murmur.report.post")
+	MurmurCommentReport = reports("murmur.report.comment")
+	// Reports is the category of these templates. Operators may opt out.
+	Reports = Category{Name: "reports"}
+
+	// The words that an inbox item of a report takes once it is settled.
+	LarkTodoDismissed   = reported("lark.todo.dismissed")
+	LarkTodoUpheld      = reported("lark.todo.upheld")
+	LarkTodoWithdrawn   = reported("lark.todo.withdrawn")
+	MurmurTodoDismissed = reported("murmur.todo.dismissed")
+	MurmurTodoUpheld    = reported("murmur.todo.upheld")
+	MurmurTodoCanceled  = reported("murmur.todo.canceled")
+	MurmurTodoWithdrawn = reported("murmur.todo.withdrawn")
 )
+
+func reports(name string) Template {
+	return Template{Name: name, Category: Reports.Name, Channels: []notify.Channel{notify.Email, notify.Push, notify.Inbox}}
+}
+
+func reported(name string) Template {
+	return Template{Name: name, Category: Reports.Name, Channels: []notify.Channel{notify.Inbox}}
+}
 
 func approvals(name string) Template {
 	return Template{Name: name, Category: Approvals.Name, Channels: []notify.Channel{notify.Email, notify.Push, notify.Inbox}}
@@ -172,6 +205,8 @@ func builtins() map[string]Template {
 		ChannelTest, WardCode, WardNotice, TillReceipt, TillRefund, TillPaymentFailed, TillTrialEnding, TillCanceled,
 		CofferRequested, CofferApproved, CofferDenied, CofferExpired, CofferUnused,
 		CofferTodoApproved, CofferTodoDenied, CofferTodoExpired, CofferTodoSuperseded, CofferTodoCanceled, CofferTodoWithdrawn,
+		LarkReport, LarkTodoDismissed, LarkTodoUpheld, LarkTodoWithdrawn,
+		MurmurPostReport, MurmurCommentReport, MurmurTodoDismissed, MurmurTodoUpheld, MurmurTodoCanceled, MurmurTodoWithdrawn,
 	} {
 		out[t.Name] = t
 	}
@@ -256,7 +291,7 @@ func Load(opts Options, sources ...fs.FS) (*Set, error) {
 		bundle:     bundle,
 		keys:       index,
 		templates:  builtins(),
-		categories: map[string]Category{Security.Name: Security, Billing.Name: Billing, Approvals.Name: Approvals},
+		categories: map[string]Category{Security.Name: Security, Billing.Name: Billing, Approvals.Name: Approvals, Reports.Name: Reports},
 	}
 	for _, c := range opts.Categories {
 		s.categories[c.Name] = c

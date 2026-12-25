@@ -78,7 +78,7 @@ func (p *posts) has(text string) bool {
 func TestApps(t *testing.T) {
 	e := start(t)
 	do := e.as(t)
-	for body, want := range map[string]int{"": 400, "a/b": 400, "nobody": 400, console: 400, "shop": 409} {
+	for body, want := range map[string]int{"": 400, "a/b": 400, "nobody": 400, "shop": 409} {
 		do("POST", appsPath, map[string]any{"appId": body}, nil, want)
 	}
 	type app struct {
@@ -159,6 +159,60 @@ func TestApps(t *testing.T) {
 	do("DELETE", appsPath+"/forum", nil, nil, 400)
 	do("DELETE", appsPath+"/blog", nil, nil, 200)
 	do("GET", appsPath+"/blog", nil, nil, 404)
+}
+
+// TestConsoleApp has bell serve the app that operators sign in to. Its backend
+// could make its users operators of every service, so none is let in: it gets no
+// key of bell's, and bell holds only a key of ward's that reads.
+func TestConsoleApp(t *testing.T) {
+	e := start(t)
+	do := e.as(t)
+	type app struct {
+		App         struct{ Operators bool }
+		WardKeyHint string
+	}
+	var made, shop app
+	do("POST", appsPath, map[string]any{"appId": console}, &made, 200)
+	do("GET", appsPath+"/shop", nil, &shop, 200)
+	if !made.App.Operators || shop.App.Operators {
+		t.Errorf("the console's app %+v, another %+v", made, shop)
+	}
+	path := appsPath + "/" + console
+	for _, admin := range []bool{false, true} {
+		do("POST", path+"/keys", map[string]any{"name": "backend", "admin": admin}, nil, 400)
+	}
+	// ward has the first for a key of the app, but a full one, and says of the
+	// second that it does more than read.
+	for _, key := range []string{"sk_" + console, "rk_full_" + console, "rk_shop"} {
+		do("POST", path+":setWardKey", map[string]any{"key": key}, nil, 400)
+	}
+	do("POST", path+":setWardKey", map[string]any{"key": "rk_" + console}, &made, 200)
+	if made.WardKeyHint == "" {
+		t.Error("the ward key was not set")
+	}
+	// Another app may have either.
+	do("POST", appsPath+"/shop:setWardKey", map[string]any{"key": "rk_shop"}, nil, 200)
+
+	// What is in the database from before, or written into it, is not used.
+	if _, err := e.db.ExecContext(t.Context(), "UPDATE app_keys SET app_id = $1 WHERE app_id = 'blog'", console); err != nil {
+		t.Fatal(err)
+	}
+	do("POST", path+":setWardKey", map[string]any{"key": "rk_" + console}, nil, 200) // has the settings read again.
+	send := map[string]any{"recipient": map[string]string{"userId": "root"}, "template": "till.payment.receipt",
+		"data": map[string]string{"amount": "1", "currency": "EUR", "description": "x", "payment": "p"}}
+	for _, key := range []string{"bk_blogblogblogblogblogblogblogblogblog", "bk_adminadminadminadminadminadminblog"} {
+		if code := e.call("POST", "/v1/notifications", key, send, nil); code != 401 {
+			t.Errorf("a key of the console's app: %d", code)
+		}
+	}
+	// Operators read theirs in the console alone, each their own.
+	root := e.operator("root", "bell.admin")
+	if code := e.call("GET", "/v1/inbox", root, nil, nil); code != 401 && code != 403 {
+		t.Errorf("an operator's token at InboxService: %d", code)
+	}
+	if code := e.call("GET", "/v1/admin/inbox", e.token("alice"), nil, nil); code != 401 {
+		t.Errorf("a user's token at the console's inbox: %d", code)
+	}
 }
 
 // dialAs is a client of the replica in use.

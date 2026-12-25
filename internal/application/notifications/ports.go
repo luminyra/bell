@@ -60,7 +60,11 @@ type Store interface {
 	OverdueThreads(ctx context.Context, at time.Time, after Ask, limit int) ([]Ask, error)
 	// RestrictedAsks returns the open rounds at at, by user, that only the
 	// credential managers of an organization may see.
-	RestrictedAsks(ctx context.Context, at time.Time) ([]Ask, error)
+	//
+	// Those of sources, as notify.Thread.Source names them, are among them too:
+	// only the holders of some roles may see them, and nothing but an event ends
+	// them.
+	RestrictedAsks(ctx context.Context, at time.Time, sources []string) ([]Ask, error)
 	// CloseInboxItem saves the words and the outcome of a closed item.
 	CloseInboxItem(ctx context.Context, item notify.InboxItem) error
 	// ByIdempotencyKey returns the notification of app that key names, with
@@ -170,6 +174,9 @@ type Directory interface {
 	// organization of app. It takes everyone to when bell may not ask ward
 	// about app.
 	ManagesCredentials(ctx context.Context, app, organization, user string) (bool, error)
+	// HoldsRole reports whether user holds any of roles in app, with the same
+	// exception.
+	HoldsRole(ctx context.Context, app, user string, roles []string) (bool, error)
 }
 
 // Senders send on each channel but the inbox. Their errors match ErrRefused

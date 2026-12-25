@@ -84,16 +84,12 @@ func (h deliverNotification) attempt(ctx context.Context, n notify.Notification,
 		// It was turned off, or the app was, since the delivery was planned.
 		return finish(notify.Skipped, notify.ReasonNotConfigured, "")
 	}
-	if n.Organization != "" {
-		// Quiet hours, or attempts that failed, may have held it back while
-		// its recipient lost the right to see it.
-		may, err := s.Directory.ManagesCredentials(ctx, n.App, n.Organization, n.Recipient.UserID)
-		if err != nil {
-			return err
-		}
-		if !may {
-			return finish(notify.Skipped, notify.ReasonNotAllowed, "")
-		}
+	// Quiet hours, or attempts that failed, may have held it back while its
+	// recipient lost the right to see it.
+	if may, err := s.maySee(ctx, Ask{App: n.App, Thread: n.Thread, Organization: n.Organization, User: n.Recipient.UserID}); err != nil {
+		return err
+	} else if !may {
+		return finish(notify.Skipped, notify.ReasonNotAllowed, "")
 	}
 	recipientKey := d.Address
 	if d.Channel.NeedsUser() || recipientKey == "" {

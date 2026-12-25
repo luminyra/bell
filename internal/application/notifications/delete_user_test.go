@@ -45,6 +45,10 @@ func (contactHook) WeChatOpenID(context.Context, string, string, string) (string
 	return "", nil
 }
 
+func (contactHook) HoldsRole(context.Context, string, string, []string) (bool, error) {
+	return true, nil
+}
+
 func (contactHook) ManagesCredentials(context.Context, string, string, string) (bool, error) {
 	return true, nil
 }

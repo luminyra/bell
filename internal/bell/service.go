@@ -25,6 +25,7 @@ import (
 	"github.com/luminyra/bell/internal/application/settings"
 	cofferport "github.com/luminyra/bell/internal/port/coffer"
 	"github.com/luminyra/bell/internal/port/hook"
+	"github.com/luminyra/bell/internal/port/reports"
 	"github.com/luminyra/bell/internal/port/rpc"
 	tillport "github.com/luminyra/bell/internal/port/till"
 	wardport "github.com/luminyra/bell/internal/port/ward"
@@ -156,6 +157,15 @@ func registerService(c *ioc.Container) {
 				return nil, err
 			}
 			lifecycle.Add(srv.Serve("coffer", consumer))
+		}
+		for _, source := range []string{reports.Lark, reports.Murmur} {
+			consumer, err := newReportConsumer(c, source)
+			if err != nil {
+				return nil, err
+			}
+			if consumer != nil {
+				lifecycle.Add(srv.Serve(source, consumer))
+			}
 		}
 		if cfg.Ward.Events.Enabled {
 			consumer, err := newWardConsumer(c)
@@ -339,6 +349,26 @@ func newCofferConsumer(c *ioc.Container) (*dove.Consumer, error) {
 		Middleware: []dove.Middleware{oteldove.Middleware(c.Need[*telemetry.Instruments]())},
 	}, &cofferport.Notices{
 		Service: c.Need[*notifications.Service](), Approvers: c.Need[*ward.Client](), Serves: c.Need[*live.Settings]().Serves, Logger: logger,
+	}, logger)
+}
+
+// newReportConsumer tells operators of the reports that users make in source. It
+// returns nil when source is not read.
+func newReportConsumer(c *ioc.Container, source string) (*dove.Consumer, error) {
+	cfg, logger := c.Need[Config](), c.Need[*slog.Logger]()
+	r := cfg.lark()
+	if source == reports.Murmur {
+		r = cfg.murmur()
+	}
+	if !r.Enabled {
+		return nil, nil
+	}
+	return reports.NewConsumer(c.Need[jetstream.JetStream](), reports.Config{
+		Stream: r.Stream, SubjectPrefix: r.SubjectPrefix, Group: r.Group, Concurrency: r.Concurrency,
+		Middleware: []dove.Middleware{oteldove.Middleware(c.Need[*telemetry.Instruments]())},
+	}, &reports.Notices{
+		Source: source, Service: c.Need[*notifications.Service](), Reviewers: c.Need[*ward.Client](), Names: c.Need[*ward.Profiles]().Names,
+		App: cfg.Console.App, Roles: r.Roles, URL: r.URL, Serves: c.Need[*live.Settings]().Serves, Logger: logger,
 	}, logger)
 }
 

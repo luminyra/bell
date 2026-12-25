@@ -68,7 +68,11 @@ func TestAdminAccess(t *testing.T) {
 		for who, token := range map[string]string{
 			"no role": e.operator("mallory"), "another role": e.operator("mallory", "admin", "weir.admin"), "a machine": e.operator("machine_1", "bell.admin"),
 		} {
-			if got := code(token, method); got != codes.PermissionDenied {
+			want := codes.PermissionDenied
+			if own := m.MethodName == "ListMyInbox" || m.MethodName == "MarkMyInboxRead"; own && who != "a machine" {
+				want = codes.OK // of one's own to-dos, such as a report to settle in lark.
+			}
+			if got := code(token, method); got != want {
 				t.Errorf("%s with %s: %s", m.MethodName, who, got)
 			}
 		}
@@ -394,7 +398,7 @@ func TestAdminTemplates(t *testing.T) {
 		}
 	}
 	expect("GET", "/v1/admin/apps", viewer, nil, &apps, 200)
-	if len(apps.Apps) != 2 || apps.Apps[1].Name != "Shop" || apps.Apps[0].Name != "Blog" || len(apps.Apps[0].Categories) != 5 {
+	if len(apps.Apps) != 2 || apps.Apps[1].Name != "Shop" || apps.Apps[0].Name != "Blog" || len(apps.Apps[0].Categories) != 6 {
 		t.Errorf("apps: %+v", apps)
 	}
 	var configured struct {

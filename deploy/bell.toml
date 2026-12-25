@@ -104,8 +104,27 @@ stream = "COFFER_EVENTS"
 subject_prefix = "coffer.events"
 group = "bell"
 # How often requests whose time is over, and those of people who may no longer
-# decide, are closed in the inboxes.
+# decide, are closed in the inboxes; lark's and murmur's reports too.
 check_every = "1m"
+
+# The reports that users make in lark and murmur, told to the users of
+# console.app who hold one of roles there. Add that app in the console, with a
+# key of it from ward that only reads.
+[lark]
+enabled = false
+stream = "LARK_EVENTS"
+subject_prefix = "lark.events"
+group = "bell"
+roles = ["lark.admin"]    # lark's console.admin_roles
+url = ""                  # of a report: https://…/{app}/…/{report}
+
+[murmur]
+enabled = false
+stream = "MURMUR_EVENTS"
+subject_prefix = "murmur.events"
+group = "bell"
+roles = ["murmur.admin"]
+url = ""
 
 # How SMS delivery reports are polled:
 #   [reports]

@@ -16,7 +16,8 @@ const (
 )
 
 // MaxWait is how long the job of a notification that does not expire waits for
-// settings that can be used, before its attempts count.
+// settings that can be used, or, if it asks for something, for ward, before its
+// attempts count.
 const MaxWait = 24 * time.Hour
 
 // Postpone puts off a job of the relay that ward gave no answer for, or whose
@@ -90,11 +91,13 @@ func due(n notify.Notification, d *notify.Delivery) time.Time {
 
 // waitEnd returns until when the job of n, or of its delivery d, that ended
 // with err may wait: for ward's answer until n expires, and for settings that
-// can be used up to MaxWait, too. It is zero for any other error.
+// can be used up to MaxWait, too, as for one that asks for something without end.
+// It is zero for any other error.
 func waitEnd(n notify.Notification, d *notify.Delivery, err error) time.Time {
 	switch {
-	case errors.Is(err, ErrUnanswered):
+	case errors.Is(err, ErrUnanswered) && (!n.ExpireTime.IsZero() || n.Thread.Key == ""):
 		return n.ExpireTime
+	case errors.Is(err, ErrUnanswered): // it asks for something without end.
 	case !errors.Is(err, ErrUnusable):
 		return time.Time{}
 	case !n.ExpireTime.IsZero():

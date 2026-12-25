@@ -1,6 +1,6 @@
 import type { Connect, Plugin } from "vite";
 
-import type { App, AppSettings, AuditEvent, Channel, ChannelSettings, ChannelStatus, ChannelVersion, ConfiguredTemplate, Delivery, NotificationView, Overview, Preferences, Template, TemplateContent } from "../src/lib/api.ts";
+import type { App, AppSettings, AuditEvent, Channel, ChannelSettings, ChannelStatus, ChannelVersion, ConfiguredTemplate, Delivery, InboxItem, NotificationView, Overview, Preferences, Template, TemplateContent } from "../src/lib/api.ts";
 
 // mock answers as bell's admin API does, with made-up data, for looking at
 // the console without a bell or a ward. Changes are accepted and forgotten.
@@ -12,7 +12,7 @@ const start = Date.now();
 const hour = 3_600_000;
 const at = (hours: number) => new Date(start - hours * hour).toISOString();
 
-const categories = [{ name: "security", required: true, builtin: true }, { name: "billing", builtin: true }, { name: "approvals", builtin: true }, { name: "digest" }, { name: "orders" }];
+const categories = [{ name: "security", required: true, builtin: true }, { name: "billing", builtin: true }, { name: "approvals", builtin: true }, { name: "reports", builtin: true }, { name: "digest" }, { name: "orders" }];
 // ward's word on its apps: the first has an icon, and that of the second
 // cannot be had.
 const shop = "01a2a202-8d43-7a49-bd6d-8588e016ad4d";
@@ -23,6 +23,17 @@ const wardIcon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><r
 const apps: App[] = [
   { appId: shop, name: "山隅书店", defaultLocale: "zh-CN", categories, enabled: true },
   { appId: notes, name: "Fieldnotes", defaultLocale: "en", categories, enabled: true },
+  { appId: "77617264-0000-8000-8000-636f6e736f6c", name: "Luminyra 控制台", defaultLocale: "zh-CN", categories, enabled: true, operators: true },
+];
+
+// What waits for the operator, or did.
+const todo = (n: number, template: string, title: string, body: string, ago: number, more: Partial<InboxItem> = {}): InboxItem => ({ id: `todo-${n}`, template, title, body, createTime: at(ago), data: { url: "https://console.example.com/#/reports/" + n }, ...more });
+const todos: InboxItem[] = [
+  todo(1, "lark.report.created", "山隅书店 有消息被举报", "理由：spam，共 3 条。请到 lark 控制台处理。", 0.4),
+  todo(2, "murmur.report.comment", "Fieldnotes 有评论被举报", "理由：abuse。请到 murmur 控制台处理。", 2),
+  todo(3, "coffer.approval.requested", "待批准：github.release.create", "使用凭据「发布机器人」。请在截止前到 coffer 批准或拒绝。", 3, { readTime: at(2.5), expireTime: at(-1) }),
+  todo(4, "lark.report.created", "举报已处理：山隅书店", "理由：harassment。无需再处理。", 20, { readTime: at(19), closeTime: at(18), outcome: "upheld" }),
+  todo(5, "murmur.report.post", "举报已驳回：Fieldnotes", "理由：other。无需再处理。", 44, { readTime: at(40), closeTime: at(39), outcome: "dismissed" }),
 ];
 
 const text = (locale: string, channel: Channel, title: string, body: string) => (channel === "CHANNEL_EMAIL" ? { locale, channel, subject: title, text: body } : channel === "CHANNEL_SMS" ? { locale, channel, text: `${title}：${body}` } : { locale, channel, title, body });
@@ -201,6 +212,8 @@ function answer(path: string, q: URLSearchParams, body: Body, fresh: boolean, me
   const p = decodeURIComponent(path).replace(/^\/v1\/admin\//, "");
   const served = fresh ? apps.slice(0, 1) : apps;
   if (p === "operator") return { userId: "usr_linxia", name: "林夏", admin: true };
+  if (p === "inbox") return { items: todos, unreadCount: "2" };
+  if (p === "inbox:markRead") return { unreadCount: "0" };
   if (p === "apps") return { apps: served };
   if (p === "overview") return fresh ? { since: at(Number(q.get("hours"))) } : overview(q.get("appId") ?? "", Number(q.get("hours") ?? 24));
   if (p === "builtinTemplates") return { templates: configured };
@@ -274,6 +287,7 @@ export function mock(): Plugin {
     }
     const [, state, rest] = /^(?:\/look-(\w+))?(\/v1\/.*)$/.exec(url.pathname) ?? [];
     if (!rest) return next();
+    if (state === "guest" && !rest.includes("/inbox")) return json({ type: "BELL_FORBIDDEN", detail: "no role in the console" }, 403);
     if (state === "denied") return json({ type: "BELL_FORBIDDEN", detail: "no role in the console" }, 403);
     const gate = rest.endsWith("/operator") || rest.endsWith("/apps");
     if (state === "slow" && !gate) return;

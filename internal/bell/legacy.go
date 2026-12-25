@@ -424,7 +424,7 @@ func Import(ctx context.Context, args []string, o Options, stdout io.Writer) (er
 	}
 	for _, a := range apps {
 		if a.ID == cfg.Console.App {
-			return srv.UsageError(fmt.Errorf("bell import: %s is console.app, which bell cannot serve", a.ID))
+			return srv.UsageError(fmt.Errorf("bell import: %s is console.app, for which no backend sends: take it out of the file, and add it in the console", a.ID))
 		}
 		if a.wardKey != "" && cfg.Ward.Address == "" {
 			return srv.UsageError(fmt.Errorf("bell import: %s has a secret_key, for which the new configuration needs ward.address", a.ID))

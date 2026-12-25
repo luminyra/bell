@@ -36,6 +36,35 @@ func (s *Admin) GetOperator(ctx context.Context, _ *adminv1.GetOperatorRequest) 
 	return &adminv1.Operator{UserId: op.ID, Name: op.Name, Admin: op.Admin}, nil
 }
 
+// self returns the caller as a user of the console's app.
+func (s *Admin) self(ctx context.Context) notifications.User {
+	return notifications.User{App: s.Settings.ConsoleApp, ID: operatorOf(ctx).ID}
+}
+
+func (s *Admin) ListMyInbox(ctx context.Context, r *adminv1.ListMyInboxRequest) (*adminv1.ListMyInboxResponse, error) {
+	after, err := cursorOf(r.GetPageToken())
+	if err != nil {
+		return nil, err
+	}
+	page, err := s.Notifications.Inbox(ctx, s.self(ctx), int(r.GetPageSize()), after, r.GetUnreadOnly())
+	if err != nil {
+		return nil, err
+	}
+	out := &adminv1.ListMyInboxResponse{NextPageToken: pageToken(page.Next), UnreadCount: page.Unread}
+	for _, it := range page.Items {
+		out.Items = append(out.Items, inboxItem(it))
+	}
+	return out, nil
+}
+
+func (s *Admin) MarkMyInboxRead(ctx context.Context, r *adminv1.MarkMyInboxReadRequest) (*adminv1.MarkMyInboxReadResponse, error) {
+	n, err := s.Notifications.MarkRead(ctx, s.self(ctx), r.GetIds())
+	if err != nil {
+		return nil, err
+	}
+	return &adminv1.MarkMyInboxReadResponse{UnreadCount: n}, nil
+}
+
 func (s *Admin) GetOverview(ctx context.Context, r *adminv1.GetOverviewRequest) (*adminv1.Overview, error) {
 	o, err := s.Console.Overview(ctx, r.GetAppId(), int(r.GetHours()))
 	if err != nil {

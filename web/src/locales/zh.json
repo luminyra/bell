@@ -13,6 +13,7 @@
     },
     "pages": {
       "overview": "概览",
+      "todos": "我的待办",
       "audit": "审计日志",
       "notifications": "通知",
       "templates": "模板",
@@ -21,6 +22,28 @@
       "settings": "应用设置"
     },
     "apps": "应用"
+  },
+  "todos": {
+    "description": "平台各服务等你处理的事项和处理结果，只有你自己能看到。",
+    "alone": "你没有 bell 控制台的角色，这里只显示其他服务等你处理的事项。",
+    "none": "没有等你处理的事项。",
+    "unread": "未读：",
+    "readAll": "全部标为已读",
+    "more": "显示更多",
+    "open": "去处理",
+    "until": "截止",
+    "closed": "处理于",
+    "done": "已处理",
+    "outcome": {
+      "approved": "已批准",
+      "denied": "已拒绝",
+      "expired": "已过期",
+      "canceled": "已取消",
+      "superseded": "已重新申请",
+      "dismissed": "已驳回",
+      "upheld": "已处理",
+      "withdrawn": "不再由你处理"
+    }
   },
   "login": {
     "title": "登录 bell",
@@ -208,6 +231,8 @@
     "received": "收到请求",
     "fromTill": "till 触发：{{event}}。",
     "fromCoffer": "coffer 触发：{{event}}。",
+    "fromLark": "lark 触发：{{event}}。",
+    "fromMurmur": "murmur 触发：{{event}}。",
     "fromWard": "ward 触发：{{event}}。",
     "fromApp": "由 {{name}} 的后端请求发送。",
     "sentTo": "发往 {{address}}",
@@ -538,6 +563,16 @@
     "coffer_todo_superseded": "站内待办：已重新请求",
     "coffer_todo_canceled": "站内待办：已取消",
     "coffer_todo_withdrawn": "站内待办：不再由此人审批",
+    "lark_report_created": "消息被举报",
+    "lark_todo_dismissed": "站内待办：举报已驳回",
+    "lark_todo_upheld": "站内待办：举报已处理",
+    "lark_todo_withdrawn": "站内待办：不再由此人处理",
+    "murmur_report_post": "动态被举报",
+    "murmur_report_comment": "评论被举报",
+    "murmur_todo_dismissed": "站内待办：举报已驳回",
+    "murmur_todo_upheld": "站内待办：内容已下架",
+    "murmur_todo_canceled": "站内待办：作者已注销",
+    "murmur_todo_withdrawn": "站内待办：不再由此人处理",
     "ward_sms_code": "短信验证码",
     "ward_sms_notice": "安全提醒"
   },
@@ -928,7 +963,9 @@
     "within": "时间范围",
     "limitBad": "请填写不小于 1 的整数。",
     "wardKey": "ward 密钥",
-    "wardKeyHint": "这个应用在 ward 的密钥（sk_ 开头），bell 用它查询用户的邮箱、手机和设备。没有它，邮件、短信和推送只能发到后端指定的地址。",
+    "wardKeyHint": "这个应用在 ward 的密钥，bell 用它查询用户的邮箱、手机和设备，用 rk_ 开头的只读密钥就够。没有它，邮件、短信和推送只能发到后端指定的地址。",
+    "wardKeyOperators": "管理员用这个应用登录，所以 bell 只接受 rk_ 开头的只读密钥，用它查谁有处理权限，以及这些人的邮箱和设备。",
+    "operators": "管理员用这个应用登录，拿到它后端权限的人能把任何人设为管理员，所以它没有后端密钥。只有平台自己的服务能通过事件通知它的用户。",
     "wardKeySaved": "已保存 {{hint}}",
     "wardKeyNone": "未设置",
     "wardKeySet": "设置密钥",

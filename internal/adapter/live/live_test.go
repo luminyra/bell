@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"strings"
 	"testing"
 
 	"github.com/luminyra/bell/internal/adapter/live"
@@ -105,7 +106,9 @@ func TestApps(t *testing.T) {
 	seal(&off, keys, "sk_off")
 	lost := settings.App{ID: "lost", Enabled: true}
 	seal(&lost, ring(t, "2"), "sk_lost")
-	src := &source{all: settings.Everything{Apps: []settings.App{off, lost, {ID: "console", Enabled: true}},
+	operators := settings.App{ID: "console", Enabled: true}
+	seal(&operators, keys, "sk_console")
+	src := &source{all: settings.Everything{Apps: []settings.App{off, lost, operators},
 		Keys: []settings.Key{{App: "off", Digest: "a"}, {App: "lost", Digest: "b", Admin: true}, {App: "console", Digest: "c"}}}}
 	s := live.New(live.Config{Source: src, Secrets: keys, Opener: opener, ConsoleApp: "console", Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if s.Loaded() || s.Serves("lost") {
@@ -114,8 +117,13 @@ func TestApps(t *testing.T) {
 	if err := s.Refresh(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if ids := s.IDs(); len(ids) != 1 || ids[0] != "lost" || s.Serves("off") || s.Serves("console") {
+	if ids := s.UserApps(); len(ids) != 1 || ids[0] != "lost" || s.Serves("off") {
 		t.Errorf("serves %v", ids)
+	}
+	// Operators sign in to console. It was an app like others before: neither
+	// its backend nor its key at ward, which does more than read, is used.
+	if key, err := s.WardKey("console"); !s.Serves("console") || key != "" || err == nil || strings.Contains(err.Error(), "sk_") {
+		t.Errorf("the console's app: %v", err)
 	}
 	if app, admin, ok := s.Key("b"); app != "lost" || !admin || !ok {
 		t.Errorf("key: %s %v %v", app, admin, ok)
@@ -124,6 +132,16 @@ func TestApps(t *testing.T) {
 		if _, _, ok := s.Key(digest); ok {
 			t.Errorf("takes the key %q", digest)
 		}
+	}
+	reads := settings.App{ID: "console", Enabled: true}
+	seal(&reads, keys, "rk_console")
+	src.all.Apps[2] = reads
+	src.revision++
+	if err := s.Refresh(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if key, err := s.WardKey("console"); key != "rk_console" || err != nil {
+		t.Errorf("a key that reads: %v", err)
 	}
 	if key, err := s.WardKey("off"); key != "sk_off" || err != nil {
 		t.Errorf("ward key: %v", err)

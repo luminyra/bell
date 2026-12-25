@@ -92,7 +92,7 @@ function Shown({ settings: s }: { settings: AppSettings }) {
         </Edited>
         <WardKey settings={s} />
       </Settings>
-      <Keys app={id} />
+      {s.app.operators ? <NoKeys /> : <Keys app={id} />}
       {me.admin && (
         <Settings>
           <Row title={t("appSettings.delete")} description={t("appSettings.deleteHint")}>
@@ -111,6 +111,18 @@ function Shown({ settings: s }: { settings: AppSettings }) {
       )}
       <ConfirmDialog open={stopping} onOpenChange={setStopping} title={t("appSettings.turnOffTitle", { name: s.app.name })} description={t("appSettings.statusHint")} confirmLabel={t("appSettings.turnOff")} done={t("appSettings.turnedOff")} onConfirm={() => save({ enabled: false })} />
     </div>
+  );
+}
+
+// NoKeys says why the app that operators sign in to has no keys.
+function NoKeys() {
+  const { t } = useTranslation();
+  return (
+    <Settings>
+      <Row title={t("appSettings.keys")}>
+        <p className="text-sm text-pretty text-muted-foreground">{t("appSettings.operators")}</p>
+      </Row>
+    </Settings>
   );
 }
 

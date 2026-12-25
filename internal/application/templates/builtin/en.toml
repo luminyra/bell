@@ -170,3 +170,69 @@ body = "{action} was approved but not run in time."
 [coffer.approval.unused.inbox]
 title = "Approval ran out: {action}"
 body = "With the credential {credential}. It was approved, but your agent did not repeat the call by {expires}."
+
+# The reports that users of an app made, to those who operate lark and murmur.
+
+[lark.report.created.email]
+subject = "Reported in {app}: messages ({kind})"
+text = "A member of a conversation in {app} reported messages: {messages}. The reason they chose is {kind}. Open the report in lark's console to look at it and settle it.\n\n{url}\n\nIf somebody settled it in the meantime, the page says so."
+
+[lark.report.created.push]
+title = "Messages reported"
+body = "{app}, {kind}"
+
+[lark.report.created.inbox]
+title = "Messages reported in {app}"
+body = "Reason: {kind}. Messages: {messages}. Settle the report in lark's console."
+
+[lark.todo.dismissed.inbox]
+title = "Report dismissed in {app}"
+body = "Reason: {kind}. Nothing is left to do here."
+
+[lark.todo.upheld.inbox]
+title = "Report acted on in {app}"
+body = "Reason: {kind}. Nothing is left to do here."
+
+[lark.todo.withdrawn.inbox]
+title = "No longer yours to settle: a report in {app}"
+body = "Reason: {kind}. You no longer have the role that settles lark's reports."
+
+[murmur.report.post.email]
+subject = "Reported in {app}: a post ({kind})"
+text = "A user of {app} reported a post. The reason they chose is {kind}. Open the report in murmur's console to look at it and settle it.\n\n{url}\n\nThere may be more reports of it by then. If somebody settled them in the meantime, the page says so."
+
+[murmur.report.post.push]
+title = "A post was reported"
+body = "{app}, {kind}"
+
+[murmur.report.post.inbox]
+title = "A post was reported in {app}"
+body = "Reason: {kind}. Settle the report in murmur's console."
+
+[murmur.report.comment.email]
+subject = "Reported in {app}: a comment ({kind})"
+text = "A user of {app} reported a comment. The reason they chose is {kind}. Open the report in murmur's console to look at it and settle it.\n\n{url}\n\nThere may be more reports of it by then. If somebody settled them in the meantime, the page says so."
+
+[murmur.report.comment.push]
+title = "A comment was reported"
+body = "{app}, {kind}"
+
+[murmur.report.comment.inbox]
+title = "A comment was reported in {app}"
+body = "Reason: {kind}. Settle the report in murmur's console."
+
+[murmur.todo.dismissed.inbox]
+title = "Report dismissed in {app}"
+body = "Reason: {kind}. Nothing is left to do here."
+
+[murmur.todo.upheld.inbox]
+title = "Taken down after a report in {app}"
+body = "Reason: {kind}. Nothing is left to do here."
+
+[murmur.todo.canceled.inbox]
+title = "Report closed in {app}"
+body = "Reason: {kind}. The author deleted their account, and what was reported is gone."
+
+[murmur.todo.withdrawn.inbox]
+title = "No longer yours to settle: a report in {app}"
+body = "Reason: {kind}. You no longer have the role that settles murmur's reports."

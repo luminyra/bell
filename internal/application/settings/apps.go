@@ -62,9 +62,6 @@ func (h createApp) Handle(ctx context.Context, c CreateApp) (App, error) {
 
 // AddApp stores a new app with its inbox on, in the transaction of ctx.
 func (s *Service) AddApp(ctx context.Context, a App) (App, error) {
-	if a.ID == s.ConsoleApp {
-		return App{}, notify.Invalid("app_id", "Operators of bell sign in to this app, so bell cannot serve it: its backend could make its users operators.")
-	}
 	if err := s.Store.Touch(ctx); err != nil {
 		return App{}, err
 	}
@@ -95,7 +92,7 @@ func (s *Service) CreateApp(ctx context.Context, c CreateApp) (App, error) {
 	if err := c.Validate(); err != nil {
 		return App{}, err
 	}
-	if s.Ward != nil && c.App != s.ConsoleApp {
+	if s.Ward != nil {
 		has, err := s.Ward.HasApp(ctx, c.App)
 		if err != nil {
 			return App{}, fmt.Errorf("%w: %w", notify.ErrWardUnavailable, err)
@@ -220,7 +217,7 @@ func (h updateApp) Handle(ctx context.Context, c UpdateApp) (App, error) {
 }
 
 func builtin(category string) bool {
-	return category == templates.Security.Name || category == templates.Billing.Name || category == templates.Approvals.Name
+	return category == templates.Security.Name || category == templates.Billing.Name || category == templates.Approvals.Name || category == templates.Reports.Name
 }
 
 // change returns an app for a change of it or of what it has, with others kept
@@ -259,15 +256,27 @@ type SetWardKey struct{ App, Key string }
 
 // Validate checks that it looks like a key of ward's.
 func (c SetWardKey) Validate() error {
-	if c.Key != "" && (!strings.HasPrefix(c.Key, "sk_") || len(c.Key) > 256 || strings.ContainsFunc(c.Key, func(r rune) bool { return r <= ' ' || r > '~' })) {
-		return notify.Invalid("key", "Give one of the app's secret keys at ward, which start with sk_.")
+	if c.Key != "" && (!strings.HasPrefix(c.Key, "sk_") && !ReadsOnly(c.Key) || len(c.Key) > 256 || strings.ContainsFunc(c.Key, func(r rune) bool { return r <= ' ' || r > '~' })) {
+		return notify.Invalid("key", "Give one of the app's secret keys at ward, which start with rk_ or sk_.")
 	}
 	return nil
 }
 
+// ReadsOnly reports whether key is one of ward's that only reads: ward makes
+// those with a prefix of their own, and takes a key for what its prefix says.
+func ReadsOnly(key string) bool { return strings.HasPrefix(key, "rk_") }
+
+// errFullKey refuses a key of the console's app that does more than read: with
+// it, whoever got into bell could give anybody the roles of an operator, in every
+// service whose console signs in to the app.
+var errFullKey = notify.Invalid("key", "Operators sign in to this app, so bell takes only a key that reads. Create a read-only one at ward: it starts with rk_.")
+
 type setWardKey struct{ s *Service }
 
 func (h setWardKey) Handle(ctx context.Context, c SetWardKey) (App, error) {
+	if c.Key != "" && c.App == h.s.ConsoleApp && !ReadsOnly(c.Key) {
+		return App{}, errFullKey
+	}
 	a, err := h.s.change(ctx, c.App)
 	if err != nil {
 		return App{}, err
@@ -302,12 +311,15 @@ func (s *Service) SetWardKey(ctx context.Context, c SetWardKey) (App, error) {
 		return App{}, notify.Invalid("key", "Set ward.address in bell's configuration file first: without it, bell cannot use the key.")
 	}
 	if c.Key != "" && s.Ward != nil {
-		ok, err := s.Ward.CheckKey(ctx, c.App, c.Key)
+		ok, readOnly, err := s.Ward.CheckKey(ctx, c.App, c.Key)
 		if err != nil {
 			return App{}, fmt.Errorf("%w: %w", notify.ErrWardUnavailable, err)
 		}
 		if !ok {
 			return App{}, notify.Invalid("key", "ward does not take this as a secret key of the app.")
+		}
+		if c.App == s.ConsoleApp && !readOnly {
+			return App{}, errFullKey
 		}
 	}
 	return changed(ctx, s, s.useCases().setWardKey, c)

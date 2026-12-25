@@ -167,3 +167,69 @@ body = "{action} 已获批准，但没有及时执行。"
 [coffer.approval.unused.inbox]
 title = "批准已失效：{action}"
 body = "使用凭据「{credential}」。申请已获批准，但智能体没有在 {expires} 前再次调用。"
+
+# 用户在 lark、murmur 里的举报，发给负责处理的管理员。
+
+[lark.report.created.email]
+subject = "{app} 有消息被举报：{kind}"
+text = "{app} 的会话成员举报了消息，共 {messages} 条，理由是 {kind}。请到 lark 控制台查看并处理。\n\n{url}\n\n如果已有人处理，页面上会显示结果。"
+
+[lark.report.created.push]
+title = "有消息被举报"
+body = "{app}，理由：{kind}"
+
+[lark.report.created.inbox]
+title = "{app} 有消息被举报"
+body = "理由：{kind}，共 {messages} 条。请到 lark 控制台处理。"
+
+[lark.todo.dismissed.inbox]
+title = "举报已驳回：{app}"
+body = "理由：{kind}。无需再处理。"
+
+[lark.todo.upheld.inbox]
+title = "举报已处理：{app}"
+body = "理由：{kind}。无需再处理。"
+
+[lark.todo.withdrawn.inbox]
+title = "不再由你处理：{app} 的举报"
+body = "理由：{kind}。你已没有处理 lark 举报的角色。"
+
+[murmur.report.post.email]
+subject = "{app} 有动态被举报：{kind}"
+text = "{app} 的用户举报了一条动态，理由是 {kind}。请到 murmur 控制台查看并处理。\n\n{url}\n\n届时可能还有其他人举报了它。如果已有人处理，页面上会显示结果。"
+
+[murmur.report.post.push]
+title = "有动态被举报"
+body = "{app}，理由：{kind}"
+
+[murmur.report.post.inbox]
+title = "{app} 有动态被举报"
+body = "理由：{kind}。请到 murmur 控制台处理。"
+
+[murmur.report.comment.email]
+subject = "{app} 有评论被举报：{kind}"
+text = "{app} 的用户举报了一条评论，理由是 {kind}。请到 murmur 控制台查看并处理。\n\n{url}\n\n届时可能还有其他人举报了它。如果已有人处理，页面上会显示结果。"
+
+[murmur.report.comment.push]
+title = "有评论被举报"
+body = "{app}，理由：{kind}"
+
+[murmur.report.comment.inbox]
+title = "{app} 有评论被举报"
+body = "理由：{kind}。请到 murmur 控制台处理。"
+
+[murmur.todo.dismissed.inbox]
+title = "举报已驳回：{app}"
+body = "理由：{kind}。无需再处理。"
+
+[murmur.todo.upheld.inbox]
+title = "被举报的内容已下架：{app}"
+body = "理由：{kind}。无需再处理。"
+
+[murmur.todo.canceled.inbox]
+title = "举报已关闭：{app}"
+body = "理由：{kind}。作者已注销，被举报的内容已删除。"
+
+[murmur.todo.withdrawn.inbox]
+title = "不再由你处理：{app} 的举报"
+body = "理由：{kind}。你已没有处理 murmur 举报的角色。"

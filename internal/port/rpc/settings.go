@@ -18,7 +18,7 @@ import (
 // None of them returns a secret, but for CreateAppKey the key that it made.
 
 func (s *Admin) view(a settings.App, name string) *adminv1.App {
-	out := &adminv1.App{AppId: a.ID, Name: name, DefaultLocale: a.DefaultLocale, Enabled: a.Enabled}
+	out := &adminv1.App{AppId: a.ID, Name: name, DefaultLocale: a.DefaultLocale, Enabled: a.Enabled, Operators: a.ID == s.Settings.ConsoleApp}
 	if a.Problem != nil {
 		out.Problem, out.Stopped = console.Problem(a.Problem), a.DefaultLocale == ""
 	}

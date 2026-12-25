@@ -2,16 +2,18 @@ import { AppMark } from "@luminyra/console/app-mark";
 import { Sidebar, switcherTrigger } from "@luminyra/console/sidebar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@luminyra/console/ui/dropdown-menu";
 import { useSidebar } from "@luminyra/console/ui/sidebar";
+import { useQuery } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { Check, ChevronsUpDown, Plus } from "lucide-react";
 import { lazy, Suspense, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { nav, within } from "@/components/layout/nav";
+import { nav, type Page, within } from "@/components/layout/nav";
 import { useSession } from "@/context/session";
 import { markOf, useApps } from "@/hooks/use-apps";
 import { useCurrentApp } from "@/hooks/use-current-app";
 import type { App } from "@/lib/api";
+import { unreadQuery } from "@/lib/queries";
 
 const AddApp = lazy(() => import("@/features/app-settings/add-app").then((m) => ({ default: m.AddApp })));
 
@@ -73,10 +75,12 @@ export function AppSidebar() {
   const { t } = useTranslation();
   const app = useCurrentApp();
   const pathname = useLocation({ select: (l) => l.pathname });
+  const unread = useQuery(unreadQuery).data ?? 0;
+  const label = (page: Page) => (page === "todos" && unread > 0 ? `${t("nav.pages.todos")} (${unread})` : t(`nav.pages.${page}`));
   const groups = nav(app?.appId).map((group) => ({
     title: group.title && t(`nav.groups.${group.title}`),
     head: group.title === "app" && app && <AppSwitcher current={app} />,
-    items: group.items.map((item) => ({ to: item.path, label: t(`nav.pages.${item.label}`), icon: item.icon, active: within(pathname, item.path) })),
+    items: group.items.map((item) => ({ to: item.path, label: label(item.label), icon: item.icon, active: within(pathname, item.path) })),
   }));
   return <Sidebar tagline={t("nav.tagline")} groups={groups} />;
 }

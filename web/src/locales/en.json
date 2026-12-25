@@ -13,6 +13,7 @@
     },
     "pages": {
       "overview": "Overview",
+      "todos": "To-dos",
       "audit": "Audit log",
       "notifications": "Notifications",
       "templates": "Templates",
@@ -21,6 +22,28 @@
       "settings": "App settings"
     },
     "apps": "Apps"
+  },
+  "todos": {
+    "description": "What waits for you in the platform's services, and what came of it. Only you see this list.",
+    "alone": "You have no role in bell's console. This is what other services ask of you.",
+    "none": "Nothing waits for you.",
+    "unread": "Unread:",
+    "readAll": "Mark all as read",
+    "more": "Show more",
+    "open": "Open",
+    "until": "Until",
+    "closed": "Settled",
+    "done": "Settled",
+    "outcome": {
+      "approved": "Approved",
+      "denied": "Denied",
+      "expired": "Expired",
+      "canceled": "Canceled",
+      "superseded": "Asked again",
+      "dismissed": "Dismissed",
+      "upheld": "Acted on",
+      "withdrawn": "No longer yours"
+    }
   },
   "login": {
     "title": "Sign in to bell",
@@ -208,6 +231,8 @@
     "received": "Received",
     "fromTill": "till reported: {{event}}.",
     "fromCoffer": "coffer reported: {{event}}.",
+    "fromLark": "Told by lark: {{event}}.",
+    "fromMurmur": "Told by murmur: {{event}}.",
     "fromWard": "ward reported: {{event}}.",
     "fromApp": "The backend of {{name}} asked for it.",
     "sentTo": "To {{address}}",
@@ -539,6 +564,16 @@
     "coffer_todo_superseded": "Request in the inbox, once asked again",
     "coffer_todo_canceled": "Request in the inbox, once canceled",
     "coffer_todo_withdrawn": "Request in the inbox of someone who may no longer decide",
+    "lark_report_created": "Messages reported",
+    "lark_todo_dismissed": "To-do: report dismissed",
+    "lark_todo_upheld": "To-do: report acted on",
+    "lark_todo_withdrawn": "To-do: no longer theirs to settle",
+    "murmur_report_post": "Post reported",
+    "murmur_report_comment": "Comment reported",
+    "murmur_todo_dismissed": "To-do: report dismissed",
+    "murmur_todo_upheld": "To-do: taken down",
+    "murmur_todo_canceled": "To-do: author deleted",
+    "murmur_todo_withdrawn": "To-do: no longer theirs to settle",
     "ward_sms_code": "Sign-in code",
     "ward_sms_notice": "Security notice"
   },
@@ -929,7 +964,9 @@
     "within": "Within",
     "limitBad": "Give a whole number from 1 on.",
     "wardKey": "ward key",
-    "wardKeyHint": "A secret key (sk_) of this app at ward. bell looks up users' addresses and devices with it. Without it, email, texts and push go only to addresses that the backend names.",
+    "wardKeyHint": "One of the app's keys at ward, with which bell looks up its users' addresses and devices. One that only reads, starting with rk_, is enough. Without it, email, texts and push reach only the addresses that a backend names.",
+    "wardKeyOperators": "Operators sign in to this app, so bell takes only a key that reads, which starts with rk_. With it bell finds who holds a role, and their addresses and devices.",
+    "operators": "Operators sign in to this app, and whoever is its backend could make anyone an operator. So it has no keys: only the platform's own services tell its users something, by their events.",
     "wardKeySaved": "Saved, {{hint}}",
     "wardKeyNone": "Not set",
     "wardKeySet": "Set key",

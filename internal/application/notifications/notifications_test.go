@@ -80,6 +80,10 @@ func (d directory) ManagesCredentials(ctx context.Context, _, organization, user
 	return organization == "org" && !slices.Contains(d.left, user), d.err
 }
 
+func (d directory) HoldsRole(_ context.Context, _, user string, roles []string) (bool, error) {
+	return slices.Contains(roles, "reviewer") && !slices.Contains(d.left, user), d.err
+}
+
 func (directory) WeChatOpenID(context.Context, string, string, string) (string, error) {
 	return "", nil
 }

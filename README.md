@@ -15,6 +15,7 @@ bell is the notification service of the Luminyra platform. Your backends ask it 
 - **Records.** Every delivery has a state, a reason, its attempts and the provider's ID. Backends read them with `GetNotification`, or hear of them as `delivery.finished` events.
 - **ward's texts.** bell serves ward's `sms.url`. ward posts its sign-in codes and notices, signed as Standard Webhooks, and bell words them in the user's language and texts them, with no change to ward.
 - **Billing notices from till.** bell reads [till](https://github.com/luminyra/till)'s events from NATS and tells customers of their receipts, refunds, failed invoices, trials that end and subscriptions that ended, so that no backend words billing mail.
+- **Reports from lark and murmur.** Those who operate them are told when a user reports something, and see in the console once it is settled.
 - **Approval notices from coffer.** Those who may approve what an agent asks [coffer](https://github.com/luminyra/coffer) for are told, and see in their inbox once it is settled; whom the agent works for is told of the outcome.
 - **Deleted users.** When ward deletes a user, bell deletes [what it has of them](#when-ward-deletes-a-user) and refuses more.
 - **Events.** Inbox items, read marks and finished deliveries go to NATS JetStream and, if the app asks, to its webhook. The Go SDK receives both.
@@ -24,7 +25,7 @@ bell is the notification service of the Luminyra platform. Your backends ask it 
 ## Contents
 
 - [Status](#status) · [Quick start](#quick-start) · [Sending](#sending) · [Apps](#apps) · [Channels](#channels) · [Chat channels](#chat-channels) · [Templates](#templates) · [Preferences](#preferences) · [Delivery](#delivery)
-- [The inbox](#the-inbox) · [Texts for ward](#texts-for-ward) · [Billing notices from till](#billing-notices-from-till) · [Approval notices from coffer](#approval-notices-from-coffer) · [When ward deletes a user](#when-ward-deletes-a-user) · [Events](#events) · [Without NATS](#without-nats) · [The console](#the-console) · [Control plane and data plane](#control-plane-and-data-plane) · [Secrets](#secrets) · [API](#api) · [Go SDK](#go-sdk) · [Configuration](#configuration) · [Limitations](#limitations) · [Development](#development)
+- [The inbox](#the-inbox) · [Texts for ward](#texts-for-ward) · [Billing notices from till](#billing-notices-from-till) · [Approval notices from coffer](#approval-notices-from-coffer) · [Reports from lark and murmur](#reports-from-lark-and-murmur) · [When ward deletes a user](#when-ward-deletes-a-user) · [Events](#events) · [Without NATS](#without-nats) · [The console](#the-console) · [Control plane and data plane](#control-plane-and-data-plane) · [Secrets](#secrets) · [API](#api) · [Go SDK](#go-sdk) · [Configuration](#configuration) · [Limitations](#limitations) · [Development](#development)
 
 ## Status
 
@@ -86,7 +87,7 @@ A backend calls `Send` with one of its app's `bk_` keys:
 | `sent` | The provider took it: the mail server, SMS provider, a push service, a chat platform, or the queue of a webhook. |
 | `delivered` | In the inbox, the app's webhook answered 2xx, or the SMS provider reported it delivered. |
 | `failed` | Refused (`refused`), every attempt failed (`error`), or the SMS provider reported it undelivered (`undelivered`, with the provider's code). |
-| `skipped` | Not attempted: `opted_out`, `no_address`, `no_devices`, `not_configured`, `unknown_user`, `country_not_allowed`, or `not_allowed` for one who [may no longer see it](#approval-notices-from-coffer). |
+| `skipped` | Not attempted: `opted_out`, `no_address`, `no_devices`, `not_configured`, `unknown_user`, `country_not_allowed`, or `not_allowed` for one who may no longer see it: [an approval](#approval-notices-from-coffer) or [a report](#reports-from-lark-and-murmur). |
 | `throttled` | A rate limit held it back (`rate_limited`). |
 | `expired` | The notification expired first. |
 
@@ -179,7 +180,7 @@ A text stays `sent` until its provider reports on it; then it becomes `delivered
 
 ## Templates
 
-A template has a category, the channels it goes to, the channel that takes over when one cannot deliver, and texts by language and channel. bell comes with those of ward's texts, till's billing notices and coffer's approvals, in English and Simplified Chinese. They are part of the program, since what fills them in is, too. Each app writes its own in [the console](#the-console), or through `TemplateService` with one of its admin keys, and may replace a built-in one with a template of the same name. An admin key can also do what the app's other keys can, and sees only its own app's templates.
+A template has a category, the channels it goes to, the channel that takes over when one cannot deliver, and texts by language and channel. bell comes with those of ward's texts, till's billing notices, coffer's approvals and the reports of lark and murmur, in English and Simplified Chinese. They are part of the program, since what fills them in is, too. Each app writes its own in [the console](#the-console), or through `TemplateService` with one of its admin keys, and may replace a built-in one with a template of the same name. An admin key can also do what the app's other keys can, and sees only its own app's templates.
 
 | Call | HTTP |
 |---|---|
@@ -249,7 +250,7 @@ The inbox channel stores an item per notification. Users call the inbox API with
 | Mark all read, optionally up to a time | `POST /v1/inbox:markAllRead` |
 | Preferences | `GET` and `PUT /v1/preferences` |
 
-An item that asks for something until a time has an `expireTime`, and once that is settled a `closeTime` and an `outcome`: show it then as done. Today those are the requests of [coffer](#approval-notices-from-coffer).
+An item that asks for something until a time has an `expireTime`, and once that is settled a `closeTime` and an `outcome`: show it then as done. Today those are the requests of [coffer](#approval-notices-from-coffer), and the [reports](#reports-from-lark-and-murmur) of lark and murmur, which have no `expireTime`: they wait until they are settled.
 
 ## Texts for ward
 
@@ -326,6 +327,46 @@ enabled = true
 
 Events may come twice and in any order. An event of an app that bell does not serve is dropped; one that bell cannot handle, as while its database is down, comes again for about eight hours. While ward does not answer, a request waits until it expires, whether bell is still to ask who may approve or already to deliver the notices; the notice of an outcome waits for up to a day. Users may opt out of `approvals`, and a template of the app's own of the same name rewords one.
 
+## Reports from lark and murmur
+
+Users report messages in [lark](https://github.com/luminyra/lark), and posts and comments in [murmur](https://github.com/luminyra/murmur). With `lark.enabled` and `murmur.enabled`, bell reads the reports from their JetStream streams on bell's `nats` and tells those who may settle them, in the `reports` category, by email, push and the inbox, in English and Simplified Chinese:
+
+| Event | Template |
+|---|---|
+| lark's `report.created` | `lark.report.created` |
+| murmur's `report.created`, the first of a post or a comment | `murmur.report.post`, `murmur.report.comment` |
+| `report.settled` of either | none: the to-do closes, with the outcome `dismissed`, `upheld`, or `canceled` when the author was deleted |
+
+```toml
+[lark]
+enabled = true
+# roles = ["lark.admin"]           # lark's console.admin_roles
+# url = "https://console.example.com/#/lark/apps/{app}/reports/{report}"
+# stream = "LARK_EVENTS"           # lark's events.stream
+# subject_prefix = "lark.events"   # lark's events.subject_prefix
+# group = "bell"
+
+[murmur]                           # the same, with murmur.admin and MURMUR_EVENTS
+enabled = true
+```
+
+- **Who is told.** The users of `console.app` who hold one of `roles` there: lark, murmur and bell must name the same `console.app`, as [bridge](https://github.com/luminyra/bridge) asks. Those who may only look are not told, as they cannot settle anything. Each is told once of a report, whatever roles and apps they have, and once of everything that waits for the same post.
+- **Set it up** by adding the console's app in the console, with a read-only key of it from ward; see [below](#the-app-of-the-console). Its inbox works at once. Set up its email or push to have those too. Until then, and while nobody has a role or ward does not answer, reports wait, and the log says why.
+- **What a notice says**: the app, the kind of report and a link, if `url` is set. Never what was reported, by whom, or who wrote it: that is on lark's or murmur's page, which records who looks. The data are `app`, `kind`, `report`, `url` and, from lark, `messages`, how many.
+- **Without end.** A to-do stays until the report is settled, also past `retention`. Then nothing more of it is sent, and the words change to `lark.todo.<outcome>` or `murmur.todo.<outcome>`. Every `coffer.check_every` it closes as `withdrawn` for those who hold none of the roles any more. Before each delivery bell asks ward again.
+
+### The app of the console
+
+Operators find what waits for them under *To-dos* in bell's console, by `GET /v1/admin/inbox`. It is their own list and nobody else's, so it needs no role in bell: somebody with `lark.admin` alone sees it, and nothing else of bell.
+
+bell did not serve `console.app` before, and serves it in this way alone, because of what the app is. **Whoever is its backend can give its users any role, and so make anybody an operator of every service whose console signs in to it.** So that no such backend comes to be:
+
+- **It has no keys.** bell makes none for it and takes none that the database has. Only the platform's services tell its users something, by their events.
+- **Its key at ward only reads.** bell asks ward what a key is before it saves it, and refuses one that does more. A full key that is in the database from before is not used. Whoever got into bell could read the operators' addresses, and make nobody one.
+- **`InboxService` does not know it.** Tokens of operators work in `AdminService` alone.
+
+Other apps may have a read-only key too, and it is enough for all that bell does but one thing: a push token that a push service no longer takes is then not unregistered at ward, and stays until its session ends.
+
 ## When ward deletes a user
 
 bell hears of the users and machines that ward deletes with `[ward.events]`, over NATS JetStream, or `[ward.webhook]`, on the internal listener, or both. Without either it warns at startup, and what it has of them stays.
@@ -398,7 +439,7 @@ With `events.enabled`, bell publishes them to NATS JetStream on `bell.events.<ap
 
 ## Without NATS
 
-NATS carries events and nothing that a notification needs, so bell starts and serves without it, and `/readyz` and its place in Consul do not depend on it. It connects once NATS is there, creates its stream, subscribes again, and publishes what waited in the outbox, in each user's order and within half a minute. Events of ward, till and coffer wait in their streams, for as long as those keep them.
+NATS carries events and nothing that a notification needs, so bell starts and serves without it, and `/readyz` and its place in Consul do not depend on it. It connects once NATS is there, creates its stream, subscribes again, and publishes what waited in the outbox, in each user's order and within half a minute. Events of ward, till, coffer, lark and murmur wait in their streams, for as long as those keep them.
 
 The log says `not connected to NATS yet`, `connected to NATS`, `disconnected from NATS` and `reconnected to NATS`, and `messaging.client.connected` (in Prometheus `messaging_client_connected{messaging_system="nats"}`) is 1 or 0: alert on it. An address or credentials that are wrong look the same as an outage, with the reason in the log; `bell check` cannot tell.
 
@@ -426,7 +467,7 @@ viewer_roles = ["bell.viewer"]                # the default
 cors_origins = ["https://bell-console.example.com"]
 ```
 
-- **Who may do what.** Operators sign in with OpenID Connect (code and PKCE), and the browser calls `AdminService` with ward's access token of `console.app`. bell checks the token and its roles in that app at each call. A viewer may read; every call that changes something, a channel or a key above all, or sends a test, needs an admin role. Neither an app's keys nor its users' tokens work here, nor does an operator's token anywhere else in bell. An operator sees all of bell's apps, and may add one. Without `console.app` there is no such API.
+- **Who may do what.** Operators sign in with OpenID Connect (code and PKCE), and the browser calls `AdminService` with ward's access token of `console.app`. bell checks the token and its roles in that app at each call. A viewer may read; every call that changes something, a channel or a key above all, or sends a test, needs an admin role. Neither an app's keys nor its users' tokens work here, nor does an operator's token anywhere else in bell. An operator sees all of bell's apps, and may add one. Whoever signs in, with or without a role, sees [their own to-dos](#the-app-of-the-console). Without `console.app` there is no such API.
 - **What is masked.** A viewer sees addresses as `a***@example.com`, in providers' errors too, and no values of a notification's data. An admin sees them, except the values of required categories, such as sign-in codes, and of categories no longer configured, which bell shows no one. User IDs and the names of group robots are not masked. Secrets are shown to nobody.
 - **Sending again** plans a new delivery on the same channel, with the address and preferences that the user has now, and marks it `resendOf`. A delivery is sent again once, however often it is asked for; the new one can be sent again if it fails. It is refused for a notification that expired, or a user who cannot be reached or has opted out meanwhile.
 - **A test** sends the saved draft, or a version, to one address by email, SMS or a chat channel. It counts towards `limits`, keeps to the allowed countries, is sent at most once per request, and leaves no notification.
@@ -440,7 +481,7 @@ One process does two jobs:
 
 | | Data plane | Control plane |
 |---|---|---|
-| What | `NotificationService`, `InboxService`, the relay that plans and delivers, ward's, till's and coffer's events, provider callbacks | `AdminService` under `/v1/admin/`, and `TemplateService` |
+| What | `NotificationService`, `InboxService`, the relay that plans and delivers, the events of ward, till, coffer, lark and murmur, provider callbacks | `AdminService` under `/v1/admin/`, and `TemplateService` |
 | Callers | Backends, users, other services | Operators; an app's admin key for its templates |
 | Settings | Reads a copy in memory | Writes them to the database |
 
@@ -512,6 +553,7 @@ The configuration has what bell needs to start: the database, its listeners, war
 | `auth` | ward's `issuer`, `jwks_url`, and quay's `gateway_secrets` |
 | `console` | The API of [the console](#the-console), off until `app` names its ward app: `admin_roles`, `viewer_roles`, `cors_origins` |
 | `till` | Notices of till's events: `enabled`, till's `stream` and `subject_prefix`, the consumer `group`, `events`, `concurrency` |
+| `lark`, `murmur` | [Reports](#reports-from-lark-and-murmur): `enabled`, `roles`, `url`, the service's `stream` and `subject_prefix`, the consumer `group`, `concurrency` |
 | `coffer` | [Notices of coffer's approvals](#approval-notices-from-coffer): `enabled`, coffer's `stream` and `subject_prefix`, the consumer `group`, `concurrency`, `check_every` |
 | `ward` | ward's gRPC `address` (`host:port`, or `disc:///ward` with `discovery`), its `timeout`, `texts` for its `sms.url`, and `events` and `webhook` for [the users it deletes](#when-ward-deletes-a-user) |
 | `database`, `nats`, `events` | Storage and events |

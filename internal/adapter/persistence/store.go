@@ -449,9 +449,12 @@ func (s *Store) Housekeep(ctx context.Context, notificationsBefore, readBefore t
 		query  string
 		before time.Time
 	}{
-		{"DELETE FROM notifications WHERE created_at < @before", notificationsBefore},
+		// What asks for something without end is kept while it is open: its
+		// inbox items are found by it, to be closed.
+		{"DELETE FROM notifications WHERE created_at < @before AND NOT (thread <> '' AND expires_at IS NULL)", notificationsBefore},
 		{"DELETE FROM closed_threads WHERE closed_at < @before", notificationsBefore},
-		{"DELETE FROM inbox_items WHERE read_at < @before", readBefore},
+		{`DELETE FROM inbox_items i WHERE read_at < @before AND NOT EXISTS (
+			SELECT 1 FROM notifications n WHERE n.id = i.notification_id AND n.thread <> '' AND n.expires_at IS NULL)`, readBefore},
 		{"DELETE FROM test_sends WHERE created_at < @before", notificationsBefore},
 	} {
 		r, err := s.db.Exec(ctx, q.query, cask.Args{"before": q.before})

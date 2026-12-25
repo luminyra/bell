@@ -9,9 +9,12 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/luminyra/bell/internal/port/reports"
 	tillport "github.com/luminyra/bell/internal/port/till"
 	dovenats "github.com/luminyra/dove/nats"
 	"github.com/luminyra/hail"
+	larkevent "github.com/luminyra/lark/event"
+	murmurevent "github.com/luminyra/murmur/event"
 	"github.com/luminyra/seal/box"
 	"github.com/luminyra/seal/pass"
 	"github.com/luminyra/veto"
@@ -96,7 +99,16 @@ func (c *Config) Validate() error {
 	p.Check("events", c.Events.validate())
 	p.Check("till", c.Till.validate())
 	p.Check("coffer", c.Coffer.validate())
-	if c.Events.Enabled || c.Till.Enabled || c.Coffer.Enabled || c.Ward.Events.Enabled {
+	for name, r := range map[string]Reported{"lark": c.lark(), "murmur": c.murmur()} {
+		p.Check(name, r.validate())
+		if r.Enabled && c.Console.App == "" {
+			p.Addf(name+".enabled", "needs console.app: the reports go to those of its users who hold one of %s.roles", name)
+		}
+		if r.Enabled && c.Ward.Address == "" {
+			p.Addf(name+".enabled", "needs ward.address, to find who holds one of %s.roles", name)
+		}
+	}
+	if c.Events.Enabled || c.Till.Enabled || c.Coffer.Enabled || c.Lark.Enabled || c.Murmur.Enabled || c.Ward.Events.Enabled {
 		p.Check("", veto.Field("nats.url", c.NATS.URL, veto.Required, dovenats.CheckURL))
 	}
 	if r := c.Retention; r.Notifications <= 0 || r.ReadInbox <= 0 || r.Audit <= 0 || r.Every <= 0 {
@@ -233,6 +245,50 @@ func (k Coffer) validate() error {
 	consumer(&p, "", k.SubjectPrefix, k.Stream, k.Group)
 	if k.Concurrency < 1 {
 		p.Addf("concurrency", "must be positive")
+	}
+	return p.Err()
+}
+
+// lark returns the settings of its reports with the defaults of lark.
+func (c Config) lark() Reported {
+	return c.Lark.defaults(larkevent.DefaultSubjectPrefix, "LARK_EVENTS", "lark.admin")
+}
+
+// murmur returns those of murmur.
+func (c Config) murmur() Reported {
+	return c.Murmur.defaults(murmurevent.DefaultSubjectPrefix, "MURMUR_EVENTS", "murmur.admin")
+}
+
+func (r Reported) defaults(prefix, stream, role string) Reported {
+	r.SubjectPrefix, r.Stream = cmp.Or(r.SubjectPrefix, prefix), cmp.Or(r.Stream, stream)
+	if len(r.Roles) == 0 {
+		r.Roles = []string{role}
+	}
+	return r
+}
+
+// reviewers returns whom the reports of each service are for. It holds also
+// when the service is no longer read: what was asked stays in inboxes.
+func (c Config) reviewers() map[string][]string {
+	return map[string][]string{reports.Lark: c.lark().Roles, reports.Murmur: c.murmur().Roles}
+}
+
+func (r Reported) validate() error {
+	var p veto.Collector
+	if slices.Contains(r.Roles, "") {
+		p.Addf("roles", "must not be empty")
+	}
+	if !r.Enabled {
+		return p.Err()
+	}
+	consumer(&p, "", r.SubjectPrefix, r.Stream, r.Group)
+	if r.Concurrency < 1 {
+		p.Addf("concurrency", "must be positive")
+	}
+	if r.URL != "" {
+		if u, err := url.Parse(reports.Link(r.URL, "app", "1")); err != nil || u.Host == "" || u.Scheme != "https" && u.Scheme != "http" {
+			p.Addf("url", "must be the http or https address of a report in a console, with {app} and {report} for their IDs")
+		}
 	}
 	return p.Err()
 }

@@ -3,8 +3,12 @@ package ward
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -86,15 +90,47 @@ func (p *Profiles) HasApp(ctx context.Context, app string) (bool, error) {
 	return ok, err
 }
 
-// CheckKey reports whether key is one of the secret keys of app.
-func (p *Profiles) CheckKey(ctx context.Context, app, key string) (bool, error) {
+// CheckKey reports whether key is one of the secret keys of app, and whether
+// ward says that it only reads.
+func (p *Profiles) CheckKey(ctx context.Context, app, key string) (ok, readOnly bool, err error) {
 	ctx, cancel := context.WithTimeout(ctx, 2*cmp.Or(p.Timeout, 5*time.Second))
 	defer cancel()
-	err := leavers.Checker{Ward: p.URL, App: app, Key: key, Client: p.Client}.Confirm(ctx)
+	err = leavers.Checker{Ward: p.URL, App: app, Key: key, Client: p.Client}.Confirm(ctx)
 	if errors.Is(err, leavers.ErrKey) {
-		return false, nil
+		return false, false, nil
 	}
-	return err == nil, err
+	if err != nil || !strings.HasPrefix(key, "rk_") {
+		// Any other key is a full one: ward tells them apart by the prefix.
+		return err == nil, false, err
+	}
+	readOnly, err = p.readsOnly(ctx, key)
+	return err == nil, readOnly, err
+}
+
+// readsOnly asks ward what key is.
+func (p *Profiles) readsOnly(ctx context.Context, key string) (bool, error) {
+	r, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimSuffix(p.URL, "/")+"/v1/access/key", nil)
+	if err != nil {
+		return false, err
+	}
+	r.Header.Set("Authorization", "Bearer "+key)
+	client := http.Client{}
+	if p.Client != nil {
+		client = *p.Client
+	}
+	// Where a redirect leads is not ward, and must not see the key.
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	resp, err := client.Do(r)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return false, fmt.Errorf("ward did not say what the key is: HTTP %d", resp.StatusCode)
+	}
+	var is struct{ ReadOnly bool }
+	err = json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&is)
+	return is.ReadOnly, err
 }
 
 // ask returns the names of those of apps that ward has. One without a name is

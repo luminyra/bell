@@ -9,6 +9,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -229,6 +230,60 @@ func (c *Client) ManagesCredentials(ctx context.Context, app, organization, user
 	}), nil
 }
 
+// RoleHolders returns the users of app who hold any of roles in it and may sign
+// in, each once. It returns false for an app without a secret key, for which
+// ward cannot be asked.
+func (c *Client) RoleHolders(ctx context.Context, app string, roles []string) ([]string, bool, error) {
+	a, err := c.app(app)
+	if err != nil {
+		return nil, true, err
+	}
+	if a == nil {
+		return nil, false, nil
+	}
+	var out []string
+	for token := ""; ; {
+		page, err := c.holders(ctx, a, roles, token)
+		if err != nil {
+			return nil, true, answer(err)
+		}
+		for _, u := range page.GetUsers() {
+			out = append(out, u.GetUserId())
+		}
+		if token = page.GetNextPageToken(); token == "" {
+			return out, true, nil
+		}
+	}
+}
+
+func (c *Client) holders(ctx context.Context, a *wardsdk.App, roles []string, token string) (*accessv1.ListUsersWithRolesResponse, error) {
+	ctx, cancel := c.bound(ctx)
+	defer cancel()
+	return a.Access.ListUsersWithRoles(ctx, &accessv1.ListUsersWithRolesRequest{Roles: roles, PageSize: 200, PageToken: token})
+}
+
+// HoldsRole reports whether user holds any of roles in app, or true for an app
+// without a secret key, for which ward cannot be asked.
+func (c *Client) HoldsRole(ctx context.Context, app, user string, roles []string) (bool, error) {
+	a, err := c.app(app)
+	if err != nil {
+		return false, err
+	}
+	if a == nil {
+		return true, nil
+	}
+	ctx, cancel := c.bound(ctx)
+	defer cancel()
+	access, err := a.Access.GetAccess(ctx, &accessv1.GetAccessRequest{UserId: user})
+	if status.Code(err) == codes.NotFound {
+		return false, nil
+	}
+	if err != nil {
+		return false, answer(err)
+	}
+	return slices.ContainsFunc(access.GetRoles(), func(r string) bool { return slices.Contains(roles, r) }), nil
+}
+
 func (c *Client) members(ctx context.Context, a *wardsdk.App, organization, token string) (*accessv1.ListMembersResponse, error) {
 	ctx, cancel := c.bound(ctx)
 	defer cancel()
@@ -254,10 +309,15 @@ func (c *Client) PushTargets(ctx context.Context, app, user string) ([]Target, e
 	return targets, answer(err)
 }
 
-// Unregister tells ward that a push service no longer takes a token.
+// Unregister tells ward that a push service no longer takes a token. A key that
+// only reads may not: the token stays until its session ends, and each push
+// finds it dead again.
 func (c *Client) Unregister(ctx context.Context, app, provider, token string) error {
 	a, err := c.app(app)
 	if err != nil || a == nil {
+		return err
+	}
+	if key, err := c.keys(app); err != nil || strings.HasPrefix(key, "rk_") {
 		return err
 	}
 	ctx, cancel := c.bound(ctx)

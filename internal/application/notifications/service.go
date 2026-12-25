@@ -37,6 +37,10 @@ type Service struct {
 	// Layers are the outermost layers of every use case, such as
 	// otelwrit's middleware and writ.Log; nil adds none.
 	Layers []writ.Layer
+	// Reviewers are the roles in an app whose holders alone may see what a source
+	// asks, by notify.Thread.Source, such as lark. What it asks waits for
+	// one of them without end.
+	Reviewers map[string][]string
 	// Commit runs each command in a transaction of the Store and stages
 	// the integration messages of the events it raised in the same one.
 	// outbound.Events.Commit builds it with writsql.Commit. Nil runs

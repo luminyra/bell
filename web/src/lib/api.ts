@@ -118,6 +118,23 @@ export interface App {
   // is sent because of that.
   problem?: string;
   stopped?: boolean;
+  // operators says that operators sign in to it. It has no keys, and its key at
+  // ward only reads.
+  operators?: boolean;
+}
+
+// InboxItem is what waits for the operator, or what they were told of.
+export interface InboxItem {
+  id: string;
+  template: string;
+  title: string;
+  body?: string;
+  data?: Record<string, string>;
+  createTime: string;
+  readTime?: string;
+  expireTime?: string;
+  closeTime?: string;
+  outcome?: string;
 }
 
 export interface Category {

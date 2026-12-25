@@ -373,7 +373,7 @@ func startOn(t testing.TB, nats *natsServer, more string) *env {
 		t.Fatal(err)
 	}
 	e := &env{
-		t: t, ward: wardtest.Start(t, map[string]string{secretKey: appID}), signer: signer,
+		t: t, ward: wardtest.Start(t, map[string]string{secretKey: appID, "rk_" + console: console}), signer: signer,
 		mail: mailer{newRecorder[smtp.Mail]()}, text: texter{newRecorder[notifications.SMSMessage]()},
 		push: &pusher{recorder: newRecorder[pushed](), statuses: map[string]beam.Status{}},
 		hook: &receiver{}, textKey: hail.NewSecret(), log: &logBuffer{},
@@ -662,6 +662,16 @@ func startWardHTTP(t testing.TB, keys http.Handler) *httptest.Server {
 			w.WriteHeader(http.StatusUnauthorized)
 			_, _ = io.WriteString(w, `{"error":"invalid_client"}`)
 		}
+	})
+	// rk_<app> only reads, and ward would say of rk_full_<app> that it does not.
+	mux.HandleFunc("GET /v1/access/key", func(w http.ResponseWriter, r *http.Request) {
+		app, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer rk_")
+		if !ok {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		app, full := strings.CutPrefix(app, "full_")
+		_ = json.NewEncoder(w).Encode(map[string]any{"appId": app, "readOnly": !full})
 	})
 	s := httptest.NewServer(mux)
 	t.Cleanup(s.Close)

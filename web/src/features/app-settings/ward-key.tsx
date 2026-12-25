@@ -25,7 +25,7 @@ export function WardKey({ settings: s }: { settings: AppSettings }) {
   const form = useForm({ resolver: zodResolver(z.object({ key: required })), defaultValues: { key: "" } });
   const set = (key: string) => api.post(appPath(s.app.appId, ":setWardKey"), { key });
   return (
-    <Row title={t("appSettings.wardKey")} description={t("appSettings.wardKeyHint")}>
+    <Row title={t("appSettings.wardKey")} description={t(s.app.operators ? "appSettings.wardKeyOperators" : "appSettings.wardKeyHint")}>
       <div className="flex flex-col gap-2 text-sm">
         <div className="flex flex-wrap items-center gap-2">
           <span className={s.wardKeyHint ? "mr-1 font-mono text-[13px]" : "mr-1 text-muted-foreground"}>{s.wardKeyHint ? t("appSettings.wardKeySaved", { hint: s.wardKeyHint }) : t("appSettings.wardKeyNone")}</span>
@@ -40,7 +40,7 @@ export function WardKey({ settings: s }: { settings: AppSettings }) {
               onSubmit={(v) => set(v.key)}
             >
               <FormField control={form.control} name="key" label={t("appSettings.wardKeyLabel")}>
-                {(field) => <Input {...field} type="password" autoComplete="new-password" spellCheck={false} placeholder="sk_…" />}
+                {(field) => <Input {...field} type="password" autoComplete="new-password" spellCheck={false} placeholder={s.app.operators ? "rk_…" : "rk_… / sk_…"} />}
               </FormField>
             </FormDialog>
           )}

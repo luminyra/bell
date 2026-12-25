@@ -4,7 +4,7 @@ go 1.27.0
 
 require (
 	github.com/luminyra/beam v0.4.1-0.20261225193051-85c6dcb86805
-	github.com/luminyra/bell/api v0.2.1-0.20261225193709-ae2281e00a30
+	github.com/luminyra/bell/api v0.2.1-0.20261225201317-73a59d7dfbf3
 	github.com/luminyra/bell/event v0.1.1-0.20261225143420-44316fcd171f
 	github.com/luminyra/bell/sdk v0.4.1-0.20261225143521-c70ccf318b2c
 	github.com/luminyra/cask v0.8.1-0.20261225174731-037a36354a58
@@ -27,6 +27,8 @@ require (
 	github.com/luminyra/glot v0.2.0
 	github.com/luminyra/hail v0.10.0
 	github.com/luminyra/ioc v0.4.1
+	github.com/luminyra/lark/event v0.4.2-0.20261225184319-6ee8558eed34
+	github.com/luminyra/murmur/event v0.1.1-0.20261225184318-cd4fbc33e8be
 	github.com/luminyra/obs/otelcask v0.1.5
 	github.com/luminyra/obs/oteldove v0.3.2-0.20261225153127-cfad67c3ed5f
 	github.com/luminyra/obs/otelhail v0.1.3
@@ -46,9 +48,9 @@ require (
 	github.com/luminyra/trans/rpc v0.8.1
 	github.com/luminyra/veto v0.4.0
 	github.com/luminyra/wake v0.3.0
-	github.com/luminyra/ward/api v0.8.0
+	github.com/luminyra/ward/api v0.8.1-0.20261225195141-c57844e23734
 	github.com/luminyra/ward/event v0.4.1-0.20261225163116-303e63360695
-	github.com/luminyra/ward/sdk v0.10.1-0.20261225173944-f47818477753
+	github.com/luminyra/ward/sdk v0.10.1-0.20261225195141-cb3f24ef2e99
 	github.com/luminyra/writ v0.5.0
 	github.com/luminyra/writ/otelwrit v0.3.0
 	github.com/luminyra/writ/writsql v0.6.0

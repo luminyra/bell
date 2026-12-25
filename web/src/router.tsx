@@ -30,6 +30,7 @@ const routeTree = root.addChildren([
     validateSearch: z.object({ app: text, hours: z.union([z.literal(168), z.literal(720)]).optional().catch(undefined) }),
     component: lazyRouteComponent(() => import("@/features/overview"), "Overview"),
   }),
+  createRoute({ getParentRoute, path: "/todos", component: lazyRouteComponent(() => import("@/features/todos"), "Todos") }),
   createRoute({
     getParentRoute,
     path: "/audit",

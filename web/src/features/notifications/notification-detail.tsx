@@ -144,7 +144,7 @@ function Timeline({ view }: { view: NotificationView }) {
   return (
     <ol>
       <Step icon={Zap} tint="info" at={n.createTime} title={t("notifications.received")}>
-        <p className="text-sm text-pretty text-muted-foreground">{event(n.template) ? t(n.template.startsWith("till.") ? "notifications.fromTill" : n.template.startsWith("coffer.") ? "notifications.fromCoffer" : "notifications.fromWard", { event: event(n.template) }) : t("notifications.fromApp", { name: app })}</p>
+        <p className="text-sm text-pretty text-muted-foreground">{event(n.template) ? t(n.template.startsWith("till.") ? "notifications.fromTill" : n.template.startsWith("coffer.") ? "notifications.fromCoffer" : n.template.startsWith("lark.") ? "notifications.fromLark" : n.template.startsWith("murmur.") ? "notifications.fromMurmur" : "notifications.fromWard", { event: event(n.template) }) : t("notifications.fromApp", { name: app })}</p>
       </Step>
       {list.length === 0 && (n.state === "NOTIFICATION_STATE_FAILED" ? <Step icon={X} tint="bad" title={t("notification.NOTIFICATION_STATE_FAILED")}><p className="text-sm text-pretty text-muted-foreground">{t("notifications.unplanned")}</p></Step> : <Step icon={Clock} tint="info" title={t("notification.NOTIFICATION_STATE_ACCEPTED")}><p className="text-sm text-pretty text-muted-foreground">{t("notifications.unplannedYet")}</p></Step>)}
       {list.map((d) => (

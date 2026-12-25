@@ -209,8 +209,9 @@ type Ward interface {
 	Names(ctx context.Context, apps ...string) map[string]string
 	// HasApp reports whether ward has an app.
 	HasApp(ctx context.Context, app string) (bool, error)
-	// CheckKey reports whether key is one of app's secret keys.
-	CheckKey(ctx context.Context, app, key string) (bool, error)
+	// CheckKey reports whether key is one of app's secret keys, and whether
+	// ward says that it only reads.
+	CheckKey(ctx context.Context, app, key string) (ok, readOnly bool, err error)
 }
 
 // Service is the use cases.
@@ -223,8 +224,11 @@ type Service struct {
 	Ward Ward
 	// NoWardKeys says that bell has no address of ward to use such a key with.
 	NoWardKeys bool
-	// ConsoleApp is the app that operators sign in to, which cannot be one of
-	// those that bell serves: its backend could make its users operators.
+	// ConsoleApp is the app that operators sign in to. bell tells its users of
+	// what waits for them in the platform's services, and serves it in no other
+	// way, since whoever is its backend can make its users operators: it has no
+	// keys of bell's, so that no backend sends for it, and its key at ward only
+	// reads, so that whoever gets into bell makes nobody an operator.
 	ConsoleApp string
 	// Changed, when set, is called after each committed change.
 	Changed func(ctx context.Context)

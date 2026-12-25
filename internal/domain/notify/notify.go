@@ -189,6 +189,12 @@ func (t Thread) Round() Thread {
 	return t
 }
 
+// Source is the service that asks, which the key begins with, before a colon.
+func (t Thread) Source() string {
+	source, _, _ := strings.Cut(t.Key, ":")
+	return source
+}
+
 // Outcome is what came of what an inbox item asked for.
 type Outcome string
 
@@ -200,6 +206,10 @@ const (
 	Superseded Outcome = "superseded"
 	// Canceled is a request that went before anybody decided.
 	Canceled Outcome = "canceled"
+	// Dismissed is a report that was found to need nothing, and Upheld one that
+	// something was done about.
+	Dismissed Outcome = "dismissed"
+	Upheld    Outcome = "upheld"
 	// Withdrawn is what a user may no longer decide, while others may.
 	Withdrawn Outcome = "withdrawn"
 )

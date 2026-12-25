@@ -64,6 +64,9 @@ func outcomes(t *testing.T, s *notifications.Service, user string) []string {
 	return out
 }
 
+// sweeping is words for any round.
+func sweeping(_ notify.Thread, o notify.Outcome) string { return words(o) }
+
 func TestSweepThreads(t *testing.T) {
 	ctx, at := t.Context(), time.Now()
 	want := func(t *testing.T, s *notifications.Service, user string, items ...string) {
@@ -76,14 +79,14 @@ func TestSweepThreads(t *testing.T) {
 		s, st := setup(t)
 		asked(t, s, at, "u", "v")
 		run(t, s, st)
-		if err := s.SweepThreads(ctx, words); err != nil {
+		if err := s.SweepThreads(ctx, sweeping); err != nil {
 			t.Fatal(err)
 		}
 		want(t, s, "u", "Do X ")
 		// The event that it expired never comes.
 		s.Now = func() time.Time { return at.Add(2 * time.Hour) }
 		for range 2 {
-			if err := s.SweepThreads(ctx, words); err != nil {
+			if err := s.SweepThreads(ctx, sweeping); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -114,14 +117,14 @@ func TestSweepThreads(t *testing.T) {
 		store := s.Store
 		// More than a batch of them, and all but the last.
 		s.Store = stuck{store, func(thread string) bool { return thread != fmt.Sprintf("k%03d", batch+1) }}
-		if err := s.SweepThreads(ctx, words); !errors.Is(err, errStuck) {
+		if err := s.SweepThreads(ctx, sweeping); !errors.Is(err, errStuck) {
 			t.Errorf("error: %v", err)
 		}
 		if got := outcomes(t, s, "u"); got[0] != "Done X expired" || slices.Contains(got[1:], "Done X expired") {
 			t.Errorf("inbox: %q", got)
 		}
 		s.Store = store
-		if err := s.SweepThreads(ctx, words); err != nil {
+		if err := s.SweepThreads(ctx, sweeping); err != nil {
 			t.Fatal(err)
 		}
 		if got := outcomes(t, s, "u"); slices.Contains(got, "Do X ") {
@@ -133,12 +136,12 @@ func TestSweepThreads(t *testing.T) {
 		asked(t, s, at, "u", "v")
 		run(t, s, st)
 		s.Directory = directory{t: t, left: []string{"u"}, err: errors.New("ward is down")}
-		if err := s.SweepThreads(ctx, words); err == nil {
+		if err := s.SweepThreads(ctx, sweeping); err == nil {
 			t.Error("no error")
 		}
 		want(t, s, "u", "Do X ")
 		s.Directory = directory{t: t, left: []string{"u"}}
-		if err := s.SweepThreads(ctx, words); err != nil {
+		if err := s.SweepThreads(ctx, sweeping); err != nil {
 			t.Fatal(err)
 		}
 		want(t, s, "u", "Done X withdrawn")
@@ -203,5 +206,112 @@ func TestErrorsOfProvidersStayWithTheDelivery(t *testing.T) {
 	got, err := s.Get(ctx, "a", n.ID)
 	if err != nil || got.Deliveries[0].State != notify.Failed || got.Deliveries[0].Error != later.Error() {
 		t.Errorf("given up: %+v %v", got.Deliveries, err)
+	}
+}
+
+// What a source asks of the holders of a role waits for them without end, also
+// after what else is that old was deleted, and until they lose the role.
+func TestAsksOfReviewers(t *testing.T) {
+	ctx, at := t.Context(), time.Now()
+	s, st := setup(t)
+	s.Reviewers = map[string][]string{"lark": {"reviewer"}}
+	round := notify.Thread{Key: "lark:1", Time: time.Unix(0, 0)}
+	send := func(user string, thread notify.Thread) {
+		t.Helper()
+		if _, _, err := s.Send(ctx, "a", notifications.Draft{Recipient: notify.Recipient{UserID: user}, Template: "i", Data: map[string]string{"x": "X"}, Thread: thread}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, u := range []string{"u", "v", "w"} {
+		send(u, round)
+	}
+	send("u", notify.Thread{})
+	run(t, s, st)
+	want := func(user string, items ...string) {
+		t.Helper()
+		if got := outcomes(t, s, user); !slices.Equal(got, items) {
+			t.Errorf("inbox of %s: %q, want %q", user, got, items)
+		}
+	}
+	for _, u := range []string{"u", "v", "w"} {
+		if _, err := s.MarkAllRead(ctx, notifications.User{App: "a", ID: u}, time.Time{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.Now = func() time.Time { return at.Add(1000 * time.Hour) }
+	if n, err := s.Housekeep(ctx, time.Hour, time.Hour); err != nil || n != 2 {
+		t.Errorf("deleted %d: %v", n, err)
+	}
+	want("u", "Do X ")
+
+	// Ward does not answer, then says that v lost the role.
+	s.Directory = directory{t: t, left: []string{"v"}, err: notifications.ErrUnanswered}
+	if err := s.SweepThreads(ctx, sweeping); err == nil {
+		t.Error("no error without ward")
+	}
+	want("v", "Do X ")
+	s.Directory = directory{t: t, left: []string{"v"}}
+	if err := s.SweepThreads(ctx, sweeping); err != nil {
+		t.Fatal(err)
+	}
+	want("u", "Do X ")
+	want("v", "Done X withdrawn")
+
+	// It is settled, once for all, and what comes late is refused. Now it goes
+	// like anything else.
+	if err := s.CloseThread(ctx, notifications.CloseThread{App: "a", Thread: round, Outcome: notify.Dismissed, Words: words}); err != nil {
+		t.Fatal(err)
+	}
+	want("u", "Done X dismissed")
+	want("w", "Done X dismissed")
+	if _, _, err := s.Send(ctx, "a", notifications.Draft{Recipient: notify.Recipient{UserID: "x"}, Template: "i", Data: map[string]string{"x": "X"}, Thread: round}); !errors.Is(err, notify.ErrThreadClosed) {
+		t.Errorf("late: %v", err)
+	}
+	if n, err := s.Housekeep(ctx, time.Hour, time.Hour); err != nil || n == 0 {
+		t.Errorf("deleted %d: %v", n, err)
+	}
+	want("u")
+}
+
+// One who loses the role before a delivery gets nothing, and one that ward does
+// not answer about waits.
+func TestDeliverToReviewers(t *testing.T) {
+	s, st := setup(t)
+	s.Reviewers = map[string][]string{"lark": {"reviewer"}}
+	n, _, err := s.Send(t.Context(), "a", notifications.Draft{Recipient: notify.Recipient{UserID: "u"}, Template: "i", Data: map[string]string{"x": "X"}, Thread: notify.Thread{Key: "lark:1", Time: time.Unix(0, 0)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range st.take() {
+		if err := s.Plan(t.Context(), string(m.Payload)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	state := func() string {
+		t.Helper()
+		got, err := s.Get(t.Context(), "a", n.ID)
+		if err != nil || len(got.Deliveries) != 1 {
+			t.Fatalf("%+v %v", got, err)
+		}
+		return string(got.Deliveries[0].State) + " " + got.Deliveries[0].Reason
+	}
+	jobs := st.take()
+	s.Directory = directory{t: t, err: notifications.ErrUnanswered}
+	for _, m := range jobs {
+		if err := s.Deliver(t.Context(), string(m.Payload)); err != nil {
+			t.Errorf("not put off: %v", err)
+		}
+	}
+	if got := state(); !strings.HasPrefix(got, "pending") {
+		t.Errorf("without ward: %s", got)
+	}
+	s.Directory = directory{t: t, left: []string{"u"}}
+	for _, m := range st.take() {
+		if err := s.Deliver(t.Context(), string(m.Payload)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := state(); got != "skipped not_allowed" {
+		t.Errorf("without the role: %s", got)
 	}
 }

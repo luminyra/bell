@@ -1,6 +1,6 @@
-import { Bell, FileText, LayoutDashboard, type LucideIcon, RadioTower, ScrollText, Settings2, SlidersHorizontal } from "lucide-react";
+import { Bell, FileText, LayoutDashboard, ListTodo, type LucideIcon, RadioTower, ScrollText, Settings2, SlidersHorizontal } from "lucide-react";
 
-export type Page = "overview" | "audit" | "notifications" | "templates" | "channels" | "preferences" | "settings";
+export type Page = "overview" | "todos" | "audit" | "notifications" | "templates" | "channels" | "preferences" | "settings";
 
 export interface NavItem {
   path: string;
@@ -29,6 +29,7 @@ export function nav(app?: string): NavGroup[] {
     {
       items: [
         { path: "/", label: "overview", icon: LayoutDashboard },
+        { path: "/todos", label: "todos", icon: ListTodo },
         { path: "/audit", label: "audit", icon: ScrollText },
       ],
     },

@@ -3,6 +3,7 @@ package persistence
 import (
 	"context"
 	"database/sql"
+	"strings"
 	"time"
 
 	"github.com/luminyra/bell/internal/application/notifications"
@@ -82,12 +83,19 @@ func (s *Store) OverdueThreads(ctx context.Context, at time.Time, after notifica
 }
 
 // RestrictedAsks returns whom the notifications ask that are open at at and
-// that only the credential managers of an organization may see.
-func (s *Store) RestrictedAsks(ctx context.Context, at time.Time) ([]notifications.Ask, error) {
+// that only the credential managers of an organization may see, and those of
+// sources, which have no end of their own.
+func (s *Store) RestrictedAsks(ctx context.Context, at time.Time, sources []string) ([]notifications.Ask, error) {
 	return s.asks(ctx, `
-		SELECT app_id, thread, max(thread_at) AS thread_at, organization_id, user_id FROM notifications
-		WHERE organization_id <> '' AND expires_at > @at AND thread <> '' GROUP BY app_id, organization_id, user_id, thread
-		ORDER BY app_id, organization_id, user_id, thread`, cask.Args{"at": at})
+		SELECT app_id, thread, max(thread_at) AS thread_at, organization_id, user_id FROM (
+			SELECT app_id, thread, thread_at, organization_id, user_id FROM notifications
+			WHERE organization_id <> '' AND expires_at > @at AND thread <> ''
+			UNION ALL
+			SELECT app_id, thread, thread_at, organization_id, user_id FROM notifications
+			WHERE organization_id = '' AND thread <> '' AND expires_at IS NULL
+				AND split_part(thread, ':', 1) = ANY (string_to_array(@sources, ','))
+		) asks GROUP BY app_id, organization_id, user_id, thread
+		ORDER BY app_id, organization_id, user_id, thread`, cask.Args{"at": at, "sources": strings.Join(sources, ",")})
 }
 
 func (s *Store) asks(ctx context.Context, query string, args cask.Args) ([]notifications.Ask, error) {

@@ -41,6 +41,11 @@ var viewerMethods = map[string]bool{
 	"GetPreferences": true, "ListAuditEvents": true,
 }
 
+// ownMethods are the methods of AdminService about the caller alone, for
+// whoever signs in to the console's app. Those who settle reports in lark need
+// no role in bell to see that one waits.
+var ownMethods = map[string]bool{"ListMyInbox": true, "MarkMyInboxRead": true}
+
 // Operators authenticates the people who use the console: by ward's access
 // tokens of the console's app, and by nothing else.
 type Operators struct {
@@ -79,7 +84,7 @@ func (o *Operators) authorize(ctx context.Context, method string) (context.Conte
 		op.Name = id.Email
 	}
 	switch {
-	case op.Admin:
+	case op.Admin, ownMethods[strings.TrimPrefix(method, adminPrefix)]:
 	case !id.HasRole(o.ViewerRoles...):
 		return ctx, errNotOperator
 	case !viewerMethods[strings.TrimPrefix(method, adminPrefix)]:

@@ -54,8 +54,8 @@ func TestProfiles(t *testing.T) {
 		}
 	}
 	for key, want := range map[string]bool{"sk_mine": true, "sk_other": false} {
-		if ok, err := p.CheckKey(ctx, "shop", key); ok != want || err != nil {
-			t.Errorf("%s: %v %v", key, ok, err)
+		if ok, readOnly, err := p.CheckKey(ctx, "shop", key); ok != want || readOnly || err != nil {
+			t.Errorf("%s: %v %v %v", key, ok, readOnly, err)
 		}
 	}
 	// Without ward, the names from before stay, and it is not asked each time.
@@ -72,7 +72,38 @@ func TestProfiles(t *testing.T) {
 	if _, err := p.HasApp(ctx, "shop"); err == nil {
 		t.Error("an app of a ward that is down")
 	}
-	if _, err := p.CheckKey(ctx, "shop", "sk_mine"); err == nil || strings.Contains(err.Error(), "sk_mine") {
+	if _, _, err := p.CheckKey(ctx, "shop", "sk_mine"); err == nil || strings.Contains(err.Error(), "sk_mine") {
 		t.Error(err)
+	}
+}
+
+// Ward says what a key is, whatever it begins with.
+func TestCheckKeyThatOnlyReads(t *testing.T) {
+	answer, code := "", http.StatusOK
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/access/key" || r.Header.Get("Authorization") != "Bearer rk_mine" {
+			t.Errorf("%s %s", r.Method, r.URL.Path)
+		}
+		w.WriteHeader(code)
+		_, _ = io.WriteString(w, answer)
+	}))
+	defer s.Close()
+	p := &ward.Profiles{URL: s.URL}
+	for _, x := range []struct {
+		answer       string
+		code         int
+		ok, readOnly bool
+		fails        bool
+	}{
+		{`{"appId":"shop","readOnly":true}`, 200, true, true, false},
+		{`{"appId":"shop","readOnly":false}`, 200, true, false, false},
+		{`{"appId":"blog","readOnly":true}`, 200, false, false, false},
+		{`{}`, 401, false, false, false},
+		{`{}`, 404, false, false, true}, // a ward without such keys.
+	} {
+		answer, code = x.answer, x.code
+		if ok, readOnly, err := p.CheckKey(t.Context(), "shop", "rk_mine"); ok != x.ok || readOnly != x.readOnly || (err != nil) != x.fails {
+			t.Errorf("%s: %v %v %v", x.answer, ok, readOnly, err)
+		}
 	}
 }

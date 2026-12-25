@@ -48,6 +48,9 @@ type Config struct {
 	// Coffer words coffer's events as notices to those who may approve, and
 	// to those whose agents asked.
 	Coffer Coffer `toml:"coffer" env:"COFFER" reload:"restart"`
+	// Lark and Murmur tell operators of the reports that users make in them.
+	Lark   Reported `toml:"lark" env:"LARK" reload:"restart"`
+	Murmur Reported `toml:"murmur" env:"MURMUR" reload:"restart"`
 	// NATS carries bell's events, with events.enabled, and those of till,
 	// coffer and ward, with till.enabled, coffer.enabled and
 	// ward.events.enabled. bell starts and serves without it, and catches up
@@ -273,6 +276,28 @@ type Coffer struct {
 	// CheckEvery is how often requests whose time is over, and those of people
 	// who may no longer decide, are closed in the inboxes.
 	CheckEvery time.Duration `toml:"check_every" env:"CHECK_EVERY" default:"1m"`
+}
+
+// Reported reads from its JetStream stream, on bell's NATS, the reports that
+// users make in a service, lark or murmur, and tells those who may settle them:
+// the holders of Roles in the app of the console, which the consoles of both
+// services sign in to as well. What they are told closes once it is settled.
+type Reported struct {
+	Enabled bool `toml:"enabled" env:"ENABLED"`
+	// SubjectPrefix is the service's events.subject_prefix, and Stream its
+	// events.stream. Empty takes its default.
+	SubjectPrefix string `toml:"subject_prefix" env:"SUBJECT_PREFIX"`
+	Stream        string `toml:"stream" env:"STREAM"`
+	// Group names the durable consumer that bell's replicas share.
+	Group string `toml:"group" env:"GROUP" default:"bell"`
+	// Concurrency is how many events are handled at once.
+	Concurrency int `toml:"concurrency" env:"CONCURRENCY" default:"2"`
+	// Roles are the service's console.admin_roles, whose holders settle reports.
+	// Empty takes its default, lark.admin or murmur.admin.
+	Roles []string `toml:"roles" env:"ROLES"`
+	// URL is the page of a report in a console, with {app} and {report} in the
+	// place of the IDs. Empty puts no link in the notices.
+	URL string `toml:"url" env:"URL"`
 }
 
 // Retention says how long records are kept.

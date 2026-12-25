@@ -9,7 +9,9 @@ import (
 
 	"github.com/luminyra/bell/internal/adapter/live"
 	"github.com/luminyra/bell/internal/application/notifications"
+	"github.com/luminyra/bell/internal/domain/notify"
 	cofferport "github.com/luminyra/bell/internal/port/coffer"
+	"github.com/luminyra/bell/internal/port/reports"
 	"github.com/luminyra/ioc"
 	"github.com/luminyra/obs/oteltick"
 	"github.com/luminyra/obs/telemetry"
@@ -20,6 +22,15 @@ import (
 
 // jobs are what bell does every so often, on each replica.
 type jobs struct{ *tick.Scheduler }
+
+// todo names the template that words an inbox item of t once it is settled.
+func todo(t notify.Thread, o notify.Outcome) string {
+	switch source := t.Source(); source {
+	case reports.Lark, reports.Murmur:
+		return reports.Todo(source, o)
+	}
+	return cofferport.Todo(o)
+}
 
 func newJobs(c *ioc.Container) jobs {
 	cfg, service, ins := c.Need[Config](), c.Need[*notifications.Service](), c.Need[*telemetry.Instruments]()
@@ -38,10 +49,11 @@ func newJobs(c *ioc.Container) jobs {
 			return err
 		},
 	}))
-	// Also when coffer.enabled is off again: what was asked stays in inboxes.
+	// Also when coffer, lark or murmur is no longer read: what was asked stays in
+	// inboxes.
 	s.Add(oteltick.Job(ins, tick.Job{
 		Name: "bell.approvals", Schedule: interval(cfg.Coffer.CheckEvery),
-		Run: func(ctx context.Context) error { return service.SweepThreads(ctx, cofferport.Todo) },
+		Run: func(ctx context.Context) error { return service.SweepThreads(ctx, todo) },
 	}))
 	use := c.Need[*live.Settings]()
 	s.Add(oteltick.Job(ins, tick.Job{

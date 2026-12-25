@@ -5,6 +5,7 @@ package wardtest
 
 import (
 	"context"
+	"maps"
 	"net"
 	"slices"
 	"strconv"
@@ -184,6 +185,31 @@ func (s *Server) ListMembers(ctx context.Context, r *accessv1.ListMembersRequest
 		out.Members = append(out.Members, &accessv1.Member{UserId: m.UserID, Roles: m.Roles})
 	}
 	if from+page < len(members) {
+		out.NextPageToken = strconv.Itoa(from + page)
+	}
+	return out, nil
+}
+
+// ListUsersWithRoles serves those who hold any of some roles in the app, two to a
+// page, but for the disabled.
+func (s *Server) ListUsersWithRoles(ctx context.Context, r *accessv1.ListUsersWithRolesRequest) (*accessv1.ListUsersWithRolesResponse, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	app, err := s.app(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var found []*accessv1.UserRoles
+	for _, key := range slices.Sorted(maps.Keys(s.users)) {
+		id, ok := strings.CutPrefix(key, app+"/")
+		if u := s.users[key]; ok && !u.Disabled && slices.ContainsFunc(u.Roles, func(x string) bool { return slices.Contains(r.GetRoles(), x) }) {
+			found = append(found, &accessv1.UserRoles{UserId: id, Roles: u.Roles})
+		}
+	}
+	const page = 2
+	from, _ := strconv.Atoi(r.GetPageToken())
+	out := &accessv1.ListUsersWithRolesResponse{Users: found[from:min(from+page, len(found))]}
+	if from+page < len(found) {
 		out.NextPageToken = strconv.Itoa(from + page)
 	}
 	return out, nil

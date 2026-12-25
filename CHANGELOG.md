@@ -8,6 +8,9 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- **Reports from lark and murmur**, with `[lark]` and `[murmur]` (off by default): the users of `console.app` who hold `lark.admin` or `murmur.admin` are told of messages, posts and comments that users report, by email, push and the inbox, in the `reports` category, which users may opt out of. The to-do has no deadline and closes once the report is settled, with the outcome `dismissed`, `upheld` or `canceled`.
+- The console has *To-dos*, what waits for the operator who signed in, by `AdminService.ListMyInbox` and `MarkMyInboxRead`. Both need no role in bell.
+- bell takes ward's keys that only read, `rk_…`, which are enough for it. This and the reports need a ward with `GET /v1/access/key` and `GET /v1/access/users`: replace ward first.
 - Apps and their channels are set up in the console, while bell runs: email, the three SMS providers, push, WeCom, DingTalk, Feishu, WeChat, webhooks and the inbox. A save is checked, in use on every replica within about a second, and one of the last 10 versions can be made live again. A channel can be turned off, deleted and tested with a real message. An app's default language, categories, limits, ward key and backend keys are on its settings page; a new key is shown once. Every change is in the audit log, by the names of the fields.
 - The secrets of channels and the apps' ward keys are sealed in the database with the key of `[secrets]`, which `bell keygen` makes. They can be replaced but not read back, and a secret must be entered again when the server that it is sent to changes, in the console or by a write to the database, beside which it does not open. A new key seals everything again at the start.
 - Each replica sends with a copy of the settings in memory. While they cannot be read, or when those of one channel or app cannot be used, the ones from before stay in use, the others are updated, and the console says why. Without any from before, what goes through that channel or app waits for up to a day, and nothing else does.
@@ -30,6 +33,8 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- bell serves `console.app`, once it is added in the console, so that operators can be told of what waits for them. What kept it from that holds in another way: the app gets no keys of bell's, those that it has are not taken, its ward key must be one that only reads, and `InboxService` refuses its tokens. `App.operators` marks it. No database change is needed.
+- What asks for something without a deadline is kept past `retention` until it is settled.
 - **Breaking**, for a database of a bell from between 2026-12-26 02:30 and this change: `channel_versions` has a new column `revision`, and what was sealed no longer opens. Make the database anew and import again.
 - **Breaking:** `[[apps]]`, `[templates]`, `limits` and `webhooks.allow_private_networks` are gone from the configuration, and bell does not start with them. `[secrets]` is new and required. What an app is called comes from ward's public endpoint `/oauth2/apps`: replace ward first, as bell shows the ID, and adds no app, with a ward that does not have it. To upgrade, stop bell, back up the database and the configuration, run the SQL below in one transaction, write the new configuration, and run `bell import old.toml -config bell.toml`, first as it is, then with `-yes`. Going back takes the backup of both.
 

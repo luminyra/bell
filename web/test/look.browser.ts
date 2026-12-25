@@ -19,7 +19,7 @@ const axe = await readFile(createRequire(import.meta.url).resolve("axe-core/axe.
 const shop = "apps/01a2a202-8d43-7a49-bd6d-8588e016ad4d";
 const story = `${shop}/notifications/01KD5N000020QW8ZT3`;
 const bare = "apps/01a2a202-8d51-76f5-a2d8-edf9261bb394/channels"; // without an email channel
-const pages = ["", shop, `${shop}/notifications`, `${shop}/notifications?state=failed`, story, `${shop}/templates`, `${shop}/templates/order.shipped`, `${shop}/channels`, `${shop}/channels/email`, `${shop}/channels/sms`, `${shop}/channels/push`, `${shop}/channels/webhook`, `${shop}/channels/feishu`, `${shop}/channels/wecom`, `${shop}/channels/inbox`, `${shop}/settings`, bare.replace("channels", "settings"), bare, `${shop}/preferences`, `${shop}/preferences?user=usr_1018`, "audit", "nowhere"];
+const pages = ["", "todos", shop, `${shop}/notifications`, `${shop}/notifications?state=failed`, story, `${shop}/templates`, `${shop}/templates/order.shipped`, `${shop}/channels`, `${shop}/channels/email`, `${shop}/channels/sms`, `${shop}/channels/push`, `${shop}/channels/webhook`, `${shop}/channels/feishu`, `${shop}/channels/wecom`, `${shop}/channels/inbox`, `${shop}/settings`, bare.replace("channels", "settings"), bare, `${shop}/preferences`, `${shop}/preferences?user=usr_1018`, "audit", "nowhere"];
 const looks = [
   { locale: "en-US", colorScheme: "light", viewport: { width: 1440, height: 900 } },
   { locale: "zh-CN", colorScheme: "light", viewport: { width: 1024, height: 768 } },
@@ -153,6 +153,39 @@ test("apps have the icons of ward, and letters without ward", async () => {
   assert.deepEqual([await mark("山隅书店").getAttribute("data-icon"), await mark("山隅书店").innerText()], [null, "山"]);
   assert.equal(await page.locator("[data-sonner-toast]").count(), 0);
   await close();
+});
+
+describe("what waits for an operator", { concurrency: 3 }, () => {
+  test("leads to where it is settled, until it was", async () => {
+    const { page, problems, close } = await open("todos");
+    const row = (title: string) => page.getByRole("listitem").filter({ hasText: title });
+    await row("山隅书店 有消息被举报").waitFor();
+    assert.equal(await row("山隅书店 有消息被举报").getByRole("link", { name: "Open" }).getAttribute("href"), "https://console.example.com/#/reports/1");
+    assert.equal(await row("举报已处理").getByRole("link").count(), 0);
+    await row("举报已处理").getByText("Acted on").waitFor();
+    const [sent] = await Promise.all([page.waitForRequest((r) => r.url().endsWith("inbox:markRead")), page.getByRole("button", { name: "Mark all as read" }).click()]);
+    assert.deepEqual(sent.postDataJSON(), { ids: ["todo-1", "todo-2"] });
+    assert.deepEqual(problems, []);
+    await close();
+  });
+
+  test("is there for someone without a role in bell, and nothing else is", async () => {
+    const { page, problems, close } = await open("", {}, "guest");
+    await page.getByRole("heading", { level: 1, name: "To-dos" }).waitFor();
+    await page.getByText("山隅书店 有消息被举报").waitFor();
+    assert.equal(await page.getByRole("navigation").count(), 0);
+    assert.deepEqual(await audit(page), []);
+    assert.deepEqual(problems, []);
+    await close();
+  });
+
+  test("and the app they sign in to has no keys, and a ward key that reads", async () => {
+    const { page, close } = await open("apps/77617264-0000-8000-8000-636f6e736f6c/settings");
+    await page.getByText("So it has no keys").waitFor();
+    await page.getByText("bell takes only a key that reads").waitFor();
+    assert.equal(await page.getByRole("button", { name: "New key" }).count(), 0);
+    await close();
+  });
 });
 
 describe("setting up a channel", { concurrency: 3 }, () => {

@@ -47,7 +47,9 @@ type Config struct {
 	Source  Source
 	Secrets stored.Sealer
 	Opener  Opener
-	// ConsoleApp is the app that operators sign in to, which is never served.
+	// ConsoleApp is the app that operators sign in to. What the database has for
+	// it that would make it an app like others is not used: see
+	// settings.Service.ConsoleApp.
 	ConsoleApp string
 	// Opened, when set, may change a channel that was opened, such as to a
 	// fake of a test.
@@ -123,10 +125,6 @@ func (s *Settings) now() *snapshot {
 func (s *Settings) next(ctx context.Context, old *snapshot, all settings.Everything) *snapshot {
 	next := &snapshot{apps: map[string]*app{}, keys: map[string]settings.Key{}}
 	for _, a := range all.Apps {
-		if a.ID == s.ConsoleApp {
-			s.Config.Logger.ErrorContext(ctx, "an app is not served: operators sign in to it, and its backend could make its users operators", slog.String("app", a.ID))
-			continue
-		}
 		x := &app{App: a, known: a.Problem == nil, channels: map[notify.Channel]*channel{}}
 		if a.Problem != nil {
 			s.keep(ctx, x, old.apps[a.ID])
@@ -138,6 +136,11 @@ func (s *Settings) next(ctx context.Context, old *snapshot, all settings.Everyth
 		}
 	}
 	for _, k := range all.Keys {
+		if k.App == s.ConsoleApp {
+			// It was an app like others before console.app named it.
+			s.Config.Logger.ErrorContext(ctx, "a key is not taken: operators sign in to its app, for which no backend may send; revoke it in the console", slog.String("app", k.App), slog.String("key", k.ID))
+			continue
+		}
 		if a := next.apps[k.App]; a != nil && a.Enabled {
 			next.keys[k.Digest] = k
 		}
@@ -179,6 +182,11 @@ func (s *Settings) openWardKey(ctx context.Context, a, old *app) {
 		return
 	}
 	key, err := a.OpenWardKey(s.Secrets)
+	if err == nil && a.ID == s.ConsoleApp && !settings.ReadsOnly(key) {
+		s.Config.Logger.ErrorContext(ctx, "an app's ward key is not used: operators sign in to the app, and the key does more than read; set a read-only one in the console", slog.String("app", a.ID))
+		a.wardKeyErr = fmt.Errorf("app %s: its ward key does more than read", a.ID)
+		return
+	}
 	if err == nil {
 		a.wardKey = key
 		return
@@ -300,6 +308,13 @@ func (s *Settings) WardKey(id string) (string, error) {
 		return "", nil
 	}
 	return a.wardKey, a.wardKeyErr
+}
+
+// UserApps lists the apps whose users read their inbox by InboxService: those
+// that Serves is true of, but for that of the operators, who read theirs by
+// AdminService.
+func (s *Settings) UserApps() []string {
+	return slices.DeleteFunc(s.IDs(), func(id string) bool { return id == s.ConsoleApp })
 }
 
 // Limits returns the rate limits of an app.

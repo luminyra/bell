@@ -141,7 +141,7 @@ func registerAdapters(c *ioc.Container) {
 	c.Provide(func(c *ioc.Container) (*rpc.AppVerifier, error) {
 		secrets := c.Need[Config]().Auth.GatewaySecrets
 		return &rpc.AppVerifier{
-			Apps: c.Need[*live.Settings]().IDs,
+			Apps: c.Need[*live.Settings]().UserApps,
 			New:  func(apps []string) (*wardsdk.Verifier, error) { return newVerifier(c, apps, secrets) },
 		}, nil
 	})
@@ -225,6 +225,7 @@ func registerAdapters(c *ioc.Container) {
 			Senders:   c.Need[*channels.Senders](),
 			Templates: c.Need[*catalog.Service](),
 			Limits:    c.Need[*outbound.Limits](),
+			Reviewers: c.Need[Config]().reviewers(),
 			Apps:      c.Need[*live.Settings](),
 			Layers:    []writ.Layer{otelwrit.Middleware(c.Need[*telemetry.Instruments]()), writ.Log(logger, writ.RefusedWhen(notify.Moot))},
 			Commit:    c.Need[*outbound.Events]().Commit(db, c.Need[workOutbox]().Outbox, events),
