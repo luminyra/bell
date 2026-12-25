@@ -13,11 +13,17 @@ const hour = 3_600_000;
 const at = (hours: number) => new Date(start - hours * hour).toISOString();
 
 const categories = [{ name: "security", required: true }, { name: "billing" }, { name: "orders" }, { name: "digest" }];
+// ward's word on its apps: the first has an icon, and that of the second
+// cannot be had.
+const shop = "01a2a202-8d43-7a49-bd6d-8588e016ad4d";
+const notes = "01a2a202-8d51-76f5-a2d8-edf9261bb394";
+const wardApps = (url: URL) => ({ apps: [{ app_id: shop, name: "山隅书店" }, { app_id: notes, name: "Fieldnotes" }].filter((a) => url.searchParams.getAll("app_id").includes(a.app_id)).map((a) => ({ ...a, icon_url: `${url.origin}/oauth2/apps/${a.app_id}/icon/look/128.png` })) });
+const wardIcon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#0f766e"/><path d="M12 20l18 5v24l-18-5zM52 20l-18 5v24l18-5z" fill="#fff"/></svg>';
+
 const apps: App[] = [
-  { appId: "01KD4BOOKSHOP", name: "山隅书店", defaultLocale: "zh-CN", categories },
-  { appId: "01KD4FIELDNOTES", name: "Fieldnotes", defaultLocale: "en", categories },
+  { appId: shop, name: "山隅书店", defaultLocale: "zh-CN", categories },
+  { appId: notes, name: "Fieldnotes", defaultLocale: "en", categories },
 ];
-const [shop, notes] = apps.map((a) => a.appId);
 
 const text = (locale: string, channel: Channel, title: string, body: string) => (channel === "CHANNEL_EMAIL" ? { locale, channel, subject: title, text: body } : channel === "CHANNEL_SMS" ? { locale, channel, text: `${title}：${body}` } : { locale, channel, title, body });
 const content = (category: string, channels: Channel[], title: string, body: string, fallbacks: TemplateContent["fallbacks"] = []): TemplateContent => ({
@@ -213,6 +219,9 @@ export function mock(): Plugin {
     if (req.method === "POST" || req.method === "PUT") for await (const chunk of req) sentBody += chunk;
     // The API's requests carry no cookies: the state goes in their address.
     const picked = /(?:^|; )look=(\w+)/.exec(req.headers.cookie ?? "")?.[1];
+    if (url.pathname === "/oauth2/apps") return json(wardApps(url));
+    if (url.pathname.startsWith(`/oauth2/apps/${shop}/icon/`)) return void res.writeHead(200, { "Content-Type": "image/svg+xml" }).end(wardIcon);
+    if (url.pathname.startsWith("/oauth2/apps/")) return void res.writeHead(404).end();
     if (url.pathname === "/config.json") return json({ issuer: url.origin, client_id: "look", server: picked ? `/look-${picked}/` : "/" });
     // A ward that lets everyone in at once: the nonce comes back in the code.
     const there = (p: string) => `${url.origin}/oauth2/${p}`;

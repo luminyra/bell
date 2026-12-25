@@ -1,3 +1,4 @@
+import { AppMark } from "@luminyra/console/app-mark";
 import { EntityIcon } from "@luminyra/console/entity-icon";
 import { Facts } from "@luminyra/console/facts";
 import { FlowGraph, FlowKey, type FlowLink, type FlowNode } from "@luminyra/console/flow-graph";
@@ -9,8 +10,8 @@ import { ArrowRight, CircleAlert, CircleCheck, CircleHelp, CircleSlash, Clock, E
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { AppMark } from "@/components/app-mark";
 import { channelColor, ChannelTile, TemplateTile, useChannelName, useEvent, useReason } from "@/components/labels";
+import { markOf } from "@/hooks/use-apps";
 import type { App, Channel, DeliveryState } from "@/lib/api";
 import { type Band, flowColumns, graph, isFailing, type Place, rest, type Way } from "@/lib/flow";
 import { count } from "@/lib/format";
@@ -104,7 +105,7 @@ function PlaceIcon({ place: p, apps }: { place: Place; apps: App[] }) {
   switch (flowColumns[p.column]) {
     case "event": {
       const app = apps.find((a) => `app:${a.appId}` === p.key);
-      return app ? <AppMark app={app} size="sm" className="rounded-md" /> : p.key.startsWith("app:") ? <EntityIcon kind="application" /> : <TemplateTile name={p.key} />;
+      return app ? <AppMark {...markOf(app)} size="sm" beside className="rounded-md" /> : p.key.startsWith("app:") ? <EntityIcon kind="application" /> : <TemplateTile name={p.key} />;
     }
     case "template":
       return <EntityIcon kind="template" mark={p.key === rest ? <Ellipsis /> : undefined} />;

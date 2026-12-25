@@ -3,7 +3,7 @@ import { useLocation } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 
 import { nav } from "@/components/layout/nav";
-import { useApp } from "@/lib/queries";
+import { useApp } from "@/hooks/use-apps";
 
 // PageCrumbs names the app, the page and, on a detail page, the item. Pages
 // outside an app are named by their title alone.

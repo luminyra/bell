@@ -1,8 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "@tanstack/react-router";
 
+import { useApps } from "@/hooks/use-apps";
 import type { App } from "@/lib/api";
-import { appsQuery } from "@/lib/queries";
 
 const storageKey = "bell.app";
 
@@ -10,7 +9,7 @@ const storageKey = "bell.app";
 // page is open, else the one opened last in this browser, else the first.
 export function useCurrentApp(): App | undefined {
   const pathname = useLocation({ select: (l) => l.pathname });
-  const apps = useQuery(appsQuery).data ?? [];
+  const apps = useApps().data ?? [];
   const open = /^\/apps\/([^/]+)/.exec(pathname)?.[1];
   const current = open === undefined ? undefined : apps.find((a) => a.appId === decodeURIComponent(open));
   if (current) localStorage.setItem(storageKey, current.appId);

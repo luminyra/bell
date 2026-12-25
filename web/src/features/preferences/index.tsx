@@ -17,9 +17,10 @@ import { type CSSProperties, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ChannelTile, useChannelName } from "@/components/labels";
+import { useApp } from "@/hooks/use-apps";
 import { type App, type Channel, channels, type Preferences as Shape } from "@/lib/api";
 import { languageName } from "@/lib/format";
-import { channelsQuery, preferencesQuery, useApp } from "@/lib/queries";
+import { channelsQuery, preferencesQuery } from "@/lib/queries";
 import { isQuiet, minute, nowIn, spansOf } from "@/lib/quiet";
 
 const page = getRouteApi("/apps/$app/preferences");

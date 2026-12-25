@@ -7,7 +7,6 @@ import { PageHeader } from "@luminyra/console/page-header";
 import { Card } from "@luminyra/console/ui/card";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@luminyra/console/ui/input-group";
 import { Clip, When } from "@luminyra/console/when";
-import { useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { FilePlus2, FlaskConical, History, type LucideIcon, Pencil, RotateCw, Search, Undo2, Upload } from "lucide-react";
 import { useState } from "react";
@@ -16,10 +15,11 @@ import { useTranslation } from "react-i18next";
 import { ChannelName } from "@/components/labels";
 import { Raw } from "@/components/raw";
 import { useSession } from "@/context/session";
+import { useApps } from "@/hooks/use-apps";
 import type { AuditEvent, Channel } from "@/lib/api";
 import { active, type AuditFilter } from "@/lib/filters";
 import { toDay } from "@/lib/format";
-import { appsQuery, auditQuery, usePages } from "@/lib/queries";
+import { auditQuery, usePages } from "@/lib/queries";
 
 const page = getRouteApi("/audit");
 
@@ -32,7 +32,7 @@ export function Audit() {
   const { me } = useSession();
   const filter = page.useSearch();
   const navigate = page.useNavigate();
-  const apps = useQuery(appsQuery).data ?? [];
+  const apps = useApps().data ?? [];
   const list = usePages(auditQuery(filter));
   const set = (change: AuditFilter) => void navigate({ to: "/audit", search: { ...filter, ...change }, replace: true });
   const nameOf = (id?: string) => apps.find((a) => a.appId === id)?.name ?? id ?? "";

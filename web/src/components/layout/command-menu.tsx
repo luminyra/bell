@@ -1,3 +1,4 @@
+import { AppMark } from "@luminyra/console/app-mark";
 import { CommandPalette, PaletteGroup, PaletteRow } from "@luminyra/console/command-palette";
 import type { CommandMenuProps } from "@luminyra/console/shell";
 import { useQuery } from "@tanstack/react-query";
@@ -5,12 +6,12 @@ import { FileText } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { AppMark } from "@/components/app-mark";
 import { nav } from "@/components/layout/nav";
 import { useSession } from "@/context/session";
+import { markOf, useApps } from "@/hooks/use-apps";
 import { useCurrentApp } from "@/hooks/use-current-app";
 import { enc } from "@/lib/api";
-import { appsQuery, configuredQuery, templatesQuery } from "@/lib/queries";
+import { configuredQuery, templatesQuery } from "@/lib/queries";
 
 // CommandMenu finds a page, an app or a template of the current app, and
 // changes the console's preferences.
@@ -18,7 +19,7 @@ export default function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
   const { t } = useTranslation();
   const { signOut } = useSession();
   const app = useCurrentApp();
-  const apps = useQuery(appsQuery).data ?? [];
+  const apps = useApps().data ?? [];
   const [query, setQuery] = useState("");
   const typed = query.trim();
   const own = useQuery({ ...templatesQuery(app?.appId ?? ""), enabled: open && !!app }).data ?? [];
@@ -42,7 +43,7 @@ export default function CommandMenu({ open, onOpenChange }: CommandMenuProps) {
 
       <PaletteGroup heading={t("nav.apps")}>
         {apps.map((a) => (
-          <PaletteRow key={a.appId} value={`app ${a.appId}`} keywords={[a.name, a.appId]} mark={<AppMark app={a} size="sm" />} title={a.name} sub={a.appId} opens={{ title: a.name, path: `/apps/${enc(a.appId)}/notifications` }} />
+          <PaletteRow key={a.appId} value={`app ${a.appId}`} keywords={[a.name, a.appId]} mark={<AppMark {...markOf(a)} size="sm" beside />} title={a.name} sub={a.appId} opens={{ title: a.name, path: `/apps/${enc(a.appId)}/notifications` }} />
         ))}
       </PaletteGroup>
     </CommandPalette>

@@ -18,6 +18,7 @@ import { When } from "@luminyra/console/when";
 import { DiffView } from "@/components/diff-view";
 import { useChannelName } from "@/components/labels";
 import { useSession } from "@/context/session";
+import { useApp } from "@/hooks/use-apps";
 import { DeliveryEditor } from "@/features/templates/delivery-editor";
 import { PreviewPane } from "@/features/templates/preview-pane";
 import { Problems } from "@/features/templates/problems";
@@ -27,7 +28,7 @@ import { Versions } from "@/features/templates/versions";
 import { Way } from "@/features/templates/way";
 import { useDebounced } from "@/hooks/use-debounced";
 import { api, ApiError, type App, appPath, type Channel, type ConfiguredTemplate, type Template, type TemplateContent, templatePath } from "@/lib/api";
-import { configuredQuery, templateQuery, useApp, versionQuery } from "@/lib/queries";
+import { configuredQuery, templateQuery, versionQuery } from "@/lib/queries";
 import { qk } from "@/lib/query-keys";
 import { placeholders, reachable, render, sameContent, testableOf } from "@/lib/template";
 

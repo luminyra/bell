@@ -23,8 +23,9 @@ import { z } from "zod";
 
 import { ChannelIcon, ChannelTile, TemplateTile, useChannelName, useEvent } from "@/components/labels";
 import { useSession } from "@/context/session";
+import { useApp } from "@/hooks/use-apps";
 import { api, type App, appPath, type Channel, channels, type Template, type TemplateContent } from "@/lib/api";
-import { configuredQuery, templatesQuery, useApp } from "@/lib/queries";
+import { configuredQuery, templatesQuery } from "@/lib/queries";
 import { required } from "@/lib/schemas";
 import { blankTemplate, reachable } from "@/lib/template";
 

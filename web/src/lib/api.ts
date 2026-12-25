@@ -107,6 +107,8 @@ export interface Operator {
 export interface App {
   appId: string;
   name: string;
+  // iconUrl is of the app's icon at ward, which bell does not send.
+  iconUrl?: string;
   defaultLocale: string;
   categories?: Category[];
 }
