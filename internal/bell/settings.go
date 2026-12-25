@@ -17,13 +17,11 @@ import (
 	"github.com/luminyra/cask"
 	"github.com/luminyra/hail"
 	"github.com/luminyra/ioc"
-	"github.com/luminyra/obs/telemetry"
 	"github.com/luminyra/resil"
 	"github.com/luminyra/seal/safe"
 	"github.com/luminyra/srv"
 	"github.com/luminyra/wake"
 	"github.com/luminyra/writ"
-	"github.com/luminyra/writ/otelwrit"
 )
 
 // registerSettings adds what the apps and their channels need: the use cases
@@ -69,7 +67,7 @@ func registerSettings(c *ioc.Container) {
 			Store: c.Need[*persistence.Store](), Secrets: c.Need[*safe.Keyring](), Providers: c.Need[*providers.Providers](),
 			Ward: c.Need[*ward.Profiles](), NoWardKeys: cfg.Ward.Address == "", ConsoleApp: cfg.Console.App,
 			Changed: c.Need[*live.Settings]().Changed,
-			Layers:  []writ.Layer{otelwrit.Middleware(c.Need[*telemetry.Instruments]()), writ.Log(logger)},
+			Layers:  useCaseLayers(c),
 			Commit:  writ.Transaction(c.Need[*cask.DB]()), Audit: c.Need[*wake.Recorder](), Logger: logger,
 		}, nil
 	})

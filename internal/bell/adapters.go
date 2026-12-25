@@ -17,7 +17,6 @@ import (
 	"github.com/luminyra/bell/internal/application/notifications"
 	"github.com/luminyra/bell/internal/application/settings"
 	"github.com/luminyra/bell/internal/application/templates"
-	"github.com/luminyra/bell/internal/domain/notify"
 	"github.com/luminyra/bell/internal/port/rpc"
 	"github.com/luminyra/cask"
 	"github.com/luminyra/cask/postgres"
@@ -197,7 +196,7 @@ func registerAdapters(c *ioc.Container) {
 			Store:   c.Need[*persistence.Store](),
 			Builtin: c.Need[*templates.Set](),
 			Base:    c.Need[*live.Settings]().Base, ConsoleApp: c.Need[Config]().Console.App,
-			Layers: []writ.Layer{otelwrit.Middleware(c.Need[*telemetry.Instruments]()), writ.Log(logger)},
+			Layers: useCaseLayers(c),
 			Commit: writ.Transaction(db),
 			Audit:  c.Need[*wake.Recorder](),
 			Logger: logger,
@@ -209,7 +208,7 @@ func registerAdapters(c *ioc.Container) {
 			Store: c.Need[*persistence.Store](), Settings: c.Need[*settings.Service](), Live: use,
 			Trials:  trials{live: use, devices: c.Need[*ward.Client](), post: poster(c.Need[*providers.Providers]()), logger: logger},
 			Catalog: c.Need[*catalog.Service](), Notifications: c.Need[*notifications.Service](), Audit: c.Need[*wake.Recorder](),
-			Layers: []writ.Layer{otelwrit.Middleware(c.Need[*telemetry.Instruments]()), writ.Log(logger)},
+			Layers: useCaseLayers(c),
 			Commit: writ.Transaction(c.Need[*cask.DB]()), Logger: logger,
 		}, nil
 	})
@@ -227,12 +226,21 @@ func registerAdapters(c *ioc.Container) {
 			Limits:    c.Need[*outbound.Limits](),
 			Reviewers: c.Need[Config]().reviewers(), ConsoleApp: cfg.Console.App,
 			Apps:   c.Need[*live.Settings](),
-			Layers: []writ.Layer{otelwrit.Middleware(c.Need[*telemetry.Instruments]()), writ.Log(logger, writ.RefusedWhen(notify.Moot))},
+			Layers: useCaseLayers(c),
 			Commit: c.Need[*outbound.Events]().Commit(db, c.Need[workOutbox]().Outbox, events),
 			Audit:  c.Need[*wake.Recorder](),
 			Logger: logger,
 		}, nil
 	})
+}
+
+// useCaseLayers are the outermost layers of every use case. Both the traces and
+// the log tell what a caller got wrong, at info, from what failed in bell.
+func useCaseLayers(c *ioc.Container) []writ.Layer {
+	return []writ.Layer{
+		otelwrit.Middleware(c.Need[*telemetry.Instruments](), otelwrit.RefusedWhen(rpc.Refused)),
+		writ.Log(c.Need[*slog.Logger](), writ.RefusedWhen(rpc.Refused)),
+	}
 }
 
 // consoleVerifier checks the access tokens of the console's app.

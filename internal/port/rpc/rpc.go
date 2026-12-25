@@ -13,6 +13,8 @@ import (
 	bellv1 "github.com/luminyra/bell/api/gen/go/bell/v1"
 	"github.com/luminyra/bell/internal/application/notifications"
 	"github.com/luminyra/bell/internal/application/settings"
+	"github.com/luminyra/bell/internal/domain/notify"
+	"github.com/luminyra/errs"
 	"github.com/luminyra/seal"
 	"github.com/luminyra/trans"
 	"github.com/luminyra/trans/rpc/mw"
@@ -37,10 +39,9 @@ var (
 	errManyUsers   = ErrorDomain.Error(trans.InvalidArgument, "BELL_INVALID_ARGUMENT", "A call names one user at most.")
 )
 
-// ToPublic turns bell's domain errors into trans errors, whose reason is the
-// error's BELL_ code and whose message is its public one. Other errors pass,
-// and trans hides them.
-var ToPublic = ErrorDomain.MapCodes(map[string]trans.Code{
+// answers are the codes that bell answers its domain errors with, by their BELL_
+// code. An error that is not among them is a failure of bell's.
+var answers = map[string]trans.Code{
 	"BELL_NOT_FOUND":        trans.NotFound,
 	"BELL_UNKNOWN_TEMPLATE": trans.NotFound,
 	"BELL_INVALID_ARGUMENT": trans.InvalidArgument,
@@ -58,7 +59,27 @@ var ToPublic = ErrorDomain.MapCodes(map[string]trans.Code{
 	"BELL_SETTINGS_CHANGED": trans.Aborted,
 	"BELL_WARD_UNAVAILABLE": trans.Unavailable,
 	"BELL_APP_UNUSABLE":     trans.Unavailable,
-})
+}
+
+// ToPublic turns bell's domain errors into trans errors, whose reason is the
+// error's BELL_ code and whose message is its public one. Other errors pass,
+// and trans hides them.
+var ToPublic = ErrorDomain.MapCodes(answers)
+
+// Refused reports whether err is an answer to what the caller asked, such as for
+// something that is not there, rather than a failure of bell's or of what it
+// depends on: the classifier of writ.RefusedWhen, for the log and the traces.
+// It goes by bell's own code alone, not by the status of a call that bell made:
+// that ward refuses bell's key is not the caller's doing. An error that nobody
+// listed is a failure.
+func Refused(err error) bool {
+	if notify.Moot(err) {
+		return true
+	}
+	reason, _ := errs.Code.Outer(err)
+	code, ok := answers[reason]
+	return ok && code != trans.Unavailable
+}
 
 // Auth authenticates calls: an app's backend by one of the app's keys, a
 // user by ward's access token, or by the Identity-* headers that a gateway
