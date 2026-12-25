@@ -22,6 +22,8 @@ func RegisterAdminServiceTrans(gw *rest.Gateway, impl AdminServiceServer) error 
 			rest.Unary("GET /v1/admin/operator", client.GetOperator),
 			rest.Unary("GET /v1/admin/inbox", client.ListMyInbox),
 			rest.Unary("POST /v1/admin/inbox:markRead", client.MarkMyInboxRead, rest.Body("*")),
+			rest.Unary("GET /v1/admin/inbox/notices", client.GetMyNotices),
+			rest.Unary("PUT /v1/admin/inbox/notices", client.SetMyNotices, rest.Body("*")),
 			rest.Unary("GET /v1/admin/apps", client.ListApps),
 			rest.Unary("GET /v1/admin/apps/{app_id}", client.GetApp),
 			rest.Unary("POST /v1/admin/apps", client.CreateApp, rest.Body("*")),

@@ -42,6 +42,22 @@ service AdminService {
     option (trans.v1.access) = {};
   }
 
+  // GetMyNotices returns by which ways besides the inbox the caller is told of
+  // what waits for them. Like ListMyInbox, it needs no role in bell.
+  rpc GetMyNotices(GetMyNoticesRequest) returns (MyNotices) {
+    option (google.api.http) = {get: "/v1/admin/inbox/notices"};
+    option (trans.v1.access) = {};
+  }
+
+  // SetMyNotices changes them. The inbox has everything whatever it says.
+  rpc SetMyNotices(SetMyNoticesRequest) returns (MyNotices) {
+    option (google.api.http) = {
+      put: "/v1/admin/inbox/notices"
+      body: "*"
+    };
+    option (trans.v1.access) = {};
+  }
+
   // ListApps lists the apps that bell serves, those turned off among them.
   rpc ListApps(ListAppsRequest) returns (ListAppsResponse) {
     option (google.api.http) = {get: "/v1/admin/apps"};
@@ -365,6 +381,26 @@ message MarkMyInboxReadResponse {
   int64 unread_count = 1;
 }
 
+message GetMyNoticesRequest {}
+
+message SetMyNoticesRequest {
+  // All of them: one left out is turned off.
+  bool email = 1;
+  bool push = 2;
+}
+
+// MyNotices are the ways besides the inbox by which an operator is told of what
+// waits for them.
+message MyNotices {
+  // Whether the caller wants mail. True until they turn it off.
+  bool email = 1;
+  // Whether they want push notifications. True until they turn them off.
+  bool push = 2;
+  // Which of the two channels bell has turned on. The caller's choice is kept
+  // for one that is not.
+  repeated bell.v1.Channel channels = 3;
+}
+
 message ListAppsRequest {}
 
 message ListAppsResponse {
@@ -391,8 +427,13 @@ message App {
   bool stopped = 7;
   // Whether operators sign in to it: it is console.app. Only the platform's
   // services tell its users something, by their events, so it has no keys, and
-  // its ward key only reads.
+  // its ward key only reads. Its channels are the inbox, email and push, and its
+  // templates those of bell.
   bool operators = 8;
+  // Whether ward refuses the app's ward key, such as one that was revoked, as of
+  // about a minute ago. False also when ward does not say. What waits for an
+  // operator is told once there is another key.
+  bool ward_key_refused = 9;
 }
 
 // Category groups templates for users' opt-outs.

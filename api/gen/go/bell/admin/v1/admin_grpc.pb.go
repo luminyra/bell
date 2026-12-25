@@ -23,6 +23,8 @@ const (
 	AdminService_GetOperator_FullMethodName          = "/bell.admin.v1.AdminService/GetOperator"
 	AdminService_ListMyInbox_FullMethodName          = "/bell.admin.v1.AdminService/ListMyInbox"
 	AdminService_MarkMyInboxRead_FullMethodName      = "/bell.admin.v1.AdminService/MarkMyInboxRead"
+	AdminService_GetMyNotices_FullMethodName         = "/bell.admin.v1.AdminService/GetMyNotices"
+	AdminService_SetMyNotices_FullMethodName         = "/bell.admin.v1.AdminService/SetMyNotices"
 	AdminService_ListApps_FullMethodName             = "/bell.admin.v1.AdminService/ListApps"
 	AdminService_GetApp_FullMethodName               = "/bell.admin.v1.AdminService/GetApp"
 	AdminService_CreateApp_FullMethodName            = "/bell.admin.v1.AdminService/CreateApp"
@@ -81,6 +83,11 @@ type AdminServiceClient interface {
 	ListMyInbox(ctx context.Context, in *ListMyInboxRequest, opts ...grpc.CallOption) (*ListMyInboxResponse, error)
 	// MarkMyInboxRead marks some of the caller's items read.
 	MarkMyInboxRead(ctx context.Context, in *MarkMyInboxReadRequest, opts ...grpc.CallOption) (*MarkMyInboxReadResponse, error)
+	// GetMyNotices returns by which ways besides the inbox the caller is told of
+	// what waits for them. Like ListMyInbox, it needs no role in bell.
+	GetMyNotices(ctx context.Context, in *GetMyNoticesRequest, opts ...grpc.CallOption) (*MyNotices, error)
+	// SetMyNotices changes them. The inbox has everything whatever it says.
+	SetMyNotices(ctx context.Context, in *SetMyNoticesRequest, opts ...grpc.CallOption) (*MyNotices, error)
 	// ListApps lists the apps that bell serves, those turned off among them.
 	ListApps(ctx context.Context, in *ListAppsRequest, opts ...grpc.CallOption) (*ListAppsResponse, error)
 	// GetApp returns an app with its settings.
@@ -209,6 +216,26 @@ func (c *adminServiceClient) MarkMyInboxRead(ctx context.Context, in *MarkMyInbo
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(MarkMyInboxReadResponse)
 	err := c.cc.Invoke(ctx, AdminService_MarkMyInboxRead_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *adminServiceClient) GetMyNotices(ctx context.Context, in *GetMyNoticesRequest, opts ...grpc.CallOption) (*MyNotices, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MyNotices)
+	err := c.cc.Invoke(ctx, AdminService_GetMyNotices_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *adminServiceClient) SetMyNotices(ctx context.Context, in *SetMyNoticesRequest, opts ...grpc.CallOption) (*MyNotices, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MyNotices)
+	err := c.cc.Invoke(ctx, AdminService_SetMyNotices_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -586,6 +613,11 @@ type AdminServiceServer interface {
 	ListMyInbox(context.Context, *ListMyInboxRequest) (*ListMyInboxResponse, error)
 	// MarkMyInboxRead marks some of the caller's items read.
 	MarkMyInboxRead(context.Context, *MarkMyInboxReadRequest) (*MarkMyInboxReadResponse, error)
+	// GetMyNotices returns by which ways besides the inbox the caller is told of
+	// what waits for them. Like ListMyInbox, it needs no role in bell.
+	GetMyNotices(context.Context, *GetMyNoticesRequest) (*MyNotices, error)
+	// SetMyNotices changes them. The inbox has everything whatever it says.
+	SetMyNotices(context.Context, *SetMyNoticesRequest) (*MyNotices, error)
 	// ListApps lists the apps that bell serves, those turned off among them.
 	ListApps(context.Context, *ListAppsRequest) (*ListAppsResponse, error)
 	// GetApp returns an app with its settings.
@@ -698,6 +730,12 @@ func (UnimplementedAdminServiceServer) ListMyInbox(context.Context, *ListMyInbox
 }
 func (UnimplementedAdminServiceServer) MarkMyInboxRead(context.Context, *MarkMyInboxReadRequest) (*MarkMyInboxReadResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method MarkMyInboxRead not implemented")
+}
+func (UnimplementedAdminServiceServer) GetMyNotices(context.Context, *GetMyNoticesRequest) (*MyNotices, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetMyNotices not implemented")
+}
+func (UnimplementedAdminServiceServer) SetMyNotices(context.Context, *SetMyNoticesRequest) (*MyNotices, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method SetMyNotices not implemented")
 }
 func (UnimplementedAdminServiceServer) ListApps(context.Context, *ListAppsRequest) (*ListAppsResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ListApps not implemented")
@@ -875,6 +913,42 @@ func _AdminService_MarkMyInboxRead_Handler(srv interface{}, ctx context.Context,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AdminServiceServer).MarkMyInboxRead(ctx, req.(*MarkMyInboxReadRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AdminService_GetMyNotices_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetMyNoticesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminServiceServer).GetMyNotices(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminService_GetMyNotices_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminServiceServer).GetMyNotices(ctx, req.(*GetMyNoticesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AdminService_SetMyNotices_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetMyNoticesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminServiceServer).SetMyNotices(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminService_SetMyNotices_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminServiceServer).SetMyNotices(ctx, req.(*SetMyNoticesRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1527,6 +1601,14 @@ var AdminService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "MarkMyInboxRead",
 			Handler:    _AdminService_MarkMyInboxRead_Handler,
+		},
+		{
+			MethodName: "GetMyNotices",
+			Handler:    _AdminService_GetMyNotices_Handler,
+		},
+		{
+			MethodName: "SetMyNotices",
+			Handler:    _AdminService_SetMyNotices_Handler,
 		},
 		{
 			MethodName: "ListApps",
