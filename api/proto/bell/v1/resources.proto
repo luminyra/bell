@@ -165,6 +165,16 @@ message InboxItem {
   google.protobuf.Timestamp create_time = 8;
   // When the user read it; unset while unread.
   google.protobuf.Timestamp read_time = 9;
+  // Until when the item asks for something, such as a decision; unset for
+  // one that asks for nothing. After it, or once close_time is set, show the
+  // item as done with.
+  google.protobuf.Timestamp expire_time = 10;
+  // When what the item asked for was settled; unset while it is open. bell
+  // has then reworded title and body to say so.
+  google.protobuf.Timestamp close_time = 11;
+  // What came of it, once closed: approved, denied, expired, or superseded
+  // by a newer item. Others may follow.
+  string outcome = 12;
 }
 
 // Preferences are what a user chose about their notifications.
