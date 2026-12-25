@@ -33,13 +33,29 @@ func (s *sender) Send(_ context.Context, app string, d notifications.Draft) (not
 	return notify.Notification{}, false, nil
 }
 
-func body(t *testing.T, id string, typ event.Type, app string, data any) []byte {
+// message is an event as till sends it: its ID, and its body with app in the
+// data.
+type message struct {
+	id   string
+	body []byte
+}
+
+func body(t *testing.T, id string, typ event.Type, app string, data any) message {
 	t.Helper()
-	b, err := json.Marshal(event.Message[any]{ID: id, Type: typ, App: app, Time: time.Now(), Data: data})
+	b, err := json.Marshal(data)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return b
+	var fields map[string]any
+	if err := json.Unmarshal(b, &fields); err != nil {
+		t.Fatal(err)
+	}
+	fields["appId"] = app
+	b, err = json.Marshal(event.Message[any]{Type: typ, Timestamp: time.Now(), Data: fields})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return message{id, b}
 }
 
 func TestAmount(t *testing.T) {
@@ -81,8 +97,8 @@ func TestNotices(t *testing.T) {
 	h := (&till.Notices{Sender: s, Apps: []string{"shop"}}).Handlers()
 	pay := event.Payment{ID: "pay_1", CustomerID: "u1", Purpose: "order", Amount: 1999, Currency: "usd", Reference: "order-7"}
 	sub := event.Subscription{ID: "sub_1", CustomerID: "u2", PlanID: "pro", Status: "canceled", TrialEnd: time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)}
-	inv := event.Invoice{ID: "inv_1", AmountDue: 1500, AmountPaid: 0, Currency: "eur", HostedInvoiceURL: "https://pay/inv_1", NextAttemptAt: time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)}
-	for _, b := range [][]byte{
+	inv := event.Invoice{ID: "inv_1", AmountDue: 1500, AmountPaid: 0, Currency: "eur", HostedInvoiceURL: "https://pay/inv_1", NextAttemptTime: time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)}
+	for _, b := range []message{
 		body(t, "e1", event.PaymentSucceeded, "shop", event.PaymentData{Payment: pay}),
 		body(t, "e2", event.InvoicePaid, "shop", event.InvoiceData{Invoice: inv, Subscription: sub, Payment: &event.Payment{ID: "pay_2", CustomerID: "u2", Amount: 1500, Currency: "eur"}}),
 		body(t, "e3", event.RefundSucceeded, "shop", event.RefundData{Refund: event.Refund{ID: "re_1", Amount: 500, Currency: "usd"}, Payment: pay}),
@@ -99,7 +115,7 @@ func TestNotices(t *testing.T) {
 		body(t, "x6", event.PaymentFailed, "shop", event.PaymentData{Payment: pay}),
 		body(t, "x7", event.SubscriptionCreated, "shop", event.SubscriptionData{Subscription: sub}),
 	} {
-		if err := h.Handle(ctx, "", b); err != nil {
+		if err := h.Handle(ctx, b.id, b.body); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -130,11 +146,11 @@ func TestNotices(t *testing.T) {
 	// Only the types asked for.
 	s.got = nil
 	h = (&till.Notices{Sender: s, Apps: []string{"shop"}, Events: []string{"subscription.*"}}).Handlers()
-	for _, b := range [][]byte{
+	for _, b := range []message{
 		body(t, "e1", event.PaymentSucceeded, "shop", event.PaymentData{Payment: pay}),
 		body(t, "e6", event.SubscriptionCanceled, "shop", event.SubscriptionData{Subscription: sub}),
 	} {
-		if err := h.Handle(ctx, "", b); err != nil {
+		if err := h.Handle(ctx, b.id, b.body); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -144,11 +160,13 @@ func TestNotices(t *testing.T) {
 
 	// Invalid drafts are dropped; other failures are delivered again.
 	s.err = notify.Invalid("recipient", "bad")
-	if err := h.Handle(ctx, "", body(t, "e7", event.SubscriptionCanceled, "shop", event.SubscriptionData{Subscription: sub})); err != nil {
+	e7 := body(t, "e7", event.SubscriptionCanceled, "shop", event.SubscriptionData{Subscription: sub})
+	if err := h.Handle(ctx, e7.id, e7.body); err != nil {
 		t.Fatalf("invalid: %v", err)
 	}
 	s.err = errors.New("database down")
-	if err := h.Handle(ctx, "", body(t, "e8", event.SubscriptionCanceled, "shop", event.SubscriptionData{Subscription: sub})); err == nil {
+	e8 := body(t, "e8", event.SubscriptionCanceled, "shop", event.SubscriptionData{Subscription: sub})
+	if err := h.Handle(ctx, e8.id, e8.body); err == nil {
 		t.Fatal("a failure: want an error")
 	}
 }
