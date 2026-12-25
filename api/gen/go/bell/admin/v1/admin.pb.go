@@ -238,6 +238,219 @@ func (x *Operator) GetAdmin() bool {
 	return false
 }
 
+type ListMyInboxRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// At most this many; 20 when zero, and never more than 100.
+	PageSize int32 `protobuf:"varint,1,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	// The next_page_token of the previous page.
+	PageToken     string `protobuf:"bytes,2,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	UnreadOnly    bool   `protobuf:"varint,3,opt,name=unread_only,json=unreadOnly,proto3" json:"unread_only,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListMyInboxRequest) Reset() {
+	*x = ListMyInboxRequest{}
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListMyInboxRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListMyInboxRequest) ProtoMessage() {}
+
+func (x *ListMyInboxRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListMyInboxRequest.ProtoReflect.Descriptor instead.
+func (*ListMyInboxRequest) Descriptor() ([]byte, []int) {
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ListMyInboxRequest) GetPageSize() int32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *ListMyInboxRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
+func (x *ListMyInboxRequest) GetUnreadOnly() bool {
+	if x != nil {
+		return x.UnreadOnly
+	}
+	return false
+}
+
+type ListMyInboxResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Items []*v1.InboxItem        `protobuf:"bytes,1,rep,name=items,proto3" json:"items,omitempty"`
+	// Empty on the last page.
+	NextPageToken string `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	// How many are unread in all.
+	UnreadCount   int64 `protobuf:"varint,3,opt,name=unread_count,json=unreadCount,proto3" json:"unread_count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListMyInboxResponse) Reset() {
+	*x = ListMyInboxResponse{}
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListMyInboxResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListMyInboxResponse) ProtoMessage() {}
+
+func (x *ListMyInboxResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListMyInboxResponse.ProtoReflect.Descriptor instead.
+func (*ListMyInboxResponse) Descriptor() ([]byte, []int) {
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *ListMyInboxResponse) GetItems() []*v1.InboxItem {
+	if x != nil {
+		return x.Items
+	}
+	return nil
+}
+
+func (x *ListMyInboxResponse) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
+}
+
+func (x *ListMyInboxResponse) GetUnreadCount() int64 {
+	if x != nil {
+		return x.UnreadCount
+	}
+	return 0
+}
+
+type MarkMyInboxReadRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ids           []string               `protobuf:"bytes,1,rep,name=ids,proto3" json:"ids,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MarkMyInboxReadRequest) Reset() {
+	*x = MarkMyInboxReadRequest{}
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MarkMyInboxReadRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MarkMyInboxReadRequest) ProtoMessage() {}
+
+func (x *MarkMyInboxReadRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MarkMyInboxReadRequest.ProtoReflect.Descriptor instead.
+func (*MarkMyInboxReadRequest) Descriptor() ([]byte, []int) {
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *MarkMyInboxReadRequest) GetIds() []string {
+	if x != nil {
+		return x.Ids
+	}
+	return nil
+}
+
+type MarkMyInboxReadResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// How many are still unread.
+	UnreadCount   int64 `protobuf:"varint,1,opt,name=unread_count,json=unreadCount,proto3" json:"unread_count,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MarkMyInboxReadResponse) Reset() {
+	*x = MarkMyInboxReadResponse{}
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MarkMyInboxReadResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MarkMyInboxReadResponse) ProtoMessage() {}
+
+func (x *MarkMyInboxReadResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MarkMyInboxReadResponse.ProtoReflect.Descriptor instead.
+func (*MarkMyInboxReadResponse) Descriptor() ([]byte, []int) {
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *MarkMyInboxReadResponse) GetUnreadCount() int64 {
+	if x != nil {
+		return x.UnreadCount
+	}
+	return 0
+}
+
 type ListAppsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -246,7 +459,7 @@ type ListAppsRequest struct {
 
 func (x *ListAppsRequest) Reset() {
 	*x = ListAppsRequest{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[2]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -258,7 +471,7 @@ func (x *ListAppsRequest) String() string {
 func (*ListAppsRequest) ProtoMessage() {}
 
 func (x *ListAppsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[2]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -271,7 +484,7 @@ func (x *ListAppsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAppsRequest.ProtoReflect.Descriptor instead.
 func (*ListAppsRequest) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{2}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{6}
 }
 
 type ListAppsResponse struct {
@@ -283,7 +496,7 @@ type ListAppsResponse struct {
 
 func (x *ListAppsResponse) Reset() {
 	*x = ListAppsResponse{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[3]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -295,7 +508,7 @@ func (x *ListAppsResponse) String() string {
 func (*ListAppsResponse) ProtoMessage() {}
 
 func (x *ListAppsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[3]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -308,7 +521,7 @@ func (x *ListAppsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAppsResponse.ProtoReflect.Descriptor instead.
 func (*ListAppsResponse) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{3}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ListAppsResponse) GetApps() []*App {
@@ -336,14 +549,18 @@ type App struct {
 	// Whether nothing of the app is sent because of that, as bell knows none from
 	// before: its notifications wait. Otherwise those from before are in use, and
 	// are what this message has.
-	Stopped       bool `protobuf:"varint,7,opt,name=stopped,proto3" json:"stopped,omitempty"`
+	Stopped bool `protobuf:"varint,7,opt,name=stopped,proto3" json:"stopped,omitempty"`
+	// Whether operators sign in to it: it is console.app. Only the platform's
+	// services tell its users something, by their events, so it has no keys, and
+	// its ward key only reads.
+	Operators     bool `protobuf:"varint,8,opt,name=operators,proto3" json:"operators,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *App) Reset() {
 	*x = App{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[4]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -355,7 +572,7 @@ func (x *App) String() string {
 func (*App) ProtoMessage() {}
 
 func (x *App) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[4]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -368,7 +585,7 @@ func (x *App) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use App.ProtoReflect.Descriptor instead.
 func (*App) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{4}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *App) GetAppId() string {
@@ -420,6 +637,13 @@ func (x *App) GetStopped() bool {
 	return false
 }
 
+func (x *App) GetOperators() bool {
+	if x != nil {
+		return x.Operators
+	}
+	return false
+}
+
 // Category groups templates for users' opt-outs.
 type Category struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -435,7 +659,7 @@ type Category struct {
 
 func (x *Category) Reset() {
 	*x = Category{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[5]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -447,7 +671,7 @@ func (x *Category) String() string {
 func (*Category) ProtoMessage() {}
 
 func (x *Category) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[5]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -460,7 +684,7 @@ func (x *Category) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Category.ProtoReflect.Descriptor instead.
 func (*Category) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{5}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *Category) GetName() string {
@@ -493,7 +717,7 @@ type GetAppRequest struct {
 
 func (x *GetAppRequest) Reset() {
 	*x = GetAppRequest{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[6]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -505,7 +729,7 @@ func (x *GetAppRequest) String() string {
 func (*GetAppRequest) ProtoMessage() {}
 
 func (x *GetAppRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[6]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -518,7 +742,7 @@ func (x *GetAppRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAppRequest.ProtoReflect.Descriptor instead.
 func (*GetAppRequest) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{6}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *GetAppRequest) GetAppId() string {
@@ -551,7 +775,7 @@ type AppSettings struct {
 
 func (x *AppSettings) Reset() {
 	*x = AppSettings{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[7]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -563,7 +787,7 @@ func (x *AppSettings) String() string {
 func (*AppSettings) ProtoMessage() {}
 
 func (x *AppSettings) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[7]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -576,7 +800,7 @@ func (x *AppSettings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppSettings.ProtoReflect.Descriptor instead.
 func (*AppSettings) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{7}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *AppSettings) GetApp() *App {
@@ -650,7 +874,7 @@ type AppLimit struct {
 
 func (x *AppLimit) Reset() {
 	*x = AppLimit{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[8]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -662,7 +886,7 @@ func (x *AppLimit) String() string {
 func (*AppLimit) ProtoMessage() {}
 
 func (x *AppLimit) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[8]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -675,7 +899,7 @@ func (x *AppLimit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppLimit.ProtoReflect.Descriptor instead.
 func (*AppLimit) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{8}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *AppLimit) GetChannel() v1.Channel {
@@ -718,7 +942,7 @@ type CreateAppRequest struct {
 
 func (x *CreateAppRequest) Reset() {
 	*x = CreateAppRequest{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[9]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -730,7 +954,7 @@ func (x *CreateAppRequest) String() string {
 func (*CreateAppRequest) ProtoMessage() {}
 
 func (x *CreateAppRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[9]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -743,7 +967,7 @@ func (x *CreateAppRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateAppRequest.ProtoReflect.Descriptor instead.
 func (*CreateAppRequest) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{9}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *CreateAppRequest) GetAppId() string {
@@ -779,7 +1003,7 @@ type UpdateAppRequest struct {
 
 func (x *UpdateAppRequest) Reset() {
 	*x = UpdateAppRequest{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[10]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -791,7 +1015,7 @@ func (x *UpdateAppRequest) String() string {
 func (*UpdateAppRequest) ProtoMessage() {}
 
 func (x *UpdateAppRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[10]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -804,7 +1028,7 @@ func (x *UpdateAppRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateAppRequest.ProtoReflect.Descriptor instead.
 func (*UpdateAppRequest) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{10}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *UpdateAppRequest) GetAppId() string {
@@ -860,7 +1084,7 @@ type SetWardKeyRequest struct {
 
 func (x *SetWardKeyRequest) Reset() {
 	*x = SetWardKeyRequest{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[11]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -872,7 +1096,7 @@ func (x *SetWardKeyRequest) String() string {
 func (*SetWardKeyRequest) ProtoMessage() {}
 
 func (x *SetWardKeyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[11]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -885,7 +1109,7 @@ func (x *SetWardKeyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetWardKeyRequest.ProtoReflect.Descriptor instead.
 func (*SetWardKeyRequest) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{11}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *SetWardKeyRequest) GetAppId() string {
@@ -911,7 +1135,7 @@ type DeleteAppRequest struct {
 
 func (x *DeleteAppRequest) Reset() {
 	*x = DeleteAppRequest{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[12]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -923,7 +1147,7 @@ func (x *DeleteAppRequest) String() string {
 func (*DeleteAppRequest) ProtoMessage() {}
 
 func (x *DeleteAppRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[12]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -936,7 +1160,7 @@ func (x *DeleteAppRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteAppRequest.ProtoReflect.Descriptor instead.
 func (*DeleteAppRequest) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{12}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *DeleteAppRequest) GetAppId() string {
@@ -954,7 +1178,7 @@ type DeleteAppResponse struct {
 
 func (x *DeleteAppResponse) Reset() {
 	*x = DeleteAppResponse{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[13]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -966,7 +1190,7 @@ func (x *DeleteAppResponse) String() string {
 func (*DeleteAppResponse) ProtoMessage() {}
 
 func (x *DeleteAppResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[13]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -979,7 +1203,7 @@ func (x *DeleteAppResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteAppResponse.ProtoReflect.Descriptor instead.
 func (*DeleteAppResponse) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{13}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{17}
 }
 
 type ListAppKeysRequest struct {
@@ -991,7 +1215,7 @@ type ListAppKeysRequest struct {
 
 func (x *ListAppKeysRequest) Reset() {
 	*x = ListAppKeysRequest{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[14]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1003,7 +1227,7 @@ func (x *ListAppKeysRequest) String() string {
 func (*ListAppKeysRequest) ProtoMessage() {}
 
 func (x *ListAppKeysRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[14]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1016,7 +1240,7 @@ func (x *ListAppKeysRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAppKeysRequest.ProtoReflect.Descriptor instead.
 func (*ListAppKeysRequest) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{14}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ListAppKeysRequest) GetAppId() string {
@@ -1036,7 +1260,7 @@ type ListAppKeysResponse struct {
 
 func (x *ListAppKeysResponse) Reset() {
 	*x = ListAppKeysResponse{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[15]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1048,7 +1272,7 @@ func (x *ListAppKeysResponse) String() string {
 func (*ListAppKeysResponse) ProtoMessage() {}
 
 func (x *ListAppKeysResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[15]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1061,7 +1285,7 @@ func (x *ListAppKeysResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAppKeysResponse.ProtoReflect.Descriptor instead.
 func (*ListAppKeysResponse) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{15}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ListAppKeysResponse) GetKeys() []*AppKey {
@@ -1089,7 +1313,7 @@ type AppKey struct {
 
 func (x *AppKey) Reset() {
 	*x = AppKey{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[16]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1101,7 +1325,7 @@ func (x *AppKey) String() string {
 func (*AppKey) ProtoMessage() {}
 
 func (x *AppKey) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[16]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1114,7 +1338,7 @@ func (x *AppKey) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AppKey.ProtoReflect.Descriptor instead.
 func (*AppKey) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{16}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *AppKey) GetKeyId() string {
@@ -1171,7 +1395,7 @@ type CreateAppKeyRequest struct {
 
 func (x *CreateAppKeyRequest) Reset() {
 	*x = CreateAppKeyRequest{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[17]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1183,7 +1407,7 @@ func (x *CreateAppKeyRequest) String() string {
 func (*CreateAppKeyRequest) ProtoMessage() {}
 
 func (x *CreateAppKeyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[17]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1196,7 +1420,7 @@ func (x *CreateAppKeyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateAppKeyRequest.ProtoReflect.Descriptor instead.
 func (*CreateAppKeyRequest) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{17}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *CreateAppKeyRequest) GetAppId() string {
@@ -1231,7 +1455,7 @@ type CreateAppKeyResponse struct {
 
 func (x *CreateAppKeyResponse) Reset() {
 	*x = CreateAppKeyResponse{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[18]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1243,7 +1467,7 @@ func (x *CreateAppKeyResponse) String() string {
 func (*CreateAppKeyResponse) ProtoMessage() {}
 
 func (x *CreateAppKeyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[18]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1256,7 +1480,7 @@ func (x *CreateAppKeyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateAppKeyResponse.ProtoReflect.Descriptor instead.
 func (*CreateAppKeyResponse) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{18}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *CreateAppKeyResponse) GetKey() *AppKey {
@@ -1283,7 +1507,7 @@ type RevokeAppKeyRequest struct {
 
 func (x *RevokeAppKeyRequest) Reset() {
 	*x = RevokeAppKeyRequest{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[19]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1295,7 +1519,7 @@ func (x *RevokeAppKeyRequest) String() string {
 func (*RevokeAppKeyRequest) ProtoMessage() {}
 
 func (x *RevokeAppKeyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[19]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1308,7 +1532,7 @@ func (x *RevokeAppKeyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeAppKeyRequest.ProtoReflect.Descriptor instead.
 func (*RevokeAppKeyRequest) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{19}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *RevokeAppKeyRequest) GetAppId() string {
@@ -1333,7 +1557,7 @@ type RevokeAppKeyResponse struct {
 
 func (x *RevokeAppKeyResponse) Reset() {
 	*x = RevokeAppKeyResponse{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[20]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1345,7 +1569,7 @@ func (x *RevokeAppKeyResponse) String() string {
 func (*RevokeAppKeyResponse) ProtoMessage() {}
 
 func (x *RevokeAppKeyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[20]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1358,7 +1582,7 @@ func (x *RevokeAppKeyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeAppKeyResponse.ProtoReflect.Descriptor instead.
 func (*RevokeAppKeyResponse) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{20}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{24}
 }
 
 type GetChannelRequest struct {
@@ -1371,7 +1595,7 @@ type GetChannelRequest struct {
 
 func (x *GetChannelRequest) Reset() {
 	*x = GetChannelRequest{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[21]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1383,7 +1607,7 @@ func (x *GetChannelRequest) String() string {
 func (*GetChannelRequest) ProtoMessage() {}
 
 func (x *GetChannelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[21]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1396,7 +1620,7 @@ func (x *GetChannelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetChannelRequest.ProtoReflect.Descriptor instead.
 func (*GetChannelRequest) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{21}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *GetChannelRequest) GetAppId() string {
@@ -1440,7 +1664,7 @@ type ChannelSettings struct {
 
 func (x *ChannelSettings) Reset() {
 	*x = ChannelSettings{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[22]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1452,7 +1676,7 @@ func (x *ChannelSettings) String() string {
 func (*ChannelSettings) ProtoMessage() {}
 
 func (x *ChannelSettings) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[22]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1465,7 +1689,7 @@ func (x *ChannelSettings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChannelSettings.ProtoReflect.Descriptor instead.
 func (*ChannelSettings) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{22}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ChannelSettings) GetChannel() v1.Channel {
@@ -1559,7 +1783,7 @@ type SaveChannelRequest struct {
 
 func (x *SaveChannelRequest) Reset() {
 	*x = SaveChannelRequest{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[23]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1571,7 +1795,7 @@ func (x *SaveChannelRequest) String() string {
 func (*SaveChannelRequest) ProtoMessage() {}
 
 func (x *SaveChannelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[23]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1584,7 +1808,7 @@ func (x *SaveChannelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveChannelRequest.ProtoReflect.Descriptor instead.
 func (*SaveChannelRequest) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{23}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *SaveChannelRequest) GetAppId() string {
@@ -1646,7 +1870,7 @@ type EnableChannelRequest struct {
 
 func (x *EnableChannelRequest) Reset() {
 	*x = EnableChannelRequest{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[24]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1658,7 +1882,7 @@ func (x *EnableChannelRequest) String() string {
 func (*EnableChannelRequest) ProtoMessage() {}
 
 func (x *EnableChannelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[24]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1671,7 +1895,7 @@ func (x *EnableChannelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnableChannelRequest.ProtoReflect.Descriptor instead.
 func (*EnableChannelRequest) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{24}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *EnableChannelRequest) GetAppId() string {
@@ -1698,7 +1922,7 @@ type DisableChannelRequest struct {
 
 func (x *DisableChannelRequest) Reset() {
 	*x = DisableChannelRequest{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[25]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1710,7 +1934,7 @@ func (x *DisableChannelRequest) String() string {
 func (*DisableChannelRequest) ProtoMessage() {}
 
 func (x *DisableChannelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[25]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1723,7 +1947,7 @@ func (x *DisableChannelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DisableChannelRequest.ProtoReflect.Descriptor instead.
 func (*DisableChannelRequest) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{25}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *DisableChannelRequest) GetAppId() string {
@@ -1751,7 +1975,7 @@ type RollbackChannelRequest struct {
 
 func (x *RollbackChannelRequest) Reset() {
 	*x = RollbackChannelRequest{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[26]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1763,7 +1987,7 @@ func (x *RollbackChannelRequest) String() string {
 func (*RollbackChannelRequest) ProtoMessage() {}
 
 func (x *RollbackChannelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[26]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1776,7 +2000,7 @@ func (x *RollbackChannelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RollbackChannelRequest.ProtoReflect.Descriptor instead.
 func (*RollbackChannelRequest) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{26}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *RollbackChannelRequest) GetAppId() string {
@@ -1810,7 +2034,7 @@ type DeleteChannelRequest struct {
 
 func (x *DeleteChannelRequest) Reset() {
 	*x = DeleteChannelRequest{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[27]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1822,7 +2046,7 @@ func (x *DeleteChannelRequest) String() string {
 func (*DeleteChannelRequest) ProtoMessage() {}
 
 func (x *DeleteChannelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[27]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1835,7 +2059,7 @@ func (x *DeleteChannelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteChannelRequest.ProtoReflect.Descriptor instead.
 func (*DeleteChannelRequest) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{27}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *DeleteChannelRequest) GetAppId() string {
@@ -1860,7 +2084,7 @@ type DeleteChannelResponse struct {
 
 func (x *DeleteChannelResponse) Reset() {
 	*x = DeleteChannelResponse{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[28]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1872,7 +2096,7 @@ func (x *DeleteChannelResponse) String() string {
 func (*DeleteChannelResponse) ProtoMessage() {}
 
 func (x *DeleteChannelResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[28]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1885,7 +2109,7 @@ func (x *DeleteChannelResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteChannelResponse.ProtoReflect.Descriptor instead.
 func (*DeleteChannelResponse) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{28}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{32}
 }
 
 type ListChannelVersionsRequest struct {
@@ -1898,7 +2122,7 @@ type ListChannelVersionsRequest struct {
 
 func (x *ListChannelVersionsRequest) Reset() {
 	*x = ListChannelVersionsRequest{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[29]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1910,7 +2134,7 @@ func (x *ListChannelVersionsRequest) String() string {
 func (*ListChannelVersionsRequest) ProtoMessage() {}
 
 func (x *ListChannelVersionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[29]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1923,7 +2147,7 @@ func (x *ListChannelVersionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChannelVersionsRequest.ProtoReflect.Descriptor instead.
 func (*ListChannelVersionsRequest) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{29}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *ListChannelVersionsRequest) GetAppId() string {
@@ -1950,7 +2174,7 @@ type ListChannelVersionsResponse struct {
 
 func (x *ListChannelVersionsResponse) Reset() {
 	*x = ListChannelVersionsResponse{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[30]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1962,7 +2186,7 @@ func (x *ListChannelVersionsResponse) String() string {
 func (*ListChannelVersionsResponse) ProtoMessage() {}
 
 func (x *ListChannelVersionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[30]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1975,7 +2199,7 @@ func (x *ListChannelVersionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChannelVersionsResponse.ProtoReflect.Descriptor instead.
 func (*ListChannelVersionsResponse) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{30}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ListChannelVersionsResponse) GetVersions() []*ChannelVersion {
@@ -2005,7 +2229,7 @@ type ChannelVersion struct {
 
 func (x *ChannelVersion) Reset() {
 	*x = ChannelVersion{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[31]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2017,7 +2241,7 @@ func (x *ChannelVersion) String() string {
 func (*ChannelVersion) ProtoMessage() {}
 
 func (x *ChannelVersion) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[31]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2030,7 +2254,7 @@ func (x *ChannelVersion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChannelVersion.ProtoReflect.Descriptor instead.
 func (*ChannelVersion) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{31}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ChannelVersion) GetVersion() int32 {
@@ -2105,7 +2329,7 @@ type TestChannelRequest struct {
 
 func (x *TestChannelRequest) Reset() {
 	*x = TestChannelRequest{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[32]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2117,7 +2341,7 @@ func (x *TestChannelRequest) String() string {
 func (*TestChannelRequest) ProtoMessage() {}
 
 func (x *TestChannelRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[32]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2130,7 +2354,7 @@ func (x *TestChannelRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TestChannelRequest.ProtoReflect.Descriptor instead.
 func (*TestChannelRequest) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{32}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *TestChannelRequest) GetAppId() string {
@@ -2193,7 +2417,7 @@ type TestParam struct {
 
 func (x *TestParam) Reset() {
 	*x = TestParam{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[33]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2205,7 +2429,7 @@ func (x *TestParam) String() string {
 func (*TestParam) ProtoMessage() {}
 
 func (x *TestParam) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[33]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2218,7 +2442,7 @@ func (x *TestParam) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TestParam.ProtoReflect.Descriptor instead.
 func (*TestParam) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{33}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *TestParam) GetName() string {
@@ -2244,7 +2468,7 @@ type ListChannelsRequest struct {
 
 func (x *ListChannelsRequest) Reset() {
 	*x = ListChannelsRequest{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[34]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2256,7 +2480,7 @@ func (x *ListChannelsRequest) String() string {
 func (*ListChannelsRequest) ProtoMessage() {}
 
 func (x *ListChannelsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[34]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2269,7 +2493,7 @@ func (x *ListChannelsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChannelsRequest.ProtoReflect.Descriptor instead.
 func (*ListChannelsRequest) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{34}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *ListChannelsRequest) GetAppId() string {
@@ -2289,7 +2513,7 @@ type ListChannelsResponse struct {
 
 func (x *ListChannelsResponse) Reset() {
 	*x = ListChannelsResponse{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[35]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2301,7 +2525,7 @@ func (x *ListChannelsResponse) String() string {
 func (*ListChannelsResponse) ProtoMessage() {}
 
 func (x *ListChannelsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[35]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2314,7 +2538,7 @@ func (x *ListChannelsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChannelsResponse.ProtoReflect.Descriptor instead.
 func (*ListChannelsResponse) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{35}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *ListChannelsResponse) GetChannels() []*ChannelStatus {
@@ -2363,7 +2587,7 @@ type ChannelStatus struct {
 
 func (x *ChannelStatus) Reset() {
 	*x = ChannelStatus{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[36]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2375,7 +2599,7 @@ func (x *ChannelStatus) String() string {
 func (*ChannelStatus) ProtoMessage() {}
 
 func (x *ChannelStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[36]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2388,7 +2612,7 @@ func (x *ChannelStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChannelStatus.ProtoReflect.Descriptor instead.
 func (*ChannelStatus) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{36}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *ChannelStatus) GetChannel() v1.Channel {
@@ -2537,7 +2761,7 @@ type ChannelLimit struct {
 
 func (x *ChannelLimit) Reset() {
 	*x = ChannelLimit{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[37]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2549,7 +2773,7 @@ func (x *ChannelLimit) String() string {
 func (*ChannelLimit) ProtoMessage() {}
 
 func (x *ChannelLimit) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[37]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2562,7 +2786,7 @@ func (x *ChannelLimit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChannelLimit.ProtoReflect.Descriptor instead.
 func (*ChannelLimit) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{37}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *ChannelLimit) GetPer() string {
@@ -2598,7 +2822,7 @@ type GetOverviewRequest struct {
 
 func (x *GetOverviewRequest) Reset() {
 	*x = GetOverviewRequest{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[38]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2610,7 +2834,7 @@ func (x *GetOverviewRequest) String() string {
 func (*GetOverviewRequest) ProtoMessage() {}
 
 func (x *GetOverviewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[38]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2623,7 +2847,7 @@ func (x *GetOverviewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetOverviewRequest.ProtoReflect.Descriptor instead.
 func (*GetOverviewRequest) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{38}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *GetOverviewRequest) GetAppId() string {
@@ -2656,7 +2880,7 @@ type Overview struct {
 
 func (x *Overview) Reset() {
 	*x = Overview{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[39]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2668,7 +2892,7 @@ func (x *Overview) String() string {
 func (*Overview) ProtoMessage() {}
 
 func (x *Overview) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[39]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2681,7 +2905,7 @@ func (x *Overview) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Overview.ProtoReflect.Descriptor instead.
 func (*Overview) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{39}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *Overview) GetSince() *timestamppb.Timestamp {
@@ -2735,7 +2959,7 @@ type ChannelCount struct {
 
 func (x *ChannelCount) Reset() {
 	*x = ChannelCount{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[40]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2747,7 +2971,7 @@ func (x *ChannelCount) String() string {
 func (*ChannelCount) ProtoMessage() {}
 
 func (x *ChannelCount) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[40]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2760,7 +2984,7 @@ func (x *ChannelCount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChannelCount.ProtoReflect.Descriptor instead.
 func (*ChannelCount) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{40}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *ChannelCount) GetChannel() v1.Channel {
@@ -2810,7 +3034,7 @@ type FailureCount struct {
 
 func (x *FailureCount) Reset() {
 	*x = FailureCount{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[41]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2822,7 +3046,7 @@ func (x *FailureCount) String() string {
 func (*FailureCount) ProtoMessage() {}
 
 func (x *FailureCount) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[41]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2835,7 +3059,7 @@ func (x *FailureCount) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FailureCount.ProtoReflect.Descriptor instead.
 func (*FailureCount) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{41}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *FailureCount) GetAppId() string {
@@ -2893,7 +3117,7 @@ type SearchNotificationsRequest struct {
 
 func (x *SearchNotificationsRequest) Reset() {
 	*x = SearchNotificationsRequest{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[42]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2905,7 +3129,7 @@ func (x *SearchNotificationsRequest) String() string {
 func (*SearchNotificationsRequest) ProtoMessage() {}
 
 func (x *SearchNotificationsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[42]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2918,7 +3142,7 @@ func (x *SearchNotificationsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchNotificationsRequest.ProtoReflect.Descriptor instead.
 func (*SearchNotificationsRequest) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{42}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *SearchNotificationsRequest) GetPageSize() int32 {
@@ -3003,7 +3227,7 @@ type SearchNotificationsResponse struct {
 
 func (x *SearchNotificationsResponse) Reset() {
 	*x = SearchNotificationsResponse{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[43]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3015,7 +3239,7 @@ func (x *SearchNotificationsResponse) String() string {
 func (*SearchNotificationsResponse) ProtoMessage() {}
 
 func (x *SearchNotificationsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[43]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3028,7 +3252,7 @@ func (x *SearchNotificationsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchNotificationsResponse.ProtoReflect.Descriptor instead.
 func (*SearchNotificationsResponse) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{43}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *SearchNotificationsResponse) GetNotifications() []*Notification {
@@ -3054,7 +3278,7 @@ type GetNotificationRequest struct {
 
 func (x *GetNotificationRequest) Reset() {
 	*x = GetNotificationRequest{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[44]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3066,7 +3290,7 @@ func (x *GetNotificationRequest) String() string {
 func (*GetNotificationRequest) ProtoMessage() {}
 
 func (x *GetNotificationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[44]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3079,7 +3303,7 @@ func (x *GetNotificationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetNotificationRequest.ProtoReflect.Descriptor instead.
 func (*GetNotificationRequest) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{44}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *GetNotificationRequest) GetId() string {
@@ -3107,7 +3331,7 @@ type Notification struct {
 
 func (x *Notification) Reset() {
 	*x = Notification{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[45]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3119,7 +3343,7 @@ func (x *Notification) String() string {
 func (*Notification) ProtoMessage() {}
 
 func (x *Notification) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[45]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3132,7 +3356,7 @@ func (x *Notification) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Notification.ProtoReflect.Descriptor instead.
 func (*Notification) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{45}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *Notification) GetAppId() string {
@@ -3172,7 +3396,7 @@ type ResendDeliveryRequest struct {
 
 func (x *ResendDeliveryRequest) Reset() {
 	*x = ResendDeliveryRequest{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[46]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3184,7 +3408,7 @@ func (x *ResendDeliveryRequest) String() string {
 func (*ResendDeliveryRequest) ProtoMessage() {}
 
 func (x *ResendDeliveryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[46]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3197,7 +3421,7 @@ func (x *ResendDeliveryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResendDeliveryRequest.ProtoReflect.Descriptor instead.
 func (*ResendDeliveryRequest) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{46}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *ResendDeliveryRequest) GetId() string {
@@ -3221,7 +3445,7 @@ type ResendDeliveryResponse struct {
 
 func (x *ResendDeliveryResponse) Reset() {
 	*x = ResendDeliveryResponse{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[47]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3233,7 +3457,7 @@ func (x *ResendDeliveryResponse) String() string {
 func (*ResendDeliveryResponse) ProtoMessage() {}
 
 func (x *ResendDeliveryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[47]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3246,7 +3470,7 @@ func (x *ResendDeliveryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResendDeliveryResponse.ProtoReflect.Descriptor instead.
 func (*ResendDeliveryResponse) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{47}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *ResendDeliveryResponse) GetNotification() *Notification {
@@ -3278,7 +3502,7 @@ type ListBuiltinTemplatesRequest struct {
 
 func (x *ListBuiltinTemplatesRequest) Reset() {
 	*x = ListBuiltinTemplatesRequest{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[48]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3290,7 +3514,7 @@ func (x *ListBuiltinTemplatesRequest) String() string {
 func (*ListBuiltinTemplatesRequest) ProtoMessage() {}
 
 func (x *ListBuiltinTemplatesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[48]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3303,7 +3527,7 @@ func (x *ListBuiltinTemplatesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBuiltinTemplatesRequest.ProtoReflect.Descriptor instead.
 func (*ListBuiltinTemplatesRequest) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{48}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{52}
 }
 
 type ListBuiltinTemplatesResponse struct {
@@ -3315,7 +3539,7 @@ type ListBuiltinTemplatesResponse struct {
 
 func (x *ListBuiltinTemplatesResponse) Reset() {
 	*x = ListBuiltinTemplatesResponse{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[49]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3327,7 +3551,7 @@ func (x *ListBuiltinTemplatesResponse) String() string {
 func (*ListBuiltinTemplatesResponse) ProtoMessage() {}
 
 func (x *ListBuiltinTemplatesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[49]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3340,7 +3564,7 @@ func (x *ListBuiltinTemplatesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBuiltinTemplatesResponse.ProtoReflect.Descriptor instead.
 func (*ListBuiltinTemplatesResponse) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{49}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *ListBuiltinTemplatesResponse) GetTemplates() []*BuiltinTemplate {
@@ -3361,7 +3585,7 @@ type BuiltinTemplate struct {
 
 func (x *BuiltinTemplate) Reset() {
 	*x = BuiltinTemplate{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[50]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3373,7 +3597,7 @@ func (x *BuiltinTemplate) String() string {
 func (*BuiltinTemplate) ProtoMessage() {}
 
 func (x *BuiltinTemplate) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[50]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3386,7 +3610,7 @@ func (x *BuiltinTemplate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BuiltinTemplate.ProtoReflect.Descriptor instead.
 func (*BuiltinTemplate) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{50}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *BuiltinTemplate) GetName() string {
@@ -3415,7 +3639,7 @@ type ListTemplatesRequest struct {
 
 func (x *ListTemplatesRequest) Reset() {
 	*x = ListTemplatesRequest{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[51]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3427,7 +3651,7 @@ func (x *ListTemplatesRequest) String() string {
 func (*ListTemplatesRequest) ProtoMessage() {}
 
 func (x *ListTemplatesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[51]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3440,7 +3664,7 @@ func (x *ListTemplatesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTemplatesRequest.ProtoReflect.Descriptor instead.
 func (*ListTemplatesRequest) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{51}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *ListTemplatesRequest) GetAppId() string {
@@ -3475,7 +3699,7 @@ type ListTemplatesResponse struct {
 
 func (x *ListTemplatesResponse) Reset() {
 	*x = ListTemplatesResponse{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[52]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3487,7 +3711,7 @@ func (x *ListTemplatesResponse) String() string {
 func (*ListTemplatesResponse) ProtoMessage() {}
 
 func (x *ListTemplatesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[52]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3500,7 +3724,7 @@ func (x *ListTemplatesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTemplatesResponse.ProtoReflect.Descriptor instead.
 func (*ListTemplatesResponse) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{52}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *ListTemplatesResponse) GetTemplates() []*v1.Template {
@@ -3527,7 +3751,7 @@ type GetTemplateRequest struct {
 
 func (x *GetTemplateRequest) Reset() {
 	*x = GetTemplateRequest{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[53]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3539,7 +3763,7 @@ func (x *GetTemplateRequest) String() string {
 func (*GetTemplateRequest) ProtoMessage() {}
 
 func (x *GetTemplateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[53]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3552,7 +3776,7 @@ func (x *GetTemplateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTemplateRequest.ProtoReflect.Descriptor instead.
 func (*GetTemplateRequest) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{53}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *GetTemplateRequest) GetAppId() string {
@@ -3580,7 +3804,7 @@ type CreateTemplateRequest struct {
 
 func (x *CreateTemplateRequest) Reset() {
 	*x = CreateTemplateRequest{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[54]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3592,7 +3816,7 @@ func (x *CreateTemplateRequest) String() string {
 func (*CreateTemplateRequest) ProtoMessage() {}
 
 func (x *CreateTemplateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[54]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3605,7 +3829,7 @@ func (x *CreateTemplateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateTemplateRequest.ProtoReflect.Descriptor instead.
 func (*CreateTemplateRequest) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{54}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *CreateTemplateRequest) GetAppId() string {
@@ -3642,7 +3866,7 @@ type UpdateTemplateRequest struct {
 
 func (x *UpdateTemplateRequest) Reset() {
 	*x = UpdateTemplateRequest{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[55]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3654,7 +3878,7 @@ func (x *UpdateTemplateRequest) String() string {
 func (*UpdateTemplateRequest) ProtoMessage() {}
 
 func (x *UpdateTemplateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[55]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3667,7 +3891,7 @@ func (x *UpdateTemplateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateTemplateRequest.ProtoReflect.Descriptor instead.
 func (*UpdateTemplateRequest) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{55}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *UpdateTemplateRequest) GetAppId() string {
@@ -3712,7 +3936,7 @@ type PreviewTemplateRequest struct {
 
 func (x *PreviewTemplateRequest) Reset() {
 	*x = PreviewTemplateRequest{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[56]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3724,7 +3948,7 @@ func (x *PreviewTemplateRequest) String() string {
 func (*PreviewTemplateRequest) ProtoMessage() {}
 
 func (x *PreviewTemplateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[56]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3737,7 +3961,7 @@ func (x *PreviewTemplateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PreviewTemplateRequest.ProtoReflect.Descriptor instead.
 func (*PreviewTemplateRequest) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{56}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *PreviewTemplateRequest) GetAppId() string {
@@ -3787,7 +4011,7 @@ type PublishTemplateRequest struct {
 
 func (x *PublishTemplateRequest) Reset() {
 	*x = PublishTemplateRequest{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[57]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3799,7 +4023,7 @@ func (x *PublishTemplateRequest) String() string {
 func (*PublishTemplateRequest) ProtoMessage() {}
 
 func (x *PublishTemplateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[57]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3812,7 +4036,7 @@ func (x *PublishTemplateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PublishTemplateRequest.ProtoReflect.Descriptor instead.
 func (*PublishTemplateRequest) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{57}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *PublishTemplateRequest) GetAppId() string {
@@ -3848,7 +4072,7 @@ type RollbackTemplateRequest struct {
 
 func (x *RollbackTemplateRequest) Reset() {
 	*x = RollbackTemplateRequest{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[58]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3860,7 +4084,7 @@ func (x *RollbackTemplateRequest) String() string {
 func (*RollbackTemplateRequest) ProtoMessage() {}
 
 func (x *RollbackTemplateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[58]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3873,7 +4097,7 @@ func (x *RollbackTemplateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RollbackTemplateRequest.ProtoReflect.Descriptor instead.
 func (*RollbackTemplateRequest) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{58}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *RollbackTemplateRequest) GetAppId() string {
@@ -3910,7 +4134,7 @@ type ListTemplateVersionsRequest struct {
 
 func (x *ListTemplateVersionsRequest) Reset() {
 	*x = ListTemplateVersionsRequest{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[59]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3922,7 +4146,7 @@ func (x *ListTemplateVersionsRequest) String() string {
 func (*ListTemplateVersionsRequest) ProtoMessage() {}
 
 func (x *ListTemplateVersionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[59]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3935,7 +4159,7 @@ func (x *ListTemplateVersionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTemplateVersionsRequest.ProtoReflect.Descriptor instead.
 func (*ListTemplateVersionsRequest) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{59}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *ListTemplateVersionsRequest) GetAppId() string {
@@ -3977,7 +4201,7 @@ type ListTemplateVersionsResponse struct {
 
 func (x *ListTemplateVersionsResponse) Reset() {
 	*x = ListTemplateVersionsResponse{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[60]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3989,7 +4213,7 @@ func (x *ListTemplateVersionsResponse) String() string {
 func (*ListTemplateVersionsResponse) ProtoMessage() {}
 
 func (x *ListTemplateVersionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[60]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4002,7 +4226,7 @@ func (x *ListTemplateVersionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTemplateVersionsResponse.ProtoReflect.Descriptor instead.
 func (*ListTemplateVersionsResponse) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{60}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *ListTemplateVersionsResponse) GetVersions() []*v1.TemplateVersion {
@@ -4030,7 +4254,7 @@ type GetTemplateVersionRequest struct {
 
 func (x *GetTemplateVersionRequest) Reset() {
 	*x = GetTemplateVersionRequest{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[61]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4042,7 +4266,7 @@ func (x *GetTemplateVersionRequest) String() string {
 func (*GetTemplateVersionRequest) ProtoMessage() {}
 
 func (x *GetTemplateVersionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[61]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4055,7 +4279,7 @@ func (x *GetTemplateVersionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetTemplateVersionRequest.ProtoReflect.Descriptor instead.
 func (*GetTemplateVersionRequest) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{61}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *GetTemplateVersionRequest) GetAppId() string {
@@ -4102,7 +4326,7 @@ type SendTestRequest struct {
 
 func (x *SendTestRequest) Reset() {
 	*x = SendTestRequest{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[62]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4114,7 +4338,7 @@ func (x *SendTestRequest) String() string {
 func (*SendTestRequest) ProtoMessage() {}
 
 func (x *SendTestRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[62]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4127,7 +4351,7 @@ func (x *SendTestRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendTestRequest.ProtoReflect.Descriptor instead.
 func (*SendTestRequest) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{62}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *SendTestRequest) GetAppId() string {
@@ -4205,7 +4429,7 @@ type SendTestResponse struct {
 
 func (x *SendTestResponse) Reset() {
 	*x = SendTestResponse{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[63]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4217,7 +4441,7 @@ func (x *SendTestResponse) String() string {
 func (*SendTestResponse) ProtoMessage() {}
 
 func (x *SendTestResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[63]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4230,7 +4454,7 @@ func (x *SendTestResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendTestResponse.ProtoReflect.Descriptor instead.
 func (*SendTestResponse) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{63}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *SendTestResponse) GetState() TestState {
@@ -4264,7 +4488,7 @@ type GetPreferencesRequest struct {
 
 func (x *GetPreferencesRequest) Reset() {
 	*x = GetPreferencesRequest{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[64]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4276,7 +4500,7 @@ func (x *GetPreferencesRequest) String() string {
 func (*GetPreferencesRequest) ProtoMessage() {}
 
 func (x *GetPreferencesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[64]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4289,7 +4513,7 @@ func (x *GetPreferencesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPreferencesRequest.ProtoReflect.Descriptor instead.
 func (*GetPreferencesRequest) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{64}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *GetPreferencesRequest) GetAppId() string {
@@ -4328,7 +4552,7 @@ type ListAuditEventsRequest struct {
 
 func (x *ListAuditEventsRequest) Reset() {
 	*x = ListAuditEventsRequest{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[65]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4340,7 +4564,7 @@ func (x *ListAuditEventsRequest) String() string {
 func (*ListAuditEventsRequest) ProtoMessage() {}
 
 func (x *ListAuditEventsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[65]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4353,7 +4577,7 @@ func (x *ListAuditEventsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAuditEventsRequest.ProtoReflect.Descriptor instead.
 func (*ListAuditEventsRequest) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{65}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *ListAuditEventsRequest) GetPageSize() int32 {
@@ -4422,7 +4646,7 @@ type ListAuditEventsResponse struct {
 
 func (x *ListAuditEventsResponse) Reset() {
 	*x = ListAuditEventsResponse{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[66]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4434,7 +4658,7 @@ func (x *ListAuditEventsResponse) String() string {
 func (*ListAuditEventsResponse) ProtoMessage() {}
 
 func (x *ListAuditEventsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[66]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4447,7 +4671,7 @@ func (x *ListAuditEventsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAuditEventsResponse.ProtoReflect.Descriptor instead.
 func (*ListAuditEventsResponse) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{66}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *ListAuditEventsResponse) GetEvents() []*AuditEvent {
@@ -4496,7 +4720,7 @@ type AuditEvent struct {
 
 func (x *AuditEvent) Reset() {
 	*x = AuditEvent{}
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[67]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4508,7 +4732,7 @@ func (x *AuditEvent) String() string {
 func (*AuditEvent) ProtoMessage() {}
 
 func (x *AuditEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_bell_admin_v1_admin_proto_msgTypes[67]
+	mi := &file_bell_admin_v1_admin_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4521,7 +4745,7 @@ func (x *AuditEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AuditEvent.ProtoReflect.Descriptor instead.
 func (*AuditEvent) Descriptor() ([]byte, []int) {
-	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{67}
+	return file_bell_admin_v1_admin_proto_rawDescGZIP(), []int{71}
 }
 
 func (x *AuditEvent) GetId() string {
@@ -4617,10 +4841,24 @@ const file_bell_admin_v1_admin_proto_rawDesc = "" +
 	"\bOperator\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
-	"\x05admin\x18\x03 \x01(\bR\x05admin\"\x11\n" +
+	"\x05admin\x18\x03 \x01(\bR\x05admin\"q\n" +
+	"\x12ListMyInboxRequest\x12\x1b\n" +
+	"\tpage_size\x18\x01 \x01(\x05R\bpageSize\x12\x1d\n" +
+	"\n" +
+	"page_token\x18\x02 \x01(\tR\tpageToken\x12\x1f\n" +
+	"\vunread_only\x18\x03 \x01(\bR\n" +
+	"unreadOnly\"\x8a\x01\n" +
+	"\x13ListMyInboxResponse\x12(\n" +
+	"\x05items\x18\x01 \x03(\v2\x12.bell.v1.InboxItemR\x05items\x12&\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12!\n" +
+	"\funread_count\x18\x03 \x01(\x03R\vunreadCount\"*\n" +
+	"\x16MarkMyInboxReadRequest\x12\x10\n" +
+	"\x03ids\x18\x01 \x03(\tR\x03ids\"<\n" +
+	"\x17MarkMyInboxReadResponse\x12!\n" +
+	"\funread_count\x18\x01 \x01(\x03R\vunreadCount\"\x11\n" +
 	"\x0fListAppsRequest\":\n" +
 	"\x10ListAppsResponse\x12&\n" +
-	"\x04apps\x18\x01 \x03(\v2\x12.bell.admin.v1.AppR\x04apps\"\xde\x01\n" +
+	"\x04apps\x18\x01 \x03(\v2\x12.bell.admin.v1.AppR\x04apps\"\xfc\x01\n" +
 	"\x03App\x12\x15\n" +
 	"\x06app_id\x18\x01 \x01(\tR\x05appId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12%\n" +
@@ -4630,7 +4868,8 @@ const file_bell_admin_v1_admin_proto_rawDesc = "" +
 	"categories\x12\x18\n" +
 	"\aenabled\x18\x05 \x01(\bR\aenabled\x12\x18\n" +
 	"\aproblem\x18\x06 \x01(\tR\aproblem\x12\x18\n" +
-	"\astopped\x18\a \x01(\bR\astopped\"T\n" +
+	"\astopped\x18\a \x01(\bR\astopped\x12\x1c\n" +
+	"\toperators\x18\b \x01(\bR\toperators\"T\n" +
 	"\bCategory\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1a\n" +
 	"\brequired\x18\x02 \x01(\bR\brequired\x12\x18\n" +
@@ -4988,9 +5227,11 @@ const file_bell_admin_v1_admin_proto_rawDesc = "" +
 	"\x16TEST_STATE_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fTEST_STATE_SENT\x10\x01\x12\x15\n" +
 	"\x11TEST_STATE_FAILED\x10\x02\x12\x16\n" +
-	"\x12TEST_STATE_UNKNOWN\x10\x032\xeb&\n" +
+	"\x12TEST_STATE_UNKNOWN\x10\x032\xea(\n" +
 	"\fAdminService\x12i\n" +
-	"\vGetOperator\x12!.bell.admin.v1.GetOperatorRequest\x1a\x17.bell.admin.v1.Operator\"\x1e\x9a\xff\x1a\x00\x82\xd3\xe4\x93\x02\x14\x12\x12/v1/admin/operator\x12g\n" +
+	"\vGetOperator\x12!.bell.admin.v1.GetOperatorRequest\x1a\x17.bell.admin.v1.Operator\"\x1e\x9a\xff\x1a\x00\x82\xd3\xe4\x93\x02\x14\x12\x12/v1/admin/operator\x12q\n" +
+	"\vListMyInbox\x12!.bell.admin.v1.ListMyInboxRequest\x1a\".bell.admin.v1.ListMyInboxResponse\"\x1b\x9a\xff\x1a\x00\x82\xd3\xe4\x93\x02\x11\x12\x0f/v1/admin/inbox\x12\x89\x01\n" +
+	"\x0fMarkMyInboxRead\x12%.bell.admin.v1.MarkMyInboxReadRequest\x1a&.bell.admin.v1.MarkMyInboxReadResponse\"'\x9a\xff\x1a\x00\x82\xd3\xe4\x93\x02\x1d:\x01*\"\x18/v1/admin/inbox:markRead\x12g\n" +
 	"\bListApps\x12\x1e.bell.admin.v1.ListAppsRequest\x1a\x1f.bell.admin.v1.ListAppsResponse\"\x1a\x9a\xff\x1a\x00\x82\xd3\xe4\x93\x02\x10\x12\x0e/v1/admin/apps\x12g\n" +
 	"\x06GetApp\x12\x1c.bell.admin.v1.GetAppRequest\x1a\x1a.bell.admin.v1.AppSettings\"#\x9a\xff\x1a\x00\x82\xd3\xe4\x93\x02\x19\x12\x17/v1/admin/apps/{app_id}\x12g\n" +
 	"\tCreateApp\x12\x1f.bell.admin.v1.CreateAppRequest\x1a\x1a.bell.admin.v1.AppSettings\"\x1d\x9a\xff\x1a\x00\x82\xd3\xe4\x93\x02\x13:\x01*\"\x0e/v1/admin/apps\x12p\n" +
@@ -5042,245 +5283,255 @@ func file_bell_admin_v1_admin_proto_rawDescGZIP() []byte {
 }
 
 var file_bell_admin_v1_admin_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_bell_admin_v1_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 77)
+var file_bell_admin_v1_admin_proto_msgTypes = make([]protoimpl.MessageInfo, 81)
 var file_bell_admin_v1_admin_proto_goTypes = []any{
 	(ChannelSetup)(0),                    // 0: bell.admin.v1.ChannelSetup
 	(TestState)(0),                       // 1: bell.admin.v1.TestState
 	(*GetOperatorRequest)(nil),           // 2: bell.admin.v1.GetOperatorRequest
 	(*Operator)(nil),                     // 3: bell.admin.v1.Operator
-	(*ListAppsRequest)(nil),              // 4: bell.admin.v1.ListAppsRequest
-	(*ListAppsResponse)(nil),             // 5: bell.admin.v1.ListAppsResponse
-	(*App)(nil),                          // 6: bell.admin.v1.App
-	(*Category)(nil),                     // 7: bell.admin.v1.Category
-	(*GetAppRequest)(nil),                // 8: bell.admin.v1.GetAppRequest
-	(*AppSettings)(nil),                  // 9: bell.admin.v1.AppSettings
-	(*AppLimit)(nil),                     // 10: bell.admin.v1.AppLimit
-	(*CreateAppRequest)(nil),             // 11: bell.admin.v1.CreateAppRequest
-	(*UpdateAppRequest)(nil),             // 12: bell.admin.v1.UpdateAppRequest
-	(*SetWardKeyRequest)(nil),            // 13: bell.admin.v1.SetWardKeyRequest
-	(*DeleteAppRequest)(nil),             // 14: bell.admin.v1.DeleteAppRequest
-	(*DeleteAppResponse)(nil),            // 15: bell.admin.v1.DeleteAppResponse
-	(*ListAppKeysRequest)(nil),           // 16: bell.admin.v1.ListAppKeysRequest
-	(*ListAppKeysResponse)(nil),          // 17: bell.admin.v1.ListAppKeysResponse
-	(*AppKey)(nil),                       // 18: bell.admin.v1.AppKey
-	(*CreateAppKeyRequest)(nil),          // 19: bell.admin.v1.CreateAppKeyRequest
-	(*CreateAppKeyResponse)(nil),         // 20: bell.admin.v1.CreateAppKeyResponse
-	(*RevokeAppKeyRequest)(nil),          // 21: bell.admin.v1.RevokeAppKeyRequest
-	(*RevokeAppKeyResponse)(nil),         // 22: bell.admin.v1.RevokeAppKeyResponse
-	(*GetChannelRequest)(nil),            // 23: bell.admin.v1.GetChannelRequest
-	(*ChannelSettings)(nil),              // 24: bell.admin.v1.ChannelSettings
-	(*SaveChannelRequest)(nil),           // 25: bell.admin.v1.SaveChannelRequest
-	(*EnableChannelRequest)(nil),         // 26: bell.admin.v1.EnableChannelRequest
-	(*DisableChannelRequest)(nil),        // 27: bell.admin.v1.DisableChannelRequest
-	(*RollbackChannelRequest)(nil),       // 28: bell.admin.v1.RollbackChannelRequest
-	(*DeleteChannelRequest)(nil),         // 29: bell.admin.v1.DeleteChannelRequest
-	(*DeleteChannelResponse)(nil),        // 30: bell.admin.v1.DeleteChannelResponse
-	(*ListChannelVersionsRequest)(nil),   // 31: bell.admin.v1.ListChannelVersionsRequest
-	(*ListChannelVersionsResponse)(nil),  // 32: bell.admin.v1.ListChannelVersionsResponse
-	(*ChannelVersion)(nil),               // 33: bell.admin.v1.ChannelVersion
-	(*TestChannelRequest)(nil),           // 34: bell.admin.v1.TestChannelRequest
-	(*TestParam)(nil),                    // 35: bell.admin.v1.TestParam
-	(*ListChannelsRequest)(nil),          // 36: bell.admin.v1.ListChannelsRequest
-	(*ListChannelsResponse)(nil),         // 37: bell.admin.v1.ListChannelsResponse
-	(*ChannelStatus)(nil),                // 38: bell.admin.v1.ChannelStatus
-	(*ChannelLimit)(nil),                 // 39: bell.admin.v1.ChannelLimit
-	(*GetOverviewRequest)(nil),           // 40: bell.admin.v1.GetOverviewRequest
-	(*Overview)(nil),                     // 41: bell.admin.v1.Overview
-	(*ChannelCount)(nil),                 // 42: bell.admin.v1.ChannelCount
-	(*FailureCount)(nil),                 // 43: bell.admin.v1.FailureCount
-	(*SearchNotificationsRequest)(nil),   // 44: bell.admin.v1.SearchNotificationsRequest
-	(*SearchNotificationsResponse)(nil),  // 45: bell.admin.v1.SearchNotificationsResponse
-	(*GetNotificationRequest)(nil),       // 46: bell.admin.v1.GetNotificationRequest
-	(*Notification)(nil),                 // 47: bell.admin.v1.Notification
-	(*ResendDeliveryRequest)(nil),        // 48: bell.admin.v1.ResendDeliveryRequest
-	(*ResendDeliveryResponse)(nil),       // 49: bell.admin.v1.ResendDeliveryResponse
-	(*ListBuiltinTemplatesRequest)(nil),  // 50: bell.admin.v1.ListBuiltinTemplatesRequest
-	(*ListBuiltinTemplatesResponse)(nil), // 51: bell.admin.v1.ListBuiltinTemplatesResponse
-	(*BuiltinTemplate)(nil),              // 52: bell.admin.v1.BuiltinTemplate
-	(*ListTemplatesRequest)(nil),         // 53: bell.admin.v1.ListTemplatesRequest
-	(*ListTemplatesResponse)(nil),        // 54: bell.admin.v1.ListTemplatesResponse
-	(*GetTemplateRequest)(nil),           // 55: bell.admin.v1.GetTemplateRequest
-	(*CreateTemplateRequest)(nil),        // 56: bell.admin.v1.CreateTemplateRequest
-	(*UpdateTemplateRequest)(nil),        // 57: bell.admin.v1.UpdateTemplateRequest
-	(*PreviewTemplateRequest)(nil),       // 58: bell.admin.v1.PreviewTemplateRequest
-	(*PublishTemplateRequest)(nil),       // 59: bell.admin.v1.PublishTemplateRequest
-	(*RollbackTemplateRequest)(nil),      // 60: bell.admin.v1.RollbackTemplateRequest
-	(*ListTemplateVersionsRequest)(nil),  // 61: bell.admin.v1.ListTemplateVersionsRequest
-	(*ListTemplateVersionsResponse)(nil), // 62: bell.admin.v1.ListTemplateVersionsResponse
-	(*GetTemplateVersionRequest)(nil),    // 63: bell.admin.v1.GetTemplateVersionRequest
-	(*SendTestRequest)(nil),              // 64: bell.admin.v1.SendTestRequest
-	(*SendTestResponse)(nil),             // 65: bell.admin.v1.SendTestResponse
-	(*GetPreferencesRequest)(nil),        // 66: bell.admin.v1.GetPreferencesRequest
-	(*ListAuditEventsRequest)(nil),       // 67: bell.admin.v1.ListAuditEventsRequest
-	(*ListAuditEventsResponse)(nil),      // 68: bell.admin.v1.ListAuditEventsResponse
-	(*AuditEvent)(nil),                   // 69: bell.admin.v1.AuditEvent
-	nil,                                  // 70: bell.admin.v1.ChannelSettings.SettingsEntry
-	nil,                                  // 71: bell.admin.v1.ChannelSettings.SecretHintsEntry
-	nil,                                  // 72: bell.admin.v1.SaveChannelRequest.SettingsEntry
-	nil,                                  // 73: bell.admin.v1.SaveChannelRequest.SecretsEntry
-	nil,                                  // 74: bell.admin.v1.ChannelVersion.SettingsEntry
-	nil,                                  // 75: bell.admin.v1.ChannelVersion.SecretHintsEntry
-	nil,                                  // 76: bell.admin.v1.PreviewTemplateRequest.DataEntry
-	nil,                                  // 77: bell.admin.v1.SendTestRequest.DataEntry
-	nil,                                  // 78: bell.admin.v1.AuditEvent.AttributesEntry
-	(*timestamppb.Timestamp)(nil),        // 79: google.protobuf.Timestamp
-	(v1.Channel)(0),                      // 80: bell.v1.Channel
-	(v1.NotificationState)(0),            // 81: bell.v1.NotificationState
-	(v1.DeliveryState)(0),                // 82: bell.v1.DeliveryState
-	(*v1.Notification)(nil),              // 83: bell.v1.Notification
-	(*v1.TemplateContent)(nil),           // 84: bell.v1.TemplateContent
-	(*v1.Template)(nil),                  // 85: bell.v1.Template
-	(*v1.TemplateVersion)(nil),           // 86: bell.v1.TemplateVersion
-	(*v1.PreviewTemplateResponse)(nil),   // 87: bell.v1.PreviewTemplateResponse
-	(*v1.Preferences)(nil),               // 88: bell.v1.Preferences
+	(*ListMyInboxRequest)(nil),           // 4: bell.admin.v1.ListMyInboxRequest
+	(*ListMyInboxResponse)(nil),          // 5: bell.admin.v1.ListMyInboxResponse
+	(*MarkMyInboxReadRequest)(nil),       // 6: bell.admin.v1.MarkMyInboxReadRequest
+	(*MarkMyInboxReadResponse)(nil),      // 7: bell.admin.v1.MarkMyInboxReadResponse
+	(*ListAppsRequest)(nil),              // 8: bell.admin.v1.ListAppsRequest
+	(*ListAppsResponse)(nil),             // 9: bell.admin.v1.ListAppsResponse
+	(*App)(nil),                          // 10: bell.admin.v1.App
+	(*Category)(nil),                     // 11: bell.admin.v1.Category
+	(*GetAppRequest)(nil),                // 12: bell.admin.v1.GetAppRequest
+	(*AppSettings)(nil),                  // 13: bell.admin.v1.AppSettings
+	(*AppLimit)(nil),                     // 14: bell.admin.v1.AppLimit
+	(*CreateAppRequest)(nil),             // 15: bell.admin.v1.CreateAppRequest
+	(*UpdateAppRequest)(nil),             // 16: bell.admin.v1.UpdateAppRequest
+	(*SetWardKeyRequest)(nil),            // 17: bell.admin.v1.SetWardKeyRequest
+	(*DeleteAppRequest)(nil),             // 18: bell.admin.v1.DeleteAppRequest
+	(*DeleteAppResponse)(nil),            // 19: bell.admin.v1.DeleteAppResponse
+	(*ListAppKeysRequest)(nil),           // 20: bell.admin.v1.ListAppKeysRequest
+	(*ListAppKeysResponse)(nil),          // 21: bell.admin.v1.ListAppKeysResponse
+	(*AppKey)(nil),                       // 22: bell.admin.v1.AppKey
+	(*CreateAppKeyRequest)(nil),          // 23: bell.admin.v1.CreateAppKeyRequest
+	(*CreateAppKeyResponse)(nil),         // 24: bell.admin.v1.CreateAppKeyResponse
+	(*RevokeAppKeyRequest)(nil),          // 25: bell.admin.v1.RevokeAppKeyRequest
+	(*RevokeAppKeyResponse)(nil),         // 26: bell.admin.v1.RevokeAppKeyResponse
+	(*GetChannelRequest)(nil),            // 27: bell.admin.v1.GetChannelRequest
+	(*ChannelSettings)(nil),              // 28: bell.admin.v1.ChannelSettings
+	(*SaveChannelRequest)(nil),           // 29: bell.admin.v1.SaveChannelRequest
+	(*EnableChannelRequest)(nil),         // 30: bell.admin.v1.EnableChannelRequest
+	(*DisableChannelRequest)(nil),        // 31: bell.admin.v1.DisableChannelRequest
+	(*RollbackChannelRequest)(nil),       // 32: bell.admin.v1.RollbackChannelRequest
+	(*DeleteChannelRequest)(nil),         // 33: bell.admin.v1.DeleteChannelRequest
+	(*DeleteChannelResponse)(nil),        // 34: bell.admin.v1.DeleteChannelResponse
+	(*ListChannelVersionsRequest)(nil),   // 35: bell.admin.v1.ListChannelVersionsRequest
+	(*ListChannelVersionsResponse)(nil),  // 36: bell.admin.v1.ListChannelVersionsResponse
+	(*ChannelVersion)(nil),               // 37: bell.admin.v1.ChannelVersion
+	(*TestChannelRequest)(nil),           // 38: bell.admin.v1.TestChannelRequest
+	(*TestParam)(nil),                    // 39: bell.admin.v1.TestParam
+	(*ListChannelsRequest)(nil),          // 40: bell.admin.v1.ListChannelsRequest
+	(*ListChannelsResponse)(nil),         // 41: bell.admin.v1.ListChannelsResponse
+	(*ChannelStatus)(nil),                // 42: bell.admin.v1.ChannelStatus
+	(*ChannelLimit)(nil),                 // 43: bell.admin.v1.ChannelLimit
+	(*GetOverviewRequest)(nil),           // 44: bell.admin.v1.GetOverviewRequest
+	(*Overview)(nil),                     // 45: bell.admin.v1.Overview
+	(*ChannelCount)(nil),                 // 46: bell.admin.v1.ChannelCount
+	(*FailureCount)(nil),                 // 47: bell.admin.v1.FailureCount
+	(*SearchNotificationsRequest)(nil),   // 48: bell.admin.v1.SearchNotificationsRequest
+	(*SearchNotificationsResponse)(nil),  // 49: bell.admin.v1.SearchNotificationsResponse
+	(*GetNotificationRequest)(nil),       // 50: bell.admin.v1.GetNotificationRequest
+	(*Notification)(nil),                 // 51: bell.admin.v1.Notification
+	(*ResendDeliveryRequest)(nil),        // 52: bell.admin.v1.ResendDeliveryRequest
+	(*ResendDeliveryResponse)(nil),       // 53: bell.admin.v1.ResendDeliveryResponse
+	(*ListBuiltinTemplatesRequest)(nil),  // 54: bell.admin.v1.ListBuiltinTemplatesRequest
+	(*ListBuiltinTemplatesResponse)(nil), // 55: bell.admin.v1.ListBuiltinTemplatesResponse
+	(*BuiltinTemplate)(nil),              // 56: bell.admin.v1.BuiltinTemplate
+	(*ListTemplatesRequest)(nil),         // 57: bell.admin.v1.ListTemplatesRequest
+	(*ListTemplatesResponse)(nil),        // 58: bell.admin.v1.ListTemplatesResponse
+	(*GetTemplateRequest)(nil),           // 59: bell.admin.v1.GetTemplateRequest
+	(*CreateTemplateRequest)(nil),        // 60: bell.admin.v1.CreateTemplateRequest
+	(*UpdateTemplateRequest)(nil),        // 61: bell.admin.v1.UpdateTemplateRequest
+	(*PreviewTemplateRequest)(nil),       // 62: bell.admin.v1.PreviewTemplateRequest
+	(*PublishTemplateRequest)(nil),       // 63: bell.admin.v1.PublishTemplateRequest
+	(*RollbackTemplateRequest)(nil),      // 64: bell.admin.v1.RollbackTemplateRequest
+	(*ListTemplateVersionsRequest)(nil),  // 65: bell.admin.v1.ListTemplateVersionsRequest
+	(*ListTemplateVersionsResponse)(nil), // 66: bell.admin.v1.ListTemplateVersionsResponse
+	(*GetTemplateVersionRequest)(nil),    // 67: bell.admin.v1.GetTemplateVersionRequest
+	(*SendTestRequest)(nil),              // 68: bell.admin.v1.SendTestRequest
+	(*SendTestResponse)(nil),             // 69: bell.admin.v1.SendTestResponse
+	(*GetPreferencesRequest)(nil),        // 70: bell.admin.v1.GetPreferencesRequest
+	(*ListAuditEventsRequest)(nil),       // 71: bell.admin.v1.ListAuditEventsRequest
+	(*ListAuditEventsResponse)(nil),      // 72: bell.admin.v1.ListAuditEventsResponse
+	(*AuditEvent)(nil),                   // 73: bell.admin.v1.AuditEvent
+	nil,                                  // 74: bell.admin.v1.ChannelSettings.SettingsEntry
+	nil,                                  // 75: bell.admin.v1.ChannelSettings.SecretHintsEntry
+	nil,                                  // 76: bell.admin.v1.SaveChannelRequest.SettingsEntry
+	nil,                                  // 77: bell.admin.v1.SaveChannelRequest.SecretsEntry
+	nil,                                  // 78: bell.admin.v1.ChannelVersion.SettingsEntry
+	nil,                                  // 79: bell.admin.v1.ChannelVersion.SecretHintsEntry
+	nil,                                  // 80: bell.admin.v1.PreviewTemplateRequest.DataEntry
+	nil,                                  // 81: bell.admin.v1.SendTestRequest.DataEntry
+	nil,                                  // 82: bell.admin.v1.AuditEvent.AttributesEntry
+	(*v1.InboxItem)(nil),                 // 83: bell.v1.InboxItem
+	(*timestamppb.Timestamp)(nil),        // 84: google.protobuf.Timestamp
+	(v1.Channel)(0),                      // 85: bell.v1.Channel
+	(v1.NotificationState)(0),            // 86: bell.v1.NotificationState
+	(v1.DeliveryState)(0),                // 87: bell.v1.DeliveryState
+	(*v1.Notification)(nil),              // 88: bell.v1.Notification
+	(*v1.TemplateContent)(nil),           // 89: bell.v1.TemplateContent
+	(*v1.Template)(nil),                  // 90: bell.v1.Template
+	(*v1.TemplateVersion)(nil),           // 91: bell.v1.TemplateVersion
+	(*v1.PreviewTemplateResponse)(nil),   // 92: bell.v1.PreviewTemplateResponse
+	(*v1.Preferences)(nil),               // 93: bell.v1.Preferences
 }
 var file_bell_admin_v1_admin_proto_depIdxs = []int32{
-	6,   // 0: bell.admin.v1.ListAppsResponse.apps:type_name -> bell.admin.v1.App
-	7,   // 1: bell.admin.v1.App.categories:type_name -> bell.admin.v1.Category
-	6,   // 2: bell.admin.v1.AppSettings.app:type_name -> bell.admin.v1.App
-	7,   // 3: bell.admin.v1.AppSettings.categories:type_name -> bell.admin.v1.Category
-	10,  // 4: bell.admin.v1.AppSettings.limits:type_name -> bell.admin.v1.AppLimit
-	79,  // 5: bell.admin.v1.AppSettings.create_time:type_name -> google.protobuf.Timestamp
-	79,  // 6: bell.admin.v1.AppSettings.update_time:type_name -> google.protobuf.Timestamp
-	80,  // 7: bell.admin.v1.AppLimit.channel:type_name -> bell.v1.Channel
-	7,   // 8: bell.admin.v1.UpdateAppRequest.categories:type_name -> bell.admin.v1.Category
-	10,  // 9: bell.admin.v1.UpdateAppRequest.limits:type_name -> bell.admin.v1.AppLimit
-	18,  // 10: bell.admin.v1.ListAppKeysResponse.keys:type_name -> bell.admin.v1.AppKey
-	79,  // 11: bell.admin.v1.AppKey.create_time:type_name -> google.protobuf.Timestamp
-	18,  // 12: bell.admin.v1.CreateAppKeyResponse.key:type_name -> bell.admin.v1.AppKey
-	80,  // 13: bell.admin.v1.GetChannelRequest.channel:type_name -> bell.v1.Channel
-	80,  // 14: bell.admin.v1.ChannelSettings.channel:type_name -> bell.v1.Channel
-	70,  // 15: bell.admin.v1.ChannelSettings.settings:type_name -> bell.admin.v1.ChannelSettings.SettingsEntry
-	71,  // 16: bell.admin.v1.ChannelSettings.secret_hints:type_name -> bell.admin.v1.ChannelSettings.SecretHintsEntry
-	79,  // 17: bell.admin.v1.ChannelSettings.create_time:type_name -> google.protobuf.Timestamp
-	79,  // 18: bell.admin.v1.ChannelSettings.update_time:type_name -> google.protobuf.Timestamp
-	80,  // 19: bell.admin.v1.SaveChannelRequest.channel:type_name -> bell.v1.Channel
-	72,  // 20: bell.admin.v1.SaveChannelRequest.settings:type_name -> bell.admin.v1.SaveChannelRequest.SettingsEntry
-	73,  // 21: bell.admin.v1.SaveChannelRequest.secrets:type_name -> bell.admin.v1.SaveChannelRequest.SecretsEntry
-	80,  // 22: bell.admin.v1.EnableChannelRequest.channel:type_name -> bell.v1.Channel
-	80,  // 23: bell.admin.v1.DisableChannelRequest.channel:type_name -> bell.v1.Channel
-	80,  // 24: bell.admin.v1.RollbackChannelRequest.channel:type_name -> bell.v1.Channel
-	80,  // 25: bell.admin.v1.DeleteChannelRequest.channel:type_name -> bell.v1.Channel
-	80,  // 26: bell.admin.v1.ListChannelVersionsRequest.channel:type_name -> bell.v1.Channel
-	33,  // 27: bell.admin.v1.ListChannelVersionsResponse.versions:type_name -> bell.admin.v1.ChannelVersion
-	74,  // 28: bell.admin.v1.ChannelVersion.settings:type_name -> bell.admin.v1.ChannelVersion.SettingsEntry
-	75,  // 29: bell.admin.v1.ChannelVersion.secret_hints:type_name -> bell.admin.v1.ChannelVersion.SecretHintsEntry
-	79,  // 30: bell.admin.v1.ChannelVersion.create_time:type_name -> google.protobuf.Timestamp
-	80,  // 31: bell.admin.v1.TestChannelRequest.channel:type_name -> bell.v1.Channel
-	35,  // 32: bell.admin.v1.TestChannelRequest.params:type_name -> bell.admin.v1.TestParam
-	38,  // 33: bell.admin.v1.ListChannelsResponse.channels:type_name -> bell.admin.v1.ChannelStatus
-	80,  // 34: bell.admin.v1.ChannelStatus.channel:type_name -> bell.v1.Channel
-	0,   // 35: bell.admin.v1.ChannelStatus.setup:type_name -> bell.admin.v1.ChannelSetup
-	39,  // 36: bell.admin.v1.ChannelStatus.limits:type_name -> bell.admin.v1.ChannelLimit
-	79,  // 37: bell.admin.v1.ChannelStatus.last_sent_time:type_name -> google.protobuf.Timestamp
-	79,  // 38: bell.admin.v1.ChannelStatus.last_failed_time:type_name -> google.protobuf.Timestamp
-	79,  // 39: bell.admin.v1.ChannelStatus.update_time:type_name -> google.protobuf.Timestamp
-	79,  // 40: bell.admin.v1.Overview.since:type_name -> google.protobuf.Timestamp
-	42,  // 41: bell.admin.v1.Overview.channels:type_name -> bell.admin.v1.ChannelCount
-	43,  // 42: bell.admin.v1.Overview.failures:type_name -> bell.admin.v1.FailureCount
-	80,  // 43: bell.admin.v1.ChannelCount.channel:type_name -> bell.v1.Channel
-	80,  // 44: bell.admin.v1.FailureCount.channel:type_name -> bell.v1.Channel
-	81,  // 45: bell.admin.v1.SearchNotificationsRequest.state:type_name -> bell.v1.NotificationState
-	80,  // 46: bell.admin.v1.SearchNotificationsRequest.channel:type_name -> bell.v1.Channel
-	82,  // 47: bell.admin.v1.SearchNotificationsRequest.delivery_state:type_name -> bell.v1.DeliveryState
-	79,  // 48: bell.admin.v1.SearchNotificationsRequest.since:type_name -> google.protobuf.Timestamp
-	79,  // 49: bell.admin.v1.SearchNotificationsRequest.until:type_name -> google.protobuf.Timestamp
-	47,  // 50: bell.admin.v1.SearchNotificationsResponse.notifications:type_name -> bell.admin.v1.Notification
-	83,  // 51: bell.admin.v1.Notification.notification:type_name -> bell.v1.Notification
-	47,  // 52: bell.admin.v1.ResendDeliveryResponse.notification:type_name -> bell.admin.v1.Notification
-	52,  // 53: bell.admin.v1.ListBuiltinTemplatesResponse.templates:type_name -> bell.admin.v1.BuiltinTemplate
-	84,  // 54: bell.admin.v1.BuiltinTemplate.content:type_name -> bell.v1.TemplateContent
-	85,  // 55: bell.admin.v1.ListTemplatesResponse.templates:type_name -> bell.v1.Template
-	84,  // 56: bell.admin.v1.CreateTemplateRequest.content:type_name -> bell.v1.TemplateContent
-	84,  // 57: bell.admin.v1.UpdateTemplateRequest.content:type_name -> bell.v1.TemplateContent
-	84,  // 58: bell.admin.v1.PreviewTemplateRequest.content:type_name -> bell.v1.TemplateContent
-	76,  // 59: bell.admin.v1.PreviewTemplateRequest.data:type_name -> bell.admin.v1.PreviewTemplateRequest.DataEntry
-	86,  // 60: bell.admin.v1.ListTemplateVersionsResponse.versions:type_name -> bell.v1.TemplateVersion
-	80,  // 61: bell.admin.v1.SendTestRequest.channel:type_name -> bell.v1.Channel
-	77,  // 62: bell.admin.v1.SendTestRequest.data:type_name -> bell.admin.v1.SendTestRequest.DataEntry
-	1,   // 63: bell.admin.v1.SendTestResponse.state:type_name -> bell.admin.v1.TestState
-	79,  // 64: bell.admin.v1.ListAuditEventsRequest.since:type_name -> google.protobuf.Timestamp
-	79,  // 65: bell.admin.v1.ListAuditEventsRequest.until:type_name -> google.protobuf.Timestamp
-	69,  // 66: bell.admin.v1.ListAuditEventsResponse.events:type_name -> bell.admin.v1.AuditEvent
-	79,  // 67: bell.admin.v1.AuditEvent.time:type_name -> google.protobuf.Timestamp
-	78,  // 68: bell.admin.v1.AuditEvent.attributes:type_name -> bell.admin.v1.AuditEvent.AttributesEntry
-	2,   // 69: bell.admin.v1.AdminService.GetOperator:input_type -> bell.admin.v1.GetOperatorRequest
-	4,   // 70: bell.admin.v1.AdminService.ListApps:input_type -> bell.admin.v1.ListAppsRequest
-	8,   // 71: bell.admin.v1.AdminService.GetApp:input_type -> bell.admin.v1.GetAppRequest
-	11,  // 72: bell.admin.v1.AdminService.CreateApp:input_type -> bell.admin.v1.CreateAppRequest
-	12,  // 73: bell.admin.v1.AdminService.UpdateApp:input_type -> bell.admin.v1.UpdateAppRequest
-	13,  // 74: bell.admin.v1.AdminService.SetWardKey:input_type -> bell.admin.v1.SetWardKeyRequest
-	14,  // 75: bell.admin.v1.AdminService.DeleteApp:input_type -> bell.admin.v1.DeleteAppRequest
-	16,  // 76: bell.admin.v1.AdminService.ListAppKeys:input_type -> bell.admin.v1.ListAppKeysRequest
-	19,  // 77: bell.admin.v1.AdminService.CreateAppKey:input_type -> bell.admin.v1.CreateAppKeyRequest
-	21,  // 78: bell.admin.v1.AdminService.RevokeAppKey:input_type -> bell.admin.v1.RevokeAppKeyRequest
-	36,  // 79: bell.admin.v1.AdminService.ListChannels:input_type -> bell.admin.v1.ListChannelsRequest
-	23,  // 80: bell.admin.v1.AdminService.GetChannel:input_type -> bell.admin.v1.GetChannelRequest
-	25,  // 81: bell.admin.v1.AdminService.SaveChannel:input_type -> bell.admin.v1.SaveChannelRequest
-	26,  // 82: bell.admin.v1.AdminService.EnableChannel:input_type -> bell.admin.v1.EnableChannelRequest
-	27,  // 83: bell.admin.v1.AdminService.DisableChannel:input_type -> bell.admin.v1.DisableChannelRequest
-	28,  // 84: bell.admin.v1.AdminService.RollbackChannel:input_type -> bell.admin.v1.RollbackChannelRequest
-	29,  // 85: bell.admin.v1.AdminService.DeleteChannel:input_type -> bell.admin.v1.DeleteChannelRequest
-	31,  // 86: bell.admin.v1.AdminService.ListChannelVersions:input_type -> bell.admin.v1.ListChannelVersionsRequest
-	34,  // 87: bell.admin.v1.AdminService.TestChannel:input_type -> bell.admin.v1.TestChannelRequest
-	40,  // 88: bell.admin.v1.AdminService.GetOverview:input_type -> bell.admin.v1.GetOverviewRequest
-	44,  // 89: bell.admin.v1.AdminService.SearchNotifications:input_type -> bell.admin.v1.SearchNotificationsRequest
-	46,  // 90: bell.admin.v1.AdminService.GetNotification:input_type -> bell.admin.v1.GetNotificationRequest
-	48,  // 91: bell.admin.v1.AdminService.ResendDelivery:input_type -> bell.admin.v1.ResendDeliveryRequest
-	50,  // 92: bell.admin.v1.AdminService.ListBuiltinTemplates:input_type -> bell.admin.v1.ListBuiltinTemplatesRequest
-	53,  // 93: bell.admin.v1.AdminService.ListTemplates:input_type -> bell.admin.v1.ListTemplatesRequest
-	55,  // 94: bell.admin.v1.AdminService.GetTemplate:input_type -> bell.admin.v1.GetTemplateRequest
-	56,  // 95: bell.admin.v1.AdminService.CreateTemplate:input_type -> bell.admin.v1.CreateTemplateRequest
-	57,  // 96: bell.admin.v1.AdminService.UpdateTemplate:input_type -> bell.admin.v1.UpdateTemplateRequest
-	58,  // 97: bell.admin.v1.AdminService.PreviewTemplate:input_type -> bell.admin.v1.PreviewTemplateRequest
-	59,  // 98: bell.admin.v1.AdminService.PublishTemplate:input_type -> bell.admin.v1.PublishTemplateRequest
-	60,  // 99: bell.admin.v1.AdminService.RollbackTemplate:input_type -> bell.admin.v1.RollbackTemplateRequest
-	61,  // 100: bell.admin.v1.AdminService.ListTemplateVersions:input_type -> bell.admin.v1.ListTemplateVersionsRequest
-	63,  // 101: bell.admin.v1.AdminService.GetTemplateVersion:input_type -> bell.admin.v1.GetTemplateVersionRequest
-	64,  // 102: bell.admin.v1.AdminService.SendTest:input_type -> bell.admin.v1.SendTestRequest
-	66,  // 103: bell.admin.v1.AdminService.GetPreferences:input_type -> bell.admin.v1.GetPreferencesRequest
-	67,  // 104: bell.admin.v1.AdminService.ListAuditEvents:input_type -> bell.admin.v1.ListAuditEventsRequest
-	3,   // 105: bell.admin.v1.AdminService.GetOperator:output_type -> bell.admin.v1.Operator
-	5,   // 106: bell.admin.v1.AdminService.ListApps:output_type -> bell.admin.v1.ListAppsResponse
-	9,   // 107: bell.admin.v1.AdminService.GetApp:output_type -> bell.admin.v1.AppSettings
-	9,   // 108: bell.admin.v1.AdminService.CreateApp:output_type -> bell.admin.v1.AppSettings
-	9,   // 109: bell.admin.v1.AdminService.UpdateApp:output_type -> bell.admin.v1.AppSettings
-	9,   // 110: bell.admin.v1.AdminService.SetWardKey:output_type -> bell.admin.v1.AppSettings
-	15,  // 111: bell.admin.v1.AdminService.DeleteApp:output_type -> bell.admin.v1.DeleteAppResponse
-	17,  // 112: bell.admin.v1.AdminService.ListAppKeys:output_type -> bell.admin.v1.ListAppKeysResponse
-	20,  // 113: bell.admin.v1.AdminService.CreateAppKey:output_type -> bell.admin.v1.CreateAppKeyResponse
-	22,  // 114: bell.admin.v1.AdminService.RevokeAppKey:output_type -> bell.admin.v1.RevokeAppKeyResponse
-	37,  // 115: bell.admin.v1.AdminService.ListChannels:output_type -> bell.admin.v1.ListChannelsResponse
-	24,  // 116: bell.admin.v1.AdminService.GetChannel:output_type -> bell.admin.v1.ChannelSettings
-	24,  // 117: bell.admin.v1.AdminService.SaveChannel:output_type -> bell.admin.v1.ChannelSettings
-	24,  // 118: bell.admin.v1.AdminService.EnableChannel:output_type -> bell.admin.v1.ChannelSettings
-	24,  // 119: bell.admin.v1.AdminService.DisableChannel:output_type -> bell.admin.v1.ChannelSettings
-	24,  // 120: bell.admin.v1.AdminService.RollbackChannel:output_type -> bell.admin.v1.ChannelSettings
-	30,  // 121: bell.admin.v1.AdminService.DeleteChannel:output_type -> bell.admin.v1.DeleteChannelResponse
-	32,  // 122: bell.admin.v1.AdminService.ListChannelVersions:output_type -> bell.admin.v1.ListChannelVersionsResponse
-	65,  // 123: bell.admin.v1.AdminService.TestChannel:output_type -> bell.admin.v1.SendTestResponse
-	41,  // 124: bell.admin.v1.AdminService.GetOverview:output_type -> bell.admin.v1.Overview
-	45,  // 125: bell.admin.v1.AdminService.SearchNotifications:output_type -> bell.admin.v1.SearchNotificationsResponse
-	47,  // 126: bell.admin.v1.AdminService.GetNotification:output_type -> bell.admin.v1.Notification
-	49,  // 127: bell.admin.v1.AdminService.ResendDelivery:output_type -> bell.admin.v1.ResendDeliveryResponse
-	51,  // 128: bell.admin.v1.AdminService.ListBuiltinTemplates:output_type -> bell.admin.v1.ListBuiltinTemplatesResponse
-	54,  // 129: bell.admin.v1.AdminService.ListTemplates:output_type -> bell.admin.v1.ListTemplatesResponse
-	85,  // 130: bell.admin.v1.AdminService.GetTemplate:output_type -> bell.v1.Template
-	85,  // 131: bell.admin.v1.AdminService.CreateTemplate:output_type -> bell.v1.Template
-	85,  // 132: bell.admin.v1.AdminService.UpdateTemplate:output_type -> bell.v1.Template
-	87,  // 133: bell.admin.v1.AdminService.PreviewTemplate:output_type -> bell.v1.PreviewTemplateResponse
-	85,  // 134: bell.admin.v1.AdminService.PublishTemplate:output_type -> bell.v1.Template
-	85,  // 135: bell.admin.v1.AdminService.RollbackTemplate:output_type -> bell.v1.Template
-	62,  // 136: bell.admin.v1.AdminService.ListTemplateVersions:output_type -> bell.admin.v1.ListTemplateVersionsResponse
-	86,  // 137: bell.admin.v1.AdminService.GetTemplateVersion:output_type -> bell.v1.TemplateVersion
-	65,  // 138: bell.admin.v1.AdminService.SendTest:output_type -> bell.admin.v1.SendTestResponse
-	88,  // 139: bell.admin.v1.AdminService.GetPreferences:output_type -> bell.v1.Preferences
-	68,  // 140: bell.admin.v1.AdminService.ListAuditEvents:output_type -> bell.admin.v1.ListAuditEventsResponse
-	105, // [105:141] is the sub-list for method output_type
-	69,  // [69:105] is the sub-list for method input_type
-	69,  // [69:69] is the sub-list for extension type_name
-	69,  // [69:69] is the sub-list for extension extendee
-	0,   // [0:69] is the sub-list for field type_name
+	83,  // 0: bell.admin.v1.ListMyInboxResponse.items:type_name -> bell.v1.InboxItem
+	10,  // 1: bell.admin.v1.ListAppsResponse.apps:type_name -> bell.admin.v1.App
+	11,  // 2: bell.admin.v1.App.categories:type_name -> bell.admin.v1.Category
+	10,  // 3: bell.admin.v1.AppSettings.app:type_name -> bell.admin.v1.App
+	11,  // 4: bell.admin.v1.AppSettings.categories:type_name -> bell.admin.v1.Category
+	14,  // 5: bell.admin.v1.AppSettings.limits:type_name -> bell.admin.v1.AppLimit
+	84,  // 6: bell.admin.v1.AppSettings.create_time:type_name -> google.protobuf.Timestamp
+	84,  // 7: bell.admin.v1.AppSettings.update_time:type_name -> google.protobuf.Timestamp
+	85,  // 8: bell.admin.v1.AppLimit.channel:type_name -> bell.v1.Channel
+	11,  // 9: bell.admin.v1.UpdateAppRequest.categories:type_name -> bell.admin.v1.Category
+	14,  // 10: bell.admin.v1.UpdateAppRequest.limits:type_name -> bell.admin.v1.AppLimit
+	22,  // 11: bell.admin.v1.ListAppKeysResponse.keys:type_name -> bell.admin.v1.AppKey
+	84,  // 12: bell.admin.v1.AppKey.create_time:type_name -> google.protobuf.Timestamp
+	22,  // 13: bell.admin.v1.CreateAppKeyResponse.key:type_name -> bell.admin.v1.AppKey
+	85,  // 14: bell.admin.v1.GetChannelRequest.channel:type_name -> bell.v1.Channel
+	85,  // 15: bell.admin.v1.ChannelSettings.channel:type_name -> bell.v1.Channel
+	74,  // 16: bell.admin.v1.ChannelSettings.settings:type_name -> bell.admin.v1.ChannelSettings.SettingsEntry
+	75,  // 17: bell.admin.v1.ChannelSettings.secret_hints:type_name -> bell.admin.v1.ChannelSettings.SecretHintsEntry
+	84,  // 18: bell.admin.v1.ChannelSettings.create_time:type_name -> google.protobuf.Timestamp
+	84,  // 19: bell.admin.v1.ChannelSettings.update_time:type_name -> google.protobuf.Timestamp
+	85,  // 20: bell.admin.v1.SaveChannelRequest.channel:type_name -> bell.v1.Channel
+	76,  // 21: bell.admin.v1.SaveChannelRequest.settings:type_name -> bell.admin.v1.SaveChannelRequest.SettingsEntry
+	77,  // 22: bell.admin.v1.SaveChannelRequest.secrets:type_name -> bell.admin.v1.SaveChannelRequest.SecretsEntry
+	85,  // 23: bell.admin.v1.EnableChannelRequest.channel:type_name -> bell.v1.Channel
+	85,  // 24: bell.admin.v1.DisableChannelRequest.channel:type_name -> bell.v1.Channel
+	85,  // 25: bell.admin.v1.RollbackChannelRequest.channel:type_name -> bell.v1.Channel
+	85,  // 26: bell.admin.v1.DeleteChannelRequest.channel:type_name -> bell.v1.Channel
+	85,  // 27: bell.admin.v1.ListChannelVersionsRequest.channel:type_name -> bell.v1.Channel
+	37,  // 28: bell.admin.v1.ListChannelVersionsResponse.versions:type_name -> bell.admin.v1.ChannelVersion
+	78,  // 29: bell.admin.v1.ChannelVersion.settings:type_name -> bell.admin.v1.ChannelVersion.SettingsEntry
+	79,  // 30: bell.admin.v1.ChannelVersion.secret_hints:type_name -> bell.admin.v1.ChannelVersion.SecretHintsEntry
+	84,  // 31: bell.admin.v1.ChannelVersion.create_time:type_name -> google.protobuf.Timestamp
+	85,  // 32: bell.admin.v1.TestChannelRequest.channel:type_name -> bell.v1.Channel
+	39,  // 33: bell.admin.v1.TestChannelRequest.params:type_name -> bell.admin.v1.TestParam
+	42,  // 34: bell.admin.v1.ListChannelsResponse.channels:type_name -> bell.admin.v1.ChannelStatus
+	85,  // 35: bell.admin.v1.ChannelStatus.channel:type_name -> bell.v1.Channel
+	0,   // 36: bell.admin.v1.ChannelStatus.setup:type_name -> bell.admin.v1.ChannelSetup
+	43,  // 37: bell.admin.v1.ChannelStatus.limits:type_name -> bell.admin.v1.ChannelLimit
+	84,  // 38: bell.admin.v1.ChannelStatus.last_sent_time:type_name -> google.protobuf.Timestamp
+	84,  // 39: bell.admin.v1.ChannelStatus.last_failed_time:type_name -> google.protobuf.Timestamp
+	84,  // 40: bell.admin.v1.ChannelStatus.update_time:type_name -> google.protobuf.Timestamp
+	84,  // 41: bell.admin.v1.Overview.since:type_name -> google.protobuf.Timestamp
+	46,  // 42: bell.admin.v1.Overview.channels:type_name -> bell.admin.v1.ChannelCount
+	47,  // 43: bell.admin.v1.Overview.failures:type_name -> bell.admin.v1.FailureCount
+	85,  // 44: bell.admin.v1.ChannelCount.channel:type_name -> bell.v1.Channel
+	85,  // 45: bell.admin.v1.FailureCount.channel:type_name -> bell.v1.Channel
+	86,  // 46: bell.admin.v1.SearchNotificationsRequest.state:type_name -> bell.v1.NotificationState
+	85,  // 47: bell.admin.v1.SearchNotificationsRequest.channel:type_name -> bell.v1.Channel
+	87,  // 48: bell.admin.v1.SearchNotificationsRequest.delivery_state:type_name -> bell.v1.DeliveryState
+	84,  // 49: bell.admin.v1.SearchNotificationsRequest.since:type_name -> google.protobuf.Timestamp
+	84,  // 50: bell.admin.v1.SearchNotificationsRequest.until:type_name -> google.protobuf.Timestamp
+	51,  // 51: bell.admin.v1.SearchNotificationsResponse.notifications:type_name -> bell.admin.v1.Notification
+	88,  // 52: bell.admin.v1.Notification.notification:type_name -> bell.v1.Notification
+	51,  // 53: bell.admin.v1.ResendDeliveryResponse.notification:type_name -> bell.admin.v1.Notification
+	56,  // 54: bell.admin.v1.ListBuiltinTemplatesResponse.templates:type_name -> bell.admin.v1.BuiltinTemplate
+	89,  // 55: bell.admin.v1.BuiltinTemplate.content:type_name -> bell.v1.TemplateContent
+	90,  // 56: bell.admin.v1.ListTemplatesResponse.templates:type_name -> bell.v1.Template
+	89,  // 57: bell.admin.v1.CreateTemplateRequest.content:type_name -> bell.v1.TemplateContent
+	89,  // 58: bell.admin.v1.UpdateTemplateRequest.content:type_name -> bell.v1.TemplateContent
+	89,  // 59: bell.admin.v1.PreviewTemplateRequest.content:type_name -> bell.v1.TemplateContent
+	80,  // 60: bell.admin.v1.PreviewTemplateRequest.data:type_name -> bell.admin.v1.PreviewTemplateRequest.DataEntry
+	91,  // 61: bell.admin.v1.ListTemplateVersionsResponse.versions:type_name -> bell.v1.TemplateVersion
+	85,  // 62: bell.admin.v1.SendTestRequest.channel:type_name -> bell.v1.Channel
+	81,  // 63: bell.admin.v1.SendTestRequest.data:type_name -> bell.admin.v1.SendTestRequest.DataEntry
+	1,   // 64: bell.admin.v1.SendTestResponse.state:type_name -> bell.admin.v1.TestState
+	84,  // 65: bell.admin.v1.ListAuditEventsRequest.since:type_name -> google.protobuf.Timestamp
+	84,  // 66: bell.admin.v1.ListAuditEventsRequest.until:type_name -> google.protobuf.Timestamp
+	73,  // 67: bell.admin.v1.ListAuditEventsResponse.events:type_name -> bell.admin.v1.AuditEvent
+	84,  // 68: bell.admin.v1.AuditEvent.time:type_name -> google.protobuf.Timestamp
+	82,  // 69: bell.admin.v1.AuditEvent.attributes:type_name -> bell.admin.v1.AuditEvent.AttributesEntry
+	2,   // 70: bell.admin.v1.AdminService.GetOperator:input_type -> bell.admin.v1.GetOperatorRequest
+	4,   // 71: bell.admin.v1.AdminService.ListMyInbox:input_type -> bell.admin.v1.ListMyInboxRequest
+	6,   // 72: bell.admin.v1.AdminService.MarkMyInboxRead:input_type -> bell.admin.v1.MarkMyInboxReadRequest
+	8,   // 73: bell.admin.v1.AdminService.ListApps:input_type -> bell.admin.v1.ListAppsRequest
+	12,  // 74: bell.admin.v1.AdminService.GetApp:input_type -> bell.admin.v1.GetAppRequest
+	15,  // 75: bell.admin.v1.AdminService.CreateApp:input_type -> bell.admin.v1.CreateAppRequest
+	16,  // 76: bell.admin.v1.AdminService.UpdateApp:input_type -> bell.admin.v1.UpdateAppRequest
+	17,  // 77: bell.admin.v1.AdminService.SetWardKey:input_type -> bell.admin.v1.SetWardKeyRequest
+	18,  // 78: bell.admin.v1.AdminService.DeleteApp:input_type -> bell.admin.v1.DeleteAppRequest
+	20,  // 79: bell.admin.v1.AdminService.ListAppKeys:input_type -> bell.admin.v1.ListAppKeysRequest
+	23,  // 80: bell.admin.v1.AdminService.CreateAppKey:input_type -> bell.admin.v1.CreateAppKeyRequest
+	25,  // 81: bell.admin.v1.AdminService.RevokeAppKey:input_type -> bell.admin.v1.RevokeAppKeyRequest
+	40,  // 82: bell.admin.v1.AdminService.ListChannels:input_type -> bell.admin.v1.ListChannelsRequest
+	27,  // 83: bell.admin.v1.AdminService.GetChannel:input_type -> bell.admin.v1.GetChannelRequest
+	29,  // 84: bell.admin.v1.AdminService.SaveChannel:input_type -> bell.admin.v1.SaveChannelRequest
+	30,  // 85: bell.admin.v1.AdminService.EnableChannel:input_type -> bell.admin.v1.EnableChannelRequest
+	31,  // 86: bell.admin.v1.AdminService.DisableChannel:input_type -> bell.admin.v1.DisableChannelRequest
+	32,  // 87: bell.admin.v1.AdminService.RollbackChannel:input_type -> bell.admin.v1.RollbackChannelRequest
+	33,  // 88: bell.admin.v1.AdminService.DeleteChannel:input_type -> bell.admin.v1.DeleteChannelRequest
+	35,  // 89: bell.admin.v1.AdminService.ListChannelVersions:input_type -> bell.admin.v1.ListChannelVersionsRequest
+	38,  // 90: bell.admin.v1.AdminService.TestChannel:input_type -> bell.admin.v1.TestChannelRequest
+	44,  // 91: bell.admin.v1.AdminService.GetOverview:input_type -> bell.admin.v1.GetOverviewRequest
+	48,  // 92: bell.admin.v1.AdminService.SearchNotifications:input_type -> bell.admin.v1.SearchNotificationsRequest
+	50,  // 93: bell.admin.v1.AdminService.GetNotification:input_type -> bell.admin.v1.GetNotificationRequest
+	52,  // 94: bell.admin.v1.AdminService.ResendDelivery:input_type -> bell.admin.v1.ResendDeliveryRequest
+	54,  // 95: bell.admin.v1.AdminService.ListBuiltinTemplates:input_type -> bell.admin.v1.ListBuiltinTemplatesRequest
+	57,  // 96: bell.admin.v1.AdminService.ListTemplates:input_type -> bell.admin.v1.ListTemplatesRequest
+	59,  // 97: bell.admin.v1.AdminService.GetTemplate:input_type -> bell.admin.v1.GetTemplateRequest
+	60,  // 98: bell.admin.v1.AdminService.CreateTemplate:input_type -> bell.admin.v1.CreateTemplateRequest
+	61,  // 99: bell.admin.v1.AdminService.UpdateTemplate:input_type -> bell.admin.v1.UpdateTemplateRequest
+	62,  // 100: bell.admin.v1.AdminService.PreviewTemplate:input_type -> bell.admin.v1.PreviewTemplateRequest
+	63,  // 101: bell.admin.v1.AdminService.PublishTemplate:input_type -> bell.admin.v1.PublishTemplateRequest
+	64,  // 102: bell.admin.v1.AdminService.RollbackTemplate:input_type -> bell.admin.v1.RollbackTemplateRequest
+	65,  // 103: bell.admin.v1.AdminService.ListTemplateVersions:input_type -> bell.admin.v1.ListTemplateVersionsRequest
+	67,  // 104: bell.admin.v1.AdminService.GetTemplateVersion:input_type -> bell.admin.v1.GetTemplateVersionRequest
+	68,  // 105: bell.admin.v1.AdminService.SendTest:input_type -> bell.admin.v1.SendTestRequest
+	70,  // 106: bell.admin.v1.AdminService.GetPreferences:input_type -> bell.admin.v1.GetPreferencesRequest
+	71,  // 107: bell.admin.v1.AdminService.ListAuditEvents:input_type -> bell.admin.v1.ListAuditEventsRequest
+	3,   // 108: bell.admin.v1.AdminService.GetOperator:output_type -> bell.admin.v1.Operator
+	5,   // 109: bell.admin.v1.AdminService.ListMyInbox:output_type -> bell.admin.v1.ListMyInboxResponse
+	7,   // 110: bell.admin.v1.AdminService.MarkMyInboxRead:output_type -> bell.admin.v1.MarkMyInboxReadResponse
+	9,   // 111: bell.admin.v1.AdminService.ListApps:output_type -> bell.admin.v1.ListAppsResponse
+	13,  // 112: bell.admin.v1.AdminService.GetApp:output_type -> bell.admin.v1.AppSettings
+	13,  // 113: bell.admin.v1.AdminService.CreateApp:output_type -> bell.admin.v1.AppSettings
+	13,  // 114: bell.admin.v1.AdminService.UpdateApp:output_type -> bell.admin.v1.AppSettings
+	13,  // 115: bell.admin.v1.AdminService.SetWardKey:output_type -> bell.admin.v1.AppSettings
+	19,  // 116: bell.admin.v1.AdminService.DeleteApp:output_type -> bell.admin.v1.DeleteAppResponse
+	21,  // 117: bell.admin.v1.AdminService.ListAppKeys:output_type -> bell.admin.v1.ListAppKeysResponse
+	24,  // 118: bell.admin.v1.AdminService.CreateAppKey:output_type -> bell.admin.v1.CreateAppKeyResponse
+	26,  // 119: bell.admin.v1.AdminService.RevokeAppKey:output_type -> bell.admin.v1.RevokeAppKeyResponse
+	41,  // 120: bell.admin.v1.AdminService.ListChannels:output_type -> bell.admin.v1.ListChannelsResponse
+	28,  // 121: bell.admin.v1.AdminService.GetChannel:output_type -> bell.admin.v1.ChannelSettings
+	28,  // 122: bell.admin.v1.AdminService.SaveChannel:output_type -> bell.admin.v1.ChannelSettings
+	28,  // 123: bell.admin.v1.AdminService.EnableChannel:output_type -> bell.admin.v1.ChannelSettings
+	28,  // 124: bell.admin.v1.AdminService.DisableChannel:output_type -> bell.admin.v1.ChannelSettings
+	28,  // 125: bell.admin.v1.AdminService.RollbackChannel:output_type -> bell.admin.v1.ChannelSettings
+	34,  // 126: bell.admin.v1.AdminService.DeleteChannel:output_type -> bell.admin.v1.DeleteChannelResponse
+	36,  // 127: bell.admin.v1.AdminService.ListChannelVersions:output_type -> bell.admin.v1.ListChannelVersionsResponse
+	69,  // 128: bell.admin.v1.AdminService.TestChannel:output_type -> bell.admin.v1.SendTestResponse
+	45,  // 129: bell.admin.v1.AdminService.GetOverview:output_type -> bell.admin.v1.Overview
+	49,  // 130: bell.admin.v1.AdminService.SearchNotifications:output_type -> bell.admin.v1.SearchNotificationsResponse
+	51,  // 131: bell.admin.v1.AdminService.GetNotification:output_type -> bell.admin.v1.Notification
+	53,  // 132: bell.admin.v1.AdminService.ResendDelivery:output_type -> bell.admin.v1.ResendDeliveryResponse
+	55,  // 133: bell.admin.v1.AdminService.ListBuiltinTemplates:output_type -> bell.admin.v1.ListBuiltinTemplatesResponse
+	58,  // 134: bell.admin.v1.AdminService.ListTemplates:output_type -> bell.admin.v1.ListTemplatesResponse
+	90,  // 135: bell.admin.v1.AdminService.GetTemplate:output_type -> bell.v1.Template
+	90,  // 136: bell.admin.v1.AdminService.CreateTemplate:output_type -> bell.v1.Template
+	90,  // 137: bell.admin.v1.AdminService.UpdateTemplate:output_type -> bell.v1.Template
+	92,  // 138: bell.admin.v1.AdminService.PreviewTemplate:output_type -> bell.v1.PreviewTemplateResponse
+	90,  // 139: bell.admin.v1.AdminService.PublishTemplate:output_type -> bell.v1.Template
+	90,  // 140: bell.admin.v1.AdminService.RollbackTemplate:output_type -> bell.v1.Template
+	66,  // 141: bell.admin.v1.AdminService.ListTemplateVersions:output_type -> bell.admin.v1.ListTemplateVersionsResponse
+	91,  // 142: bell.admin.v1.AdminService.GetTemplateVersion:output_type -> bell.v1.TemplateVersion
+	69,  // 143: bell.admin.v1.AdminService.SendTest:output_type -> bell.admin.v1.SendTestResponse
+	93,  // 144: bell.admin.v1.AdminService.GetPreferences:output_type -> bell.v1.Preferences
+	72,  // 145: bell.admin.v1.AdminService.ListAuditEvents:output_type -> bell.admin.v1.ListAuditEventsResponse
+	108, // [108:146] is the sub-list for method output_type
+	70,  // [70:108] is the sub-list for method input_type
+	70,  // [70:70] is the sub-list for extension type_name
+	70,  // [70:70] is the sub-list for extension extendee
+	0,   // [0:70] is the sub-list for field type_name
 }
 
 func init() { file_bell_admin_v1_admin_proto_init() }
@@ -5294,7 +5545,7 @@ func file_bell_admin_v1_admin_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_bell_admin_v1_admin_proto_rawDesc), len(file_bell_admin_v1_admin_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   77,
+			NumMessages:   81,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

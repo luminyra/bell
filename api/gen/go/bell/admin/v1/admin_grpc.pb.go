@@ -21,6 +21,8 @@ const _ = grpc.SupportPackageIsVersion9
 
 const (
 	AdminService_GetOperator_FullMethodName          = "/bell.admin.v1.AdminService/GetOperator"
+	AdminService_ListMyInbox_FullMethodName          = "/bell.admin.v1.AdminService/ListMyInbox"
+	AdminService_MarkMyInboxRead_FullMethodName      = "/bell.admin.v1.AdminService/MarkMyInboxRead"
 	AdminService_ListApps_FullMethodName             = "/bell.admin.v1.AdminService/ListApps"
 	AdminService_GetApp_FullMethodName               = "/bell.admin.v1.AdminService/GetApp"
 	AdminService_CreateApp_FullMethodName            = "/bell.admin.v1.AdminService/CreateApp"
@@ -72,6 +74,13 @@ const (
 type AdminServiceClient interface {
 	// GetOperator returns who is calling and what they may do.
 	GetOperator(ctx context.Context, in *GetOperatorRequest, opts ...grpc.CallOption) (*Operator, error)
+	// ListMyInbox returns what waits for the caller and what they were told of,
+	// such as reports to settle in lark, newest first. Whoever signs in to the
+	// console's app may call it and MarkMyInboxRead, without a role in bell:
+	// each sees their own alone.
+	ListMyInbox(ctx context.Context, in *ListMyInboxRequest, opts ...grpc.CallOption) (*ListMyInboxResponse, error)
+	// MarkMyInboxRead marks some of the caller's items read.
+	MarkMyInboxRead(ctx context.Context, in *MarkMyInboxReadRequest, opts ...grpc.CallOption) (*MarkMyInboxReadResponse, error)
 	// ListApps lists the apps that bell serves, those turned off among them.
 	ListApps(ctx context.Context, in *ListAppsRequest, opts ...grpc.CallOption) (*ListAppsResponse, error)
 	// GetApp returns an app with its settings.
@@ -180,6 +189,26 @@ func (c *adminServiceClient) GetOperator(ctx context.Context, in *GetOperatorReq
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(Operator)
 	err := c.cc.Invoke(ctx, AdminService_GetOperator_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *adminServiceClient) ListMyInbox(ctx context.Context, in *ListMyInboxRequest, opts ...grpc.CallOption) (*ListMyInboxResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListMyInboxResponse)
+	err := c.cc.Invoke(ctx, AdminService_ListMyInbox_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *adminServiceClient) MarkMyInboxRead(ctx context.Context, in *MarkMyInboxReadRequest, opts ...grpc.CallOption) (*MarkMyInboxReadResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(MarkMyInboxReadResponse)
+	err := c.cc.Invoke(ctx, AdminService_MarkMyInboxRead_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -550,6 +579,13 @@ func (c *adminServiceClient) ListAuditEvents(ctx context.Context, in *ListAuditE
 type AdminServiceServer interface {
 	// GetOperator returns who is calling and what they may do.
 	GetOperator(context.Context, *GetOperatorRequest) (*Operator, error)
+	// ListMyInbox returns what waits for the caller and what they were told of,
+	// such as reports to settle in lark, newest first. Whoever signs in to the
+	// console's app may call it and MarkMyInboxRead, without a role in bell:
+	// each sees their own alone.
+	ListMyInbox(context.Context, *ListMyInboxRequest) (*ListMyInboxResponse, error)
+	// MarkMyInboxRead marks some of the caller's items read.
+	MarkMyInboxRead(context.Context, *MarkMyInboxReadRequest) (*MarkMyInboxReadResponse, error)
 	// ListApps lists the apps that bell serves, those turned off among them.
 	ListApps(context.Context, *ListAppsRequest) (*ListAppsResponse, error)
 	// GetApp returns an app with its settings.
@@ -656,6 +692,12 @@ type UnimplementedAdminServiceServer struct{}
 
 func (UnimplementedAdminServiceServer) GetOperator(context.Context, *GetOperatorRequest) (*Operator, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetOperator not implemented")
+}
+func (UnimplementedAdminServiceServer) ListMyInbox(context.Context, *ListMyInboxRequest) (*ListMyInboxResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListMyInbox not implemented")
+}
+func (UnimplementedAdminServiceServer) MarkMyInboxRead(context.Context, *MarkMyInboxReadRequest) (*MarkMyInboxReadResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method MarkMyInboxRead not implemented")
 }
 func (UnimplementedAdminServiceServer) ListApps(context.Context, *ListAppsRequest) (*ListAppsResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ListApps not implemented")
@@ -797,6 +839,42 @@ func _AdminService_GetOperator_Handler(srv interface{}, ctx context.Context, dec
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AdminServiceServer).GetOperator(ctx, req.(*GetOperatorRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AdminService_ListMyInbox_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListMyInboxRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminServiceServer).ListMyInbox(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminService_ListMyInbox_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminServiceServer).ListMyInbox(ctx, req.(*ListMyInboxRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AdminService_MarkMyInboxRead_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(MarkMyInboxReadRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminServiceServer).MarkMyInboxRead(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminService_MarkMyInboxRead_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminServiceServer).MarkMyInboxRead(ctx, req.(*MarkMyInboxReadRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1441,6 +1519,14 @@ var AdminService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetOperator",
 			Handler:    _AdminService_GetOperator_Handler,
+		},
+		{
+			MethodName: "ListMyInbox",
+			Handler:    _AdminService_ListMyInbox_Handler,
+		},
+		{
+			MethodName: "MarkMyInboxRead",
+			Handler:    _AdminService_MarkMyInboxRead_Handler,
 		},
 		{
 			MethodName: "ListApps",

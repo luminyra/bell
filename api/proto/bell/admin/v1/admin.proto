@@ -24,6 +24,24 @@ service AdminService {
     option (trans.v1.access) = {};
   }
 
+  // ListMyInbox returns what waits for the caller and what they were told of,
+  // such as reports to settle in lark, newest first. Whoever signs in to the
+  // console's app may call it and MarkMyInboxRead, without a role in bell:
+  // each sees their own alone.
+  rpc ListMyInbox(ListMyInboxRequest) returns (ListMyInboxResponse) {
+    option (google.api.http) = {get: "/v1/admin/inbox"};
+    option (trans.v1.access) = {};
+  }
+
+  // MarkMyInboxRead marks some of the caller's items read.
+  rpc MarkMyInboxRead(MarkMyInboxReadRequest) returns (MarkMyInboxReadResponse) {
+    option (google.api.http) = {
+      post: "/v1/admin/inbox:markRead"
+      body: "*"
+    };
+    option (trans.v1.access) = {};
+  }
+
   // ListApps lists the apps that bell serves, those turned off among them.
   rpc ListApps(ListAppsRequest) returns (ListAppsResponse) {
     option (google.api.http) = {get: "/v1/admin/apps"};
@@ -322,6 +340,31 @@ message Operator {
   bool admin = 3;
 }
 
+message ListMyInboxRequest {
+  // At most this many; 20 when zero, and never more than 100.
+  int32 page_size = 1;
+  // The next_page_token of the previous page.
+  string page_token = 2;
+  bool unread_only = 3;
+}
+
+message ListMyInboxResponse {
+  repeated bell.v1.InboxItem items = 1;
+  // Empty on the last page.
+  string next_page_token = 2;
+  // How many are unread in all.
+  int64 unread_count = 3;
+}
+
+message MarkMyInboxReadRequest {
+  repeated string ids = 1;
+}
+
+message MarkMyInboxReadResponse {
+  // How many are still unread.
+  int64 unread_count = 1;
+}
+
 message ListAppsRequest {}
 
 message ListAppsResponse {
@@ -346,6 +389,10 @@ message App {
   // before: its notifications wait. Otherwise those from before are in use, and
   // are what this message has.
   bool stopped = 7;
+  // Whether operators sign in to it: it is console.app. Only the platform's
+  // services tell its users something, by their events, so it has no keys, and
+  // its ward key only reads.
+  bool operators = 8;
 }
 
 // Category groups templates for users' opt-outs.
