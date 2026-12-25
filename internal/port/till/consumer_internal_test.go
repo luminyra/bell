@@ -11,6 +11,7 @@ import (
 	"github.com/luminyra/bell/internal/domain/notify"
 	"github.com/luminyra/dove"
 	dovenats "github.com/luminyra/dove/nats"
+	"github.com/luminyra/resil"
 	"github.com/luminyra/till/event"
 	"github.com/nats-io/nats-server/v2/server"
 	"github.com/nats-io/nats.go"
@@ -27,6 +28,18 @@ func TestConsumerRetriesForHours(t *testing.T) {
 	}
 	if cfg.Concurrency != 4 || total < 4*time.Hour {
 		t.Errorf("concurrency %d, retries for %v", cfg.Concurrency, total)
+	}
+}
+
+// An event with the body of a till before the shared one, without
+// data.appId, is not taken for one of an app bell does not serve: it fails,
+// for the log at its default level, and is tried again.
+func TestEventWithoutAppFails(t *testing.T) {
+	n := &Notices{Sender: make(sends, 1), Apps: []string{"shop"}}
+	body := []byte(`{"id":"e1","type":"payment.succeeded","app_id":"shop","payment":{"id":"pay","customer_id":"u1"}}`)
+	err := n.Handlers().Dove()(t.Context(), dove.Message{ID: "e1", Topic: "till.events.shop.payment.succeeded", Payload: body})
+	if err == nil || resil.IsStop(err) {
+		t.Errorf("error = %v, want one to try again", err)
 	}
 }
 

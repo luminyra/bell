@@ -66,7 +66,7 @@ func (s *staged) none(t *testing.T) {
 // would have it tried again.
 func TestDeletedWhileAtWork(t *testing.T) {
 	ctx := t.Context()
-	user := notifications.DeletedUser{App: "a", ID: "u", Time: time.Now().Add(time.Hour)}
+	user := notifications.DeletedUser{App: "a", ID: "u"}
 	mail := notifications.Draft{Recipient: notify.Recipient{UserID: "u"}, Template: "t", Channels: []notify.Channel{notify.Email}}
 	gone := func(t *testing.T, s *notifications.Service, id string) {
 		t.Helper()
@@ -136,15 +136,11 @@ func TestDeletedWhileAtWork(t *testing.T) {
 	})
 }
 
-// Of notifications to a bare address, those are the user's that went to one
-// they had verified, up to the deletion: whoever has the address next is
-// someone else.
-func TestDeletedAddresses(t *testing.T) {
+// Only what names the user goes. A notification to an address alone stays,
+// also when the address was theirs: bell cannot tell.
+func TestDeletedUserAlone(t *testing.T) {
 	s, _ := setup(t)
 	ctx := t.Context()
-	at := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
-	clock := at
-	s.Now = func() time.Time { return clock }
 	send := func(app string, r notify.Recipient) string {
 		t.Helper()
 		n, _, err := s.Send(ctx, app, notifications.Draft{Recipient: r, Template: "s", Channels: []notify.Channel{notify.Email}})
@@ -154,16 +150,13 @@ func TestDeletedAddresses(t *testing.T) {
 		return n.ID
 	}
 	s.Apps["b"] = s.Apps["a"]
-	mine := []string{send("a", notify.Recipient{Email: "U@example.com"}), send("a", notify.Recipient{Phone: "+15550001111"}), send("a", notify.Recipient{UserID: "u"})}
+	mine := []string{send("a", notify.Recipient{UserID: "u"}), send("a", notify.Recipient{UserID: "u", Email: "u@example.com"})}
 	other := []string{
-		send("a", notify.Recipient{Email: "x@example.com"}), send("b", notify.Recipient{Email: "u@example.com"}),
+		send("a", notify.Recipient{Email: "u@example.com"}), send("a", notify.Recipient{Phone: "+15550001111"}),
 		send("a", notify.Recipient{UserID: "v", Email: "u@example.com"}), send("b", notify.Recipient{UserID: "u"}),
 	}
-	clock = at.Add(time.Minute)
-	other = append(other, send("a", notify.Recipient{Email: "u@example.com"}))
-	u := notifications.DeletedUser{App: "a", ID: "u", Email: "u@example.com", Phone: "+15550001111", Time: at.Add(time.Second)}
 	for range 2 { // the event may come again.
-		if err := s.DeleteUser(ctx, u); err != nil {
+		if err := s.DeleteUser(ctx, notifications.DeletedUser{App: "a", ID: "u"}); err != nil {
 			t.Fatal(err)
 		}
 		for _, id := range mine {
@@ -176,13 +169,6 @@ func TestDeletedAddresses(t *testing.T) {
 				t.Errorf("another's %d: %v", i, err)
 			}
 		}
-	}
-	// Without an address, notifications to none are nobody's.
-	if err := s.DeleteUser(ctx, notifications.DeletedUser{App: "a", ID: "w", Time: clock}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.Find(ctx, other[0]); err != nil {
-		t.Error(err)
 	}
 	if err := s.DeleteUser(ctx, notifications.DeletedUser{App: "unknown", ID: "u"}); err != nil {
 		t.Errorf("an app that bell does not serve: %v", err)
@@ -229,7 +215,7 @@ func TestDeletedAmongWrites(t *testing.T) {
 	close(start)
 	time.Sleep(20 * time.Millisecond)
 	for err := errors.New("not yet"); err != nil; { // a deadlock has the event come again.
-		if err = s.DeleteUser(ctx, notifications.DeletedUser{App: "a", ID: "u", Time: time.Now()}); err != nil {
+		if err = s.DeleteUser(ctx, notifications.DeletedUser{App: "a", ID: "u"}); err != nil {
 			t.Log(err)
 		}
 	}

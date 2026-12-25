@@ -11,8 +11,8 @@ require (
 	github.com/luminyra/cask v0.8.0
 	github.com/luminyra/cask/casktest v0.1.0
 	github.com/luminyra/codec v0.7.0
-	github.com/luminyra/coffer/event v0.0.0-20261225151041-8d801a865aca
-	github.com/luminyra/coffer/sdk v0.2.4-0.20261225151049-8dfa9363fc63
+	github.com/luminyra/coffer/event v0.0.0-20261225163134-6b9c2ff001a1
+	github.com/luminyra/coffer/sdk v0.2.4-0.20261225163134-6b9c2ff001a1
 	github.com/luminyra/coin v0.1.0
 	github.com/luminyra/conf v0.6.0
 	github.com/luminyra/conf/consul v0.6.0
@@ -20,7 +20,7 @@ require (
 	github.com/luminyra/disc v0.6.0
 	github.com/luminyra/disc/consul v0.6.0
 	github.com/luminyra/dove v0.6.0
-	github.com/luminyra/dove/nats v0.9.1-0.20261225153123-b8c4b92cd49d
+	github.com/luminyra/dove/nats v0.9.1-0.20261225162639-6fc54e060407
 	github.com/luminyra/dove/outbox v0.6.0
 	github.com/luminyra/dove/smtp v0.3.3
 	github.com/luminyra/errs v0.2.0
@@ -39,16 +39,16 @@ require (
 	github.com/luminyra/sl v0.7.1
 	github.com/luminyra/srv v0.9.0
 	github.com/luminyra/tick v0.4.0
-	github.com/luminyra/till/event v0.2.1-0.20261225133232-b656bae35310
-	github.com/luminyra/till/sdk v0.8.1-0.20261225133259-cf0959d0f82a
+	github.com/luminyra/till/event v0.2.1-0.20261225163125-95b7aff86814
+	github.com/luminyra/till/sdk v0.8.1-0.20261225163125-95b7aff86814
 	github.com/luminyra/trans v0.8.0
 	github.com/luminyra/trans/rest v0.7.0
 	github.com/luminyra/trans/rpc v0.8.1
 	github.com/luminyra/veto v0.4.0
 	github.com/luminyra/wake v0.3.0
 	github.com/luminyra/ward/api v0.8.0
-	github.com/luminyra/ward/event v0.4.1-0.20261225133140-7dfcd8f5d6c0
-	github.com/luminyra/ward/sdk v0.10.1-0.20261225154106-dd7745d3947e
+	github.com/luminyra/ward/event v0.4.1-0.20261225163116-303e63360695
+	github.com/luminyra/ward/sdk v0.10.1-0.20261225163116-303e63360695
 	github.com/luminyra/writ v0.5.0
 	github.com/luminyra/writ/otelwrit v0.3.0
 	github.com/luminyra/writ/writsql v0.6.0
@@ -77,7 +77,7 @@ require (
 	github.com/luminyra/cask/caskvet v0.2.1 // indirect
 	github.com/luminyra/coll v0.1.2 // indirect
 	github.com/luminyra/conc v0.6.0 // indirect
-	github.com/luminyra/dove/envelope v0.1.1-0.20261225132251-f96718b93dd9 // indirect
+	github.com/luminyra/dove/envelope v0.1.1-0.20261225145438-6a4a9a5d2136 // indirect
 	github.com/luminyra/fp v0.3.0 // indirect
 	github.com/luminyra/memo v0.9.2 // indirect
 	github.com/luminyra/mint v0.2.0 // indirect

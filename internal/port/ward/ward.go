@@ -31,21 +31,13 @@ func Deletions(e Eraser) wardsdk.Events {
 			if m.Type != event.UserDeleted {
 				return nil
 			}
-			u := notifications.DeletedUser{App: m.Data.AppID, ID: m.Data.UserID, Time: m.Timestamp}
-			// An address that nobody verified may be someone else's.
-			if m.Data.User.EmailVerified {
-				u.Email = m.Data.User.Email
-			}
-			if m.Data.User.PhoneVerified {
-				u.Phone = m.Data.User.Phone
-			}
-			return e.DeleteUser(ctx, u)
+			return e.DeleteUser(ctx, notifications.DeletedUser{App: m.Data.AppID, ID: m.Data.UserID})
 		},
 		Machine: func(ctx context.Context, m event.Message[event.MachineData]) error {
 			if m.Type != event.MachineDeleted {
 				return nil
 			}
-			return e.DeleteUser(ctx, notifications.DeletedUser{App: m.Data.AppID, ID: m.Data.UserID, Time: m.Timestamp})
+			return e.DeleteUser(ctx, notifications.DeletedUser{App: m.Data.AppID, ID: m.Data.UserID})
 		},
 	}
 }

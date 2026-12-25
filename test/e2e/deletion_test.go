@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"strings"
 	"sync"
@@ -215,8 +216,7 @@ app_secrets = { blog = ["`+blog.Encode()+`"] }
 		return n.GetId()
 	}
 	email, prefs := []bellv1.Channel{bellv1.Channel_CHANNEL_EMAIL}, &bellv1.Preferences{Locale: "en"}
-	gone := wardevent.UserData{AppID: appID, UserID: "usr-gone", User: wardevent.User{
-		UserID: "usr-gone", Email: "Gone@example.com", EmailVerified: true, Phone: "+15550007777", PhoneVerified: true}}
+	gone := wardevent.UserData{AppID: appID, UserID: "usr-gone", User: wardevent.User{UserID: "usr-gone"}}
 	for _, u := range []struct{ id, email, phone string }{{"usr-gone", "gone@example.com", "+15550007777"}, {"usr-stays", "stays@example.com", "+15550008888"}} {
 		e.user(u.id, wardtest.User{Email: u.email, EmailVerified: true, Phone: u.phone, PhoneVerified: true}, "tok-"+u.id)
 		if _, err := e.client.SetPreferences(ctx, u.id, prefs); err != nil {
@@ -283,8 +283,13 @@ app_secrets = { blog = ["`+blog.Encode()+`"] }
 	// By NATS, and once more by webhook.
 	e.publishWard(js, "evt_1", wardevent.UserDeleted, gone)
 	e.deleted("usr-gone")
-	if left := e.mentions(words...); len(left) != 0 {
+	if left := e.mentions("usr-gone"); len(left) != 0 {
 		t.Errorf("left of the user: %v", left)
+	}
+	// Of their address, what was sent to it alone and names nobody: bell
+	// cannot tell whose it is, and keeps it for its time.
+	if left := e.mentions("gone@example.com", "+15550007777"); !maps.Equal(left, map[string]int{"notifications": 1, "deliveries": 1, "test_sends": 2}) {
+		t.Errorf("left of the address: %v", left)
 	}
 	if after := e.mentions("usr-stays", "stays@example.com"); after["notifications"] != stays["notifications"] || after["inbox_items"] != stays["inbox_items"] ||
 		after["preferences"] != stays["preferences"] || after["deliveries"] != stays["deliveries"] || after["bell_webhooks"] != stays["bell_webhooks"] ||
@@ -299,7 +304,7 @@ app_secrets = { blog = ["`+blog.Encode()+`"] }
 	if _, err := e.client.SetPreferences(ctx, "usr-gone", prefs); reason(err) != "BELL_USER_DELETED" {
 		t.Errorf("preferences of a deleted user: %v", err)
 	}
-	if left := e.mentions(words...); len(left) != 0 {
+	if left := e.mentions("usr-gone"); len(left) != 0 {
 		t.Errorf("came back: %v", left)
 	}
 	if log := e.log.String(); !strings.Contains(log, "deleted what was kept of a deleted user") {

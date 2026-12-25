@@ -89,7 +89,7 @@ func DeleteUsers(ctx context.Context, args []string, o Options, stdout io.Writer
 			return words(kept), err
 		},
 		Delete: func(ctx context.Context, id string) (string, error) {
-			erased, err := service.EraseUser(ctx, notifications.DeletedUser{App: app, ID: id, Time: time.Now()})
+			erased, err := service.EraseUser(ctx, notifications.DeletedUser{App: app, ID: id})
 			return words(erased), err
 		},
 	}.Run(ctx)
