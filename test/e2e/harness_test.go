@@ -8,6 +8,7 @@ package e2e
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -69,12 +70,34 @@ func (l *logBuffer) String() string {
 	return l.b.String()
 }
 
-// startNATS runs a NATS server with JetStream for the test.
-func startNATS(t testing.TB) string {
+// natsServer is a NATS server with JetStream, on an address and with a store
+// that stay the same when it is stopped and started again.
+type natsServer struct {
+	port int
+	dir  string
+	s    *server.Server
+}
+
+// newNATS returns a server for the test that has not started.
+func newNATS(t testing.TB) *natsServer {
 	t.Helper()
-	s, err := server.NewServer(&server.Options{
-		Host: "127.0.0.1", Port: -1, JetStream: true, StoreDir: t.TempDir(), NoLog: true, NoSigs: true,
-	})
+	l, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := &natsServer{port: l.Addr().(*net.TCPAddr).Port, dir: t.TempDir()}
+	if err := l.Close(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(n.stop)
+	return n
+}
+
+func (n *natsServer) url() string { return "nats://127.0.0.1:" + strconv.Itoa(n.port) }
+
+func (n *natsServer) start(t testing.TB) {
+	t.Helper()
+	s, err := server.NewServer(&server.Options{Host: "127.0.0.1", Port: n.port, JetStream: true, StoreDir: n.dir, NoLog: true, NoSigs: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,8 +105,15 @@ func startNATS(t testing.TB) string {
 	if !s.ReadyForConnections(10 * time.Second) {
 		t.Fatal("NATS did not start")
 	}
-	t.Cleanup(func() { s.Shutdown(); s.WaitForShutdown() })
-	return s.ClientURL()
+	n.s = s
+}
+
+func (n *natsServer) stop() {
+	if n.s != nil {
+		n.s.Shutdown()
+		n.s.WaitForShutdown()
+		n.s = nil
+	}
 }
 
 // recorder collects what a fake provider is asked to send, and fails as
@@ -258,6 +288,7 @@ type env struct {
 	addrs   map[string]net.Addr
 	client  *bellsdk.Client
 	nc      *natsgo.Conn
+	db      *sql.DB
 	log     *logBuffer
 	chat    *chatPlatform
 }
@@ -305,7 +336,15 @@ cors_origins = ["https://console.test"]
 // startWith runs bell with more settings at the end of its configuration.
 func startWith(t testing.TB, more string) *env {
 	t.Helper()
-	natsURL := startNATS(t)
+	nats := newNATS(t)
+	nats.start(t)
+	return startOn(t, nats, more)
+}
+
+// startOn runs bell with nats, which need not run.
+func startOn(t testing.TB, nats *natsServer, more string) *env {
+	t.Helper()
+	natsURL := nats.url()
 	signingKey, err := seal.GenerateKey("EdDSA")
 	if err != nil {
 		t.Fatal(err)
@@ -346,6 +385,12 @@ func startWith(t testing.TB, more string) *env {
 	}
 	hooks := httptest.NewServer(handler)
 	t.Cleanup(hooks.Close)
+
+	database := casktest.URL(t, "BELL_TEST_DATABASE_URL")
+	if e.db, err = sql.Open("pgx", database); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = e.db.Close() })
 
 	dir, texts := t.TempDir(), t.TempDir()
 	for name, text := range map[string]string{"en.toml": english, "zh-CN.toml": chinese} {
@@ -473,7 +518,7 @@ level = "debug"
 [lifecycle]
 shutdown_timeout = "10s"
 
-%[15]s`, appID, key, secretKey, hooks.URL, hookSecret.Encode(), issuer, jwks.URL, e.ward.Addr, e.textKey.Encode(), texts, casktest.URL(t, "BELL_TEST_DATABASE_URL"), natsURL, e.chat.URL, adminKey, more)
+%[15]s`, appID, key, secretKey, hooks.URL, hookSecret.Encode(), issuer, jwks.URL, e.ward.Addr, e.textKey.Encode(), texts, database, natsURL, e.chat.URL, adminKey, more)
 	path := filepath.Join(dir, "bell.toml")
 	if err := os.WriteFile(path, []byte(config), 0o600); err != nil {
 		t.Fatal(err)
@@ -522,7 +567,7 @@ shutdown_timeout = "10s"
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = e.client.Close() })
-	if e.nc, err = natsgo.Connect(natsURL); err != nil {
+	if e.nc, err = natsgo.Connect(natsURL, natsgo.RetryOnFailedConnect(true), natsgo.MaxReconnects(-1), natsgo.ReconnectWait(100*time.Millisecond)); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(e.nc.Close)
@@ -601,11 +646,17 @@ func (e *env) call(method, path, auth string, body any, out any) int {
 // postText posts a text to bell as ward would, signed with secret.
 func (e *env) postText(id string, body any, secret hail.Secret) int {
 	e.t.Helper()
+	return e.postHook("/hooks/ward/sms", id, body, secret)
+}
+
+// postHook posts a webhook to bell's internal listener, signed with secret.
+func (e *env) postHook(path, id string, body any, secret hail.Secret) int {
+	e.t.Helper()
 	b, err := json.Marshal(body)
 	if err != nil {
 		e.t.Fatal(err)
 	}
-	req, err := http.NewRequestWithContext(e.t.Context(), http.MethodPost, "http://"+e.addrs["internal"].String()+"/hooks/ward/sms", bytes.NewReader(b))
+	req, err := http.NewRequestWithContext(e.t.Context(), http.MethodPost, "http://"+e.addrs["internal"].String()+path, bytes.NewReader(b))
 	if err != nil {
 		e.t.Fatal(err)
 	}

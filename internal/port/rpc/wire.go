@@ -120,6 +120,7 @@ func inboxItem(it notify.InboxItem) *bellv1.InboxItem {
 	return &bellv1.InboxItem{
 		Id: it.ID, NotificationId: it.NotificationID, Template: it.Template, Category: it.Category, Title: it.Title,
 		Body: it.Body, Data: it.Data, CreateTime: timestamp(it.CreateTime), ReadTime: timestamp(it.ReadTime),
+		ExpireTime: timestamp(it.ExpireTime), CloseTime: timestamp(it.CloseTime), Outcome: string(it.Outcome),
 	}
 }
 

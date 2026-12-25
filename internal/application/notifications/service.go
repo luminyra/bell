@@ -78,6 +78,9 @@ type useCases struct {
 
 	resend writ.Command[ResendDelivery, Resent]
 
+	closeThread writ.Command[CloseThread, struct{}]
+	deleteUser  writ.Command[DeletedUser, Erased]
+
 	get         writ.Query[GetNotification, notify.Notification]
 	find        writ.Query[FindNotification, notify.Notification]
 	inbox       writ.Query[ListInbox, Page]
@@ -114,6 +117,9 @@ func (s *Service) useCases() *useCases {
 			setPreferences: writ.NewCommand("notifications.SetPreferences", setPreferences{s}, writes...),
 
 			resend: writ.NewCommand("notifications.Resend", resendDelivery{s}, writes...),
+
+			closeThread: writ.NewCommand("notifications.CloseThread", closeThread{s}, writes...),
+			deleteUser:  writ.NewCommand("notifications.DeleteUser", deleteUser{s}, writes...),
 
 			get:         writ.NewQuery("notifications.Get", writ.Func[GetNotification, notify.Notification](s.getNotification), reads...),
 			find:        writ.NewQuery("notifications.Find", writ.Func[FindNotification, notify.Notification](s.findNotification), reads...),

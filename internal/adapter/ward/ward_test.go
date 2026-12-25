@@ -1,6 +1,7 @@
 package ward_test
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -35,5 +36,39 @@ func TestWeChatOpenID(t *testing.T) {
 	fake.Break(true)
 	if _, err := c.WeChatOpenID(t.Context(), "shop", "alice", "wx-account"); err == nil {
 		t.Error("an openid without ward")
+	}
+}
+
+// TestCredentialAdmins checks that those who may decide are the members with
+// the role on every page, without the agents.
+func TestCredentialAdmins(t *testing.T) {
+	fake := wardtest.Start(t, map[string]string{"sk_shop": "shop"})
+	fake.SetUser("shop", "bot", wardtest.User{Roles: []string{"agent"}})
+	admin := []string{"builder", "credential_admin"}
+	fake.SetOrganization("shop", "org", wardtest.Member{UserID: "ann", Roles: admin}, wardtest.Member{UserID: "bob", Roles: []string{"builder"}},
+		wardtest.Member{UserID: "bot", Roles: admin}, wardtest.Member{UserID: "cat"}, wardtest.Member{UserID: "dan", Roles: admin})
+	fake.SetOrganization("shop", "empty")
+	c, err := ward.Dial(wardsdk.ClientConfig{Address: fake.Addr, SecretKeys: map[string]string{"shop": "sk_shop"}, Insecure: true}, rpc.ClientOptions{}, 5*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = c.Close() })
+	for _, x := range []struct {
+		app, organization string
+		want              []string
+		known             bool
+	}{
+		{"shop", "org", []string{"ann", "dan"}, true},
+		{"shop", "empty", nil, true},
+		{"shop", "gone", nil, true},
+		{"blog", "org", nil, false}, // no secret key
+	} {
+		if got, known, err := c.CredentialAdmins(t.Context(), x.app, x.organization); err != nil || known != x.known || !slices.Equal(got, x.want) {
+			t.Errorf("%+v: %v %v %v", x, got, known, err)
+		}
+	}
+	fake.Break(true)
+	if _, _, err := c.CredentialAdmins(t.Context(), "shop", "org"); err == nil {
+		t.Error("an answer without ward")
 	}
 }

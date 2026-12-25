@@ -1,0 +1,89 @@
+package persistence
+
+import (
+	"context"
+	"database/sql"
+	"time"
+
+	"github.com/luminyra/bell/internal/domain/notify"
+	"github.com/luminyra/cask"
+	"github.com/luminyra/writ"
+)
+
+// ThreadClosed reports whether the round of t was closed, and holds off its
+// closing until the transaction of ctx ends when it was not.
+func (s *Store) ThreadClosed(ctx context.Context, app string, t notify.Thread) (bool, error) {
+	if err := s.lock(ctx, "pg_advisory_xact_lock_shared", "thread", app+"\x00"+t.Key); err != nil {
+		return false, err
+	}
+	return s.db.Get[bool](ctx, "SELECT EXISTS (SELECT 1 FROM closed_threads WHERE app_id = @app AND thread = @thread AND through >= @at)",
+		cask.Args{"app": app, "thread": t.Key, "at": t.Time})
+}
+
+// CloseThread records that the round of t and those before it are closed at
+// at, ends the time of their notifications, so that nothing more of them is
+// sent, and returns those with their inbox items.
+func (s *Store) CloseThread(ctx context.Context, app string, t notify.Thread, at time.Time) ([]notify.Notification, []notify.InboxItem, error) {
+	if err := s.lock(ctx, "pg_advisory_xact_lock", "thread", app+"\x00"+t.Key); err != nil {
+		return nil, nil, err
+	}
+	args := cask.Args{"app": app, "thread": t.Key, "through": t.Time, "at": at}
+	if _, err := s.db.Exec(ctx, `
+		INSERT INTO closed_threads (app_id, thread, through, closed_at) VALUES (@app, @thread, @through, @at)
+		ON CONFLICT (app_id, thread) DO UPDATE SET through = GREATEST(closed_threads.through, EXCLUDED.through), closed_at = EXCLUDED.closed_at`, args); err != nil {
+		return nil, nil, err
+	}
+	const round = "app_id = @app AND thread = @thread AND thread_at <= @through"
+	// This waits for the items being added to inboxes, and those added later
+	// find the time over: see OpenDelivery.
+	if _, err := s.db.Exec(ctx, "UPDATE notifications SET expires_at = @at WHERE "+round+" AND (expires_at IS NULL OR expires_at > @at)", args); err != nil {
+		return nil, nil, err
+	}
+	pos, err := s.db.List[notificationPO](ctx, "SELECT "+notificationColumns+" FROM notifications WHERE "+round+" ORDER BY id", args)
+	if err != nil {
+		return nil, nil, err
+	}
+	ns := make([]notify.Notification, len(pos))
+	for i, po := range pos {
+		if ns[i], err = po.domain(); err != nil {
+			return nil, nil, err
+		}
+	}
+	rows, err := s.db.List[inboxPO](ctx, "SELECT "+inboxColumns+" FROM inbox_items WHERE notification_id IN (SELECT id FROM notifications WHERE "+round+") ORDER BY id FOR UPDATE", args)
+	if err != nil {
+		return nil, nil, err
+	}
+	items := make([]notify.InboxItem, len(rows))
+	for i, po := range rows {
+		if items[i], err = po.domain(); err != nil {
+			return nil, nil, err
+		}
+	}
+	return ns, items, nil
+}
+
+// CloseInboxItem saves the words and the outcome of a closed item.
+func (s *Store) CloseInboxItem(ctx context.Context, it notify.InboxItem) error {
+	_, err := s.db.Exec(ctx, "UPDATE inbox_items SET title = @title, body = @body, closed_at = @closed, outcome = @outcome WHERE id = @id",
+		cask.Args{"id": it.ID, "title": it.Title, "body": it.Body, "closed": nullTime(it.CloseTime), "outcome": string(it.Outcome)})
+	return err
+}
+
+// OpenDelivery locks d and its notification against being ended, expired or
+// deleted until the transaction of ctx ends, and returns when the
+// notification expires. A delivery that is gone, or was ended since it was
+// loaded, is a writ.ErrConflict.
+func (s *Store) OpenDelivery(ctx context.Context, d *notify.Delivery) (time.Time, error) {
+	conflict := writ.Conflict("delivery", d.ID(), d.Version())
+	found, err := s.db.List[string](ctx, "SELECT id FROM deliveries WHERE id = @id AND version = @version FOR UPDATE", cask.Args{"id": d.ID(), "version": d.Version()})
+	if err != nil || len(found) == 0 {
+		return time.Time{}, orConflict(err, conflict)
+	}
+	expires, err := s.db.List[struct {
+		At sql.NullTime `db:"expires_at"`
+	}](ctx, "SELECT expires_at FROM notifications WHERE id = @id FOR SHARE", cask.Args{"id": d.NotificationID})
+	if err != nil || len(expires) == 0 {
+		return time.Time{}, orConflict(err, conflict)
+	}
+	return utc(expires[0].At), nil
+}

@@ -1,5 +1,5 @@
-// Package wardtest is a fake of ward's gRPC UserService for tests: it serves
-// the users and push targets set for each app to callers with the app's
+// Package wardtest is a fake of ward's gRPC UserService and AccessService for
+// tests: it serves the users, push targets and organizations set for each app to callers with the app's
 // secret key, and records the tokens unregistered.
 package wardtest
 
@@ -7,9 +7,11 @@ import (
 	"context"
 	"net"
 	"slices"
+	"strconv"
 	"sync"
 	"testing"
 
+	accessv1 "github.com/luminyra/ward/api/gen/go/ward/access/v1"
 	userv1 "github.com/luminyra/ward/api/gen/go/ward/user/v1"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
@@ -25,6 +27,14 @@ type User struct {
 	Disabled                     bool
 	// OpenIDs are the user's openids by the AppID of a WeChat app.
 	OpenIDs map[string]string
+	// Roles are the user's in the app.
+	Roles []string
+}
+
+// Member is a member of an organization that the fake serves.
+type Member struct {
+	UserID string
+	Roles  []string
 }
 
 // Target is a push target that the fake serves.
@@ -32,9 +42,10 @@ type Target struct {
 	SessionID, Provider, Token, Environment string
 }
 
-// Server serves ward's UserService on a local address.
+// Server serves ward's UserService and AccessService on a local address.
 type Server struct {
 	userv1.UnimplementedUserServiceServer
+	accessv1.UnimplementedAccessServiceServer
 	// Addr is the address to dial.
 	Addr string
 
@@ -43,6 +54,7 @@ type Server struct {
 	mu           sync.Mutex
 	users        map[string]User     // "<app>/<user>"
 	targets      map[string][]Target // "<app>/<user>"
+	members      map[string][]Member // "<app>/<organization>"
 	unregistered []string
 	broken       bool
 }
@@ -55,9 +67,10 @@ func Start(t testing.TB, keys map[string]string) *Server {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &Server{Addr: lis.Addr().String(), keys: keys, users: map[string]User{}, targets: map[string][]Target{}}
+	s := &Server{Addr: lis.Addr().String(), keys: keys, users: map[string]User{}, targets: map[string][]Target{}, members: map[string][]Member{}}
 	g := grpc.NewServer()
 	userv1.RegisterUserServiceServer(g, s)
+	accessv1.RegisterAccessServiceServer(g, s)
 	go func() { _ = g.Serve(lis) }()
 	t.Cleanup(g.Stop)
 	return s
@@ -75,6 +88,14 @@ func (s *Server) SetTargets(app, user string, targets ...Target) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.targets[app+"/"+user] = targets
+}
+
+// SetOrganization sets the members of an organization of app; one never set
+// is not found.
+func (s *Server) SetOrganization(app, organization string, members ...Member) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.members[app+"/"+organization] = members
 }
 
 // Break makes every call fail as unavailable, or work again.
@@ -141,6 +162,41 @@ func (s *Server) ListUserIdentities(ctx context.Context, r *userv1.ListUserIdent
 		out.Identities = append(out.Identities, &userv1.UserIdentity{Provider: "wechat", Issuer: "https://open.weixin.qq.com", OpenIds: u.OpenIDs})
 	}
 	return out, nil
+}
+
+// ListMembers serves an organization's members, two to a page.
+func (s *Server) ListMembers(ctx context.Context, r *accessv1.ListMembersRequest) (*accessv1.ListMembersResponse, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	app, err := s.app(ctx)
+	if err != nil {
+		return nil, err
+	}
+	members, ok := s.members[app+"/"+r.GetOrganizationId()]
+	if !ok {
+		return nil, status.Error(codes.NotFound, "no such organization")
+	}
+	const page = 2
+	from, _ := strconv.Atoi(r.GetPageToken())
+	out := &accessv1.ListMembersResponse{}
+	for _, m := range members[from:min(from+page, len(members))] {
+		out.Members = append(out.Members, &accessv1.Member{UserId: m.UserID, Roles: m.Roles})
+	}
+	if from+page < len(members) {
+		out.NextPageToken = strconv.Itoa(from + page)
+	}
+	return out, nil
+}
+
+// GetAccess serves the roles of a user in the app.
+func (s *Server) GetAccess(ctx context.Context, r *accessv1.GetAccessRequest) (*accessv1.Access, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	app, err := s.app(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &accessv1.Access{Roles: s.users[app+"/"+r.GetUserId()].Roles}, nil
 }
 
 // ListPushTargets serves the targets of a user.

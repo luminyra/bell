@@ -40,6 +40,21 @@ type Store interface {
 	// CreateNotification stores n, or, when n's idempotency key names an
 	// earlier notification of its app, returns that one with true.
 	CreateNotification(ctx context.Context, n notify.Notification) (notify.Notification, bool, error)
+	// UserDeleted reports whether DeleteUser was called for the user, and
+	// holds off a call of it until the transaction ends when it was not.
+	UserDeleted(ctx context.Context, app, user string) (bool, error)
+	// DeleteUser deletes what is kept of a user and remembers for good that
+	// they are deleted, in the transaction of ctx.
+	DeleteUser(ctx context.Context, u DeletedUser) (Erased, error)
+	// ThreadClosed reports whether CloseThread closed the round of t, and
+	// holds off its closing until the transaction ends when it did not.
+	ThreadClosed(ctx context.Context, app string, t notify.Thread) (bool, error)
+	// CloseThread closes the round of t and those before it at at, in the
+	// transaction of ctx: their notifications expire. It returns those, and
+	// their inbox items as they were.
+	CloseThread(ctx context.Context, app string, t notify.Thread, at time.Time) ([]notify.Notification, []notify.InboxItem, error)
+	// CloseInboxItem saves the words and the outcome of a closed item.
+	CloseInboxItem(ctx context.Context, item notify.InboxItem) error
 	// ByIdempotencyKey returns the notification of app that key names, with
 	// its deliveries, or notify.ErrNotFound.
 	ByIdempotencyKey(ctx context.Context, app, key string) (notify.Notification, error)
@@ -68,6 +83,11 @@ type Store interface {
 	// version it was loaded at, and tracks it with writ.Track, or returns
 	// writ.ErrConflict.
 	SaveDelivery(ctx context.Context, d *notify.Delivery) error
+	// OpenDelivery keeps d from being ended, and its notification from
+	// expiring early and from being deleted, until the transaction ends, and
+	// returns when the notification expires. It returns writ.ErrConflict for
+	// a delivery that is gone or ended.
+	OpenDelivery(ctx context.Context, d *notify.Delivery) (time.Time, error)
 	// Preferences returns a user's preferences, empty when they set none.
 	Preferences(ctx context.Context, app, user string) (notify.Preferences, error)
 	SavePreferences(ctx context.Context, app, user string, p notify.Preferences) error
@@ -82,7 +102,8 @@ type Store interface {
 	// of them when before is zero, read at at, and returns how many.
 	MarkAllRead(ctx context.Context, app, user string, before, at time.Time) (int64, error)
 	// Housekeep deletes the notifications, with their deliveries, and the
-	// records of test sends created before notifications, and the read inbox
+	// records of test sends created before notifications, the marks of
+	// threads closed before it, and the read inbox
 	// items read before inbox.
 	Housekeep(ctx context.Context, notifications, inbox time.Time) (int64, error)
 }

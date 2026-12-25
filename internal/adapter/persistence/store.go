@@ -45,18 +45,18 @@ type notificationPO struct {
 	State          string         `db:"state"`
 	CreatedAt      time.Time      `db:"created_at"`
 	ExpiresAt      sql.NullTime   `db:"expires_at"`
+	Thread         string         `db:"thread"`
+	ThreadAt       sql.NullTime   `db:"thread_at"`
 }
 
-const notificationColumns = "id, app_id, user_id, email, phone, chats, template, template_version, category, data, channels, locale, idempotency_key, state, created_at, expires_at"
+const notificationColumns = "id, app_id, user_id, email, phone, chats, template, template_version, category, data, channels, locale, idempotency_key, state, created_at, expires_at, thread, thread_at"
 
 func (po notificationPO) domain() (notify.Notification, error) {
 	n := notify.Notification{
 		ID: po.ID, App: po.App, Recipient: notify.Recipient{UserID: po.UserID, Email: po.Email, Phone: po.Phone},
 		Template: po.Template, TemplateVersion: po.Version, Category: po.Category, Locale: po.Locale, IdempotencyKey: po.IdempotencyKey.String,
-		State: notify.State(po.State), CreateTime: po.CreatedAt.UTC(),
-	}
-	if po.ExpiresAt.Valid {
-		n.ExpireTime = po.ExpiresAt.Time.UTC()
+		State: notify.State(po.State), CreateTime: po.CreatedAt.UTC(), ExpireTime: utc(po.ExpiresAt),
+		Thread: notify.Thread{Key: po.Thread, Time: utc(po.ThreadAt)},
 	}
 	if po.Channels != "" {
 		for c := range strings.SplitSeq(po.Channels, ",") {
@@ -87,14 +87,15 @@ func (s *Store) CreateNotification(ctx context.Context, n notify.Notification) (
 	}
 	result, err := s.db.Exec(ctx, `
 		INSERT INTO notifications (`+notificationColumns+`)
-		VALUES (@id, @app, @user, @email, @phone, @chats::jsonb, @template, @version, @category, @data::jsonb, @channels, @locale, @key, @state, @created, @expires)
+		VALUES (@id, @app, @user, @email, @phone, @chats::jsonb, @template, @version, @category, @data::jsonb, @channels, @locale, @key, @state, @created, @expires, @thread, @thread_at)
 		ON CONFLICT (app_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING`,
 		cask.Args{
 			"id": n.ID, "app": n.App, "user": n.Recipient.UserID, "email": n.Recipient.Email, "phone": n.Recipient.Phone,
 			"chats":    string(chats),
 			"template": n.Template, "version": n.TemplateVersion, "category": n.Category, "data": string(data), "channels": strings.Join(channels, ","),
 			"locale": n.Locale, "key": sql.NullString{String: n.IdempotencyKey, Valid: n.IdempotencyKey != ""},
-			"state": string(n.State), "created": n.CreateTime, "expires": sql.NullTime{Time: n.ExpireTime, Valid: !n.ExpireTime.IsZero()},
+			"state": string(n.State), "created": n.CreateTime, "expires": nullTime(n.ExpireTime),
+			"thread": n.Thread.Key, "thread_at": nullTime(n.Thread.Time),
 		})
 	if err != nil {
 		return n, false, err
@@ -173,22 +174,19 @@ type deliveryPO struct {
 const deliveryColumns = "id, notification_id, channel, state, address, reason, error, attempts, provider_id, fallback_of, resend_of, created_at, updated_at, deliver_at, version"
 
 func (po deliveryPO) domain() notify.Delivery {
-	d := notify.Delivery{
+	return notify.Delivery{
 		Root: writ.LoadRoot(po.ID, po.Version), NotificationID: po.NotificationID, Channel: notify.Channel(po.Channel), State: notify.DeliveryState(po.State),
 		Address: po.Address, Reason: po.Reason, Error: po.Error, Attempts: po.Attempts, ProviderID: po.ProviderID,
 		FallbackOf: po.FallbackOf, ResendOf: po.ResendOf, CreateTime: po.CreatedAt.UTC(), UpdateTime: po.UpdatedAt.UTC(),
+		DeliverTime: utc(po.DeliverAt),
 	}
-	if po.DeliverAt.Valid {
-		d.DeliverTime = po.DeliverAt.Time.UTC()
-	}
-	return d
 }
 
 func deliveryArgs(d *notify.Delivery) cask.Args {
 	return cask.Args{
 		"id": d.ID(), "version": d.Version(), "next": d.Next(), "notification": d.NotificationID, "channel": string(d.Channel), "state": string(d.State), "address": d.Address,
 		"reason": d.Reason, "error": truncate(d.Error, 1000), "attempts": d.Attempts, "provider": d.ProviderID, "fallback_of": d.FallbackOf, "resend_of": d.ResendOf,
-		"created": d.CreateTime, "updated": d.UpdateTime, "deliver_at": sql.NullTime{Time: d.DeliverTime, Valid: !d.DeliverTime.IsZero()},
+		"created": d.CreateTime, "updated": d.UpdateTime, "deliver_at": nullTime(d.DeliverTime),
 	}
 }
 
@@ -359,9 +357,21 @@ type inboxPO struct {
 	Data           []byte       `db:"data"`
 	CreatedAt      time.Time    `db:"created_at"`
 	ReadAt         sql.NullTime `db:"read_at"`
+	ExpiresAt      sql.NullTime `db:"expires_at"`
+	ClosedAt       sql.NullTime `db:"closed_at"`
+	Outcome        string       `db:"outcome"`
 }
 
-const inboxColumns = "id, app_id, user_id, notification_id, template, category, title, body, data, created_at, read_at"
+const inboxColumns = "id, app_id, user_id, notification_id, template, category, title, body, data, created_at, read_at, expires_at, closed_at, outcome"
+
+func (po inboxPO) domain() (notify.InboxItem, error) {
+	it := notify.InboxItem{
+		ID: po.ID, App: po.App, UserID: po.UserID, NotificationID: po.NotificationID, Template: po.Template,
+		Category: po.Category, Title: po.Title, Body: po.Body, CreateTime: po.CreatedAt.UTC(), ReadTime: utc(po.ReadAt),
+		ExpireTime: utc(po.ExpiresAt), CloseTime: utc(po.ClosedAt), Outcome: notify.Outcome(po.Outcome),
+	}
+	return it, json.Unmarshal(po.Data, &it.Data)
+}
 
 func (s *Store) AddInboxItem(ctx context.Context, it notify.InboxItem) error {
 	data, err := json.Marshal(nonNil(it.Data))
@@ -370,11 +380,12 @@ func (s *Store) AddInboxItem(ctx context.Context, it notify.InboxItem) error {
 	}
 	_, err = s.db.Exec(ctx, `
 		INSERT INTO inbox_items (`+inboxColumns+`)
-		VALUES (@id, @app, @user, @notification, @template, @category, @title, @body, @data::jsonb, @created, NULL)
+		VALUES (@id, @app, @user, @notification, @template, @category, @title, @body, @data::jsonb, @created, NULL, @expires, NULL, '')
 		ON CONFLICT (id) DO NOTHING`,
 		cask.Args{
 			"id": it.ID, "app": it.App, "user": it.UserID, "notification": it.NotificationID, "template": it.Template,
 			"category": it.Category, "title": it.Title, "body": it.Body, "data": string(data), "created": it.CreateTime,
+			"expires": nullTime(it.ExpireTime),
 		})
 	return err
 }
@@ -395,14 +406,7 @@ func (s *Store) Inbox(ctx context.Context, app, user string, q notifications.Inb
 	}
 	out := make([]notify.InboxItem, len(pos))
 	for i, po := range pos {
-		out[i] = notify.InboxItem{
-			ID: po.ID, App: po.App, UserID: po.UserID, NotificationID: po.NotificationID, Template: po.Template,
-			Category: po.Category, Title: po.Title, Body: po.Body, CreateTime: po.CreatedAt.UTC(),
-		}
-		if po.ReadAt.Valid {
-			out[i].ReadTime = po.ReadAt.Time.UTC()
-		}
-		if err := json.Unmarshal(po.Data, &out[i].Data); err != nil {
+		if out[i], err = po.domain(); err != nil {
 			return nil, err
 		}
 	}
@@ -439,25 +443,36 @@ func (s *Store) MarkAllRead(ctx context.Context, app, user string, before, at ti
 }
 
 func (s *Store) Housekeep(ctx context.Context, notificationsBefore, readBefore time.Time) (int64, error) {
-	a, err := s.db.Exec(ctx, "DELETE FROM notifications WHERE created_at < @before", cask.Args{"before": notificationsBefore})
-	if err != nil {
-		return 0, err
-	}
-	b, err := s.db.Exec(ctx, "DELETE FROM inbox_items WHERE read_at < @before", cask.Args{"before": readBefore})
-	if err != nil {
-		return 0, err
-	}
-	c, err := s.db.Exec(ctx, "DELETE FROM test_sends WHERE created_at < @before", cask.Args{"before": notificationsBefore})
-	if err != nil {
-		return 0, err
-	}
 	var total int64
-	for _, r := range []sql.Result{a, b, c} {
+	for _, q := range []struct {
+		query  string
+		before time.Time
+	}{
+		{"DELETE FROM notifications WHERE created_at < @before", notificationsBefore},
+		{"DELETE FROM closed_threads WHERE closed_at < @before", notificationsBefore},
+		{"DELETE FROM inbox_items WHERE read_at < @before", readBefore},
+		{"DELETE FROM test_sends WHERE created_at < @before", notificationsBefore},
+	} {
+		r, err := s.db.Exec(ctx, q.query, cask.Args{"before": q.before})
+		if err != nil {
+			return total, err
+		}
 		n, _ := r.RowsAffected()
 		total += n
 	}
 	return total, nil
 }
+
+// utc returns the time of t, zero for none.
+func utc(t sql.NullTime) time.Time {
+	if !t.Valid {
+		return time.Time{}
+	}
+	return t.Time.UTC()
+}
+
+// nullTime returns t, NULL when it is zero.
+func nullTime(t time.Time) sql.NullTime { return sql.NullTime{Time: t, Valid: !t.IsZero()} }
 
 func nonNil[M ~map[K]V, K comparable, V any](m M) M {
 	if m == nil {

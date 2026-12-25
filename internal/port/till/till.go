@@ -129,6 +129,10 @@ func (n *Notices) send(ctx context.Context, id string, t event.Type, app, custom
 	_, _, err := n.Sender.Send(ctx, app, notifications.Draft{
 		Recipient: notify.Recipient{UserID: customer}, Template: tmpl.Name, Data: data, IdempotencyKey: "till:" + id,
 	})
+	if errors.Is(err, notify.ErrUserDeleted) {
+		log.DebugContext(ctx, "till event dropped: the customer was deleted")
+		return nil
+	}
 	if errors.Is(err, notify.ErrInvalid) || errors.Is(err, notify.ErrUnknownTemplate) {
 		log.WarnContext(ctx, "till event dropped", slog.Any("error", err))
 		return nil

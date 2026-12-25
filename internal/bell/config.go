@@ -54,8 +54,13 @@ type Config struct {
 	Events    Events           `toml:"events" env:"EVENTS" reload:"restart"`
 	// Till words till's events as notices to its customers.
 	Till Till `toml:"till" env:"TILL" reload:"restart"`
-	// NATS carries bell's events, with events.enabled, and till's, with
-	// till.enabled.
+	// Coffer words coffer's events as notices to those who may approve, and
+	// to those whose agents asked.
+	Coffer Coffer `toml:"coffer" env:"COFFER" reload:"restart"`
+	// NATS carries bell's events, with events.enabled, and those of till,
+	// coffer and ward, with till.enabled, coffer.enabled and
+	// ward.events.enabled. bell starts and serves without it, and catches up
+	// once it is there.
 	NATS      dovenats.Connection `toml:"nats" env:"NATS" reload:"restart"`
 	Retention Retention           `toml:"retention" env:"RETENTION" reload:"restart"`
 	Reports   Reports             `toml:"reports" env:"REPORTS" reload:"restart"`
@@ -261,7 +266,53 @@ type Ward struct {
 	// Texts receives what ward posts to its sms.url, on the internal
 	// listener.
 	Texts WardTexts `toml:"texts" env:"TEXTS"`
+	// Events are ward's events over NATS JetStream, and Webhook receives its
+	// webhooks. By either one bell hears of the users and machines that ward
+	// deleted, and deletes what it keeps of them.
+	Events  WardEvents  `toml:"events" env:"EVENTS"`
+	Webhook WardWebhook `toml:"webhook" env:"WEBHOOK"`
 }
+
+// WardEvents reads user.deleted and machine.deleted from the stream that
+// ward publishes to, on bell's NATS.
+type WardEvents struct {
+	Enabled bool `toml:"enabled" env:"ENABLED"`
+	// Stream is ward's stream.
+	Stream string `toml:"stream" env:"STREAM" default:"WARD_EVENTS"`
+	// SubjectPrefix is ward's nats.subject_prefix.
+	SubjectPrefix string `toml:"subject_prefix" env:"SUBJECT_PREFIX" default:"ward.events"`
+	// Group names the durable consumer that bell's replicas share.
+	Group string `toml:"group" env:"GROUP" default:"bell"`
+}
+
+// WardWebhook receives ward's webhooks on the internal listener, for
+// deployments where ward does not publish to bell's NATS.
+type WardWebhook struct {
+	// Path is where ward posts: http://<bell>:<internal port><path>.
+	Path string `toml:"path" env:"PATH" default:"/hooks/ward"`
+	// Secrets are the whsec_ secrets of webhooks that take the events of
+	// every app bell serves.
+	Secrets []string `toml:"secrets" env:"SECRETS" secret:"true"`
+	// AppSecrets are the whsec_ secrets of each app's own webhooks, by app
+	// ID.
+	AppSecrets map[string][]string `toml:"app_secrets" secret:"true"`
+}
+
+// Configured reports whether a secret is set, which turns the webhook on.
+func (w WardWebhook) Configured() bool {
+	if len(w.Secrets) > 0 {
+		return true
+	}
+	for _, s := range w.AppSecrets {
+		if len(s) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// hearsDeletions reports whether bell learns of the users that ward deleted.
+func (c *Config) hearsDeletions() bool { return c.Ward.Events.Enabled || c.Ward.Webhook.Configured() }
 
 // WardTexts receives ward's texts.
 type WardTexts struct {
@@ -297,8 +348,8 @@ type Templates struct {
 	Dir string `toml:"dir"`
 	// DefaultLocale holds every text, and words what no other locale can.
 	DefaultLocale string `toml:"default_locale" default:"en"`
-	// Categories group templates for users' opt-outs. security is built in
-	// and required.
+	// Categories group templates for users' opt-outs. security, billing and
+	// approvals are built in, the first required.
 	Categories []templates.Category `toml:"categories"`
 	// List are the templates.
 	List []templates.Template `toml:"list"`
@@ -368,9 +419,27 @@ type Till struct {
 	Concurrency int `toml:"concurrency" env:"CONCURRENCY" default:"4"`
 }
 
+// Coffer reads the events of coffer, the broker of credentials, from its
+// JetStream stream on bell's NATS, and words those of the apps bell serves:
+// a request for approval as notices to those who may decide, which change
+// once it is settled, and the outcome as a notice to the person whose agent
+// asked.
+type Coffer struct {
+	Enabled bool `toml:"enabled" env:"ENABLED"`
+	// SubjectPrefix is coffer's events.subject_prefix.
+	SubjectPrefix string `toml:"subject_prefix" env:"SUBJECT_PREFIX" default:"coffer.events"`
+	// Stream is coffer's events.stream.
+	Stream string `toml:"stream" env:"STREAM" default:"COFFER_EVENTS"`
+	// Group names the durable consumer that bell's replicas share.
+	Group string `toml:"group" env:"GROUP" default:"bell"`
+	// Concurrency is how many events are handled at once.
+	Concurrency int `toml:"concurrency" env:"CONCURRENCY" default:"4"`
+}
+
 // Retention says how long records are kept.
 type Retention struct {
-	// Notifications are deleted with their deliveries after this long.
+	// Notifications are deleted with their deliveries after this long, and
+	// the marks of the threads that were closed.
 	Notifications time.Duration `toml:"notifications" env:"NOTIFICATIONS" default:"720h"`
 	// ReadInbox items are deleted this long after they were read. Unread
 	// items stay.

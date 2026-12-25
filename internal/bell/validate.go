@@ -2,6 +2,7 @@ package bell
 
 import (
 	"cmp"
+	"maps"
 	"net"
 	"net/url"
 	"slices"
@@ -70,6 +71,19 @@ func (c *Config) Validate() error {
 	if len(c.Ward.Texts.Secrets) > 0 && c.Internal.Disabled {
 		p.Addf("ward.texts", "is served on the internal listener, which is disabled")
 	}
+	if c.Ward.Webhook.Configured() {
+		if c.Internal.Disabled {
+			p.Addf("ward.webhook", "is served on the internal listener, which is disabled")
+		}
+		if len(c.Ward.Texts.Secrets) > 0 && c.Ward.Webhook.Path == c.Ward.Texts.Path {
+			p.Addf("ward.webhook.path", "must differ from ward.texts.path")
+		}
+		for _, app := range slices.Sorted(maps.Keys(c.Ward.Webhook.AppSecrets)) {
+			if !slices.Contains(c.AppIDs(), app) {
+				p.Addf("ward.webhook.app_secrets."+app, "is of none of apps")
+			}
+		}
+	}
 	for i, l := range c.Limits {
 		p.Check(at("limits", i), validateLimit(l))
 	}
@@ -95,6 +109,7 @@ func (c *Config) Validate() error {
 	}
 	p.Check("events", c.Events.validate())
 	p.Check("till", c.Till.validate())
+	p.Check("coffer", c.Coffer.validate())
 	if r := c.Retention; r.Notifications <= 0 || r.ReadInbox <= 0 || r.Audit <= 0 || r.Every <= 0 {
 		p.Addf("retention", "notifications, read_inbox, audit and every must be positive")
 	}
@@ -195,7 +210,7 @@ func (w AppWebhook) validate() error {
 	}
 	webhookSecrets(&p, "secrets", w.Secrets)
 	for i, e := range w.Events {
-		if !slices.ContainsFunc([]string{"inbox.created", "inbox.read", "delivery.finished"}, func(t string) bool {
+		if !slices.ContainsFunc([]string{"inbox.created", "inbox.updated", "inbox.read", "delivery.finished"}, func(t string) bool {
 			prefix, wild := strings.CutSuffix(e, "*")
 			return t == e || wild && strings.HasPrefix(t, prefix)
 		}) {
@@ -214,6 +229,16 @@ func (w Ward) validate() error {
 		p.Addf("texts.path", "must start with /")
 	}
 	webhookSecrets(&p, "texts.secrets", w.Texts.Secrets)
+	if e := w.Events; e.Enabled {
+		consumer(&p, "events.", e.SubjectPrefix, e.Stream, e.Group)
+	}
+	if !strings.HasPrefix(w.Webhook.Path, "/") {
+		p.Addf("webhook.path", "must start with /")
+	}
+	webhookSecrets(&p, "webhook.secrets", w.Webhook.Secrets)
+	for _, app := range slices.Sorted(maps.Keys(w.Webhook.AppSecrets)) {
+		webhookSecrets(&p, "webhook.app_secrets."+app, w.Webhook.AppSecrets[app])
+	}
 	return p.Err()
 }
 
@@ -299,7 +324,7 @@ func (e Events) validate() error {
 		return nil
 	}
 	var p veto.Collector
-	stream(&p, e.SubjectPrefix, e.Stream)
+	stream(&p, "", e.SubjectPrefix, e.Stream)
 	if e.Interval <= 0 || e.Concurrency < 1 || e.MaxAge < 0 {
 		p.Addf("", "interval and concurrency must be positive")
 	}
@@ -311,10 +336,7 @@ func (t Till) validate() error {
 		return nil
 	}
 	var p veto.Collector
-	stream(&p, t.SubjectPrefix, t.Stream)
-	if !validToken(t.Group) {
-		p.Addf("group", "must be a consumer name without '.', '*', '>' or spaces")
-	}
+	consumer(&p, "", t.SubjectPrefix, t.Stream, t.Group)
 	for i, e := range t.Events {
 		if !tillport.Known(e) {
 			p.Addf(at("events", i), "names no event type that bell words")
@@ -326,12 +348,33 @@ func (t Till) validate() error {
 	return p.Err()
 }
 
-func stream(p *veto.Collector, prefix, name string) {
+func (k Coffer) validate() error {
+	if !k.Enabled {
+		return nil
+	}
+	var p veto.Collector
+	consumer(&p, "", k.SubjectPrefix, k.Stream, k.Group)
+	if k.Concurrency < 1 {
+		p.Addf("concurrency", "must be positive")
+	}
+	return p.Err()
+}
+
+// stream checks where events are published, in the settings after at.
+func stream(p *veto.Collector, at, prefix, name string) {
 	if !validSubject(prefix) {
-		p.Addf("subject_prefix", "must be a NATS subject without wildcards")
+		p.Addf(at+"subject_prefix", "must be a NATS subject without wildcards")
 	}
 	if !validToken(name) {
-		p.Addf("stream", "must be a stream name without '.', '*', '>' or spaces")
+		p.Addf(at+"stream", "must be a stream name without '.', '*', '>' or spaces")
+	}
+}
+
+// consumer checks where events are read from, and as whom.
+func consumer(p *veto.Collector, at, prefix, name, group string) {
+	stream(p, at, prefix, name)
+	if !validToken(group) {
+		p.Addf(at+"group", "must be a consumer name without '.', '*', '>' or spaces")
 	}
 }
 

@@ -8,6 +8,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
+- bell deletes what it has of a user or a machine that ward deletes: notifications with their deliveries, inbox items, preferences, and events and webhooks that wait. Whatever comes for them later is refused with `BELL_USER_DELETED`. Turn on `[ward.events]`, over NATS JetStream, or `[ward.webhook]`, on the internal listener; without either bell warns at startup. It needs a ward whose events are on their app's subject, `ward.events.<app>.<type>`. The README lists all that bell stores of a user and what becomes of it.
+- Notices of coffer's approvals, with `[coffer]` (off by default): to those who may approve, whom bell asks ward for with the app's `secret_key`, and of the outcome to the person whose agent asked. In English and Simplified Chinese, by email, push and the inbox, in the category `approvals`.
+- Inbox items have `expireTime`, `closeTime` and `outcome`. What asks for an approval changes its words once that is settled, and the event `inbox.updated` says so; the sdk receives it with `InboxUpdated`.
+- The metric `messaging.client.connected`, whether bell is connected to NATS.
 - The console's `config.json` takes a `look_domain`, such as `example.com`: the language, the scheme and the theme color picked in one console below it are then those of all, and so are the first two when picked on the login page of a ward with the same `look_domain`. Without it nothing changes. An older console ignores it.
 - The overview of the web console draws how notifications go, from the event through the template and the channel to the result, with what goes wrong marked, and a press leads to the notifications. It has the success rate, what waits, how the figures went over the range, and why deliveries failed.
 - The console says where email has no channel, on the overview and the channel's page, with the steps to set it up.
@@ -15,6 +19,36 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- **Breaking:** `0001_init.sql` changes in place: `notifications` gains `thread` and `thread_at`, `inbox_items` gains `expires_at`, `closed_at` and `outcome`, and `closed_threads` and `deleted_users` are new. A database made by an earlier version fails cask's checksum check. Use a new one, or stop bell, back the database up and run this in one transaction:
+
+  ```sql
+  ALTER TABLE notifications ADD COLUMN thread TEXT NOT NULL DEFAULT '', ADD COLUMN thread_at TIMESTAMPTZ NULL;
+  CREATE INDEX notifications_thread ON notifications (app_id, thread) WHERE thread <> '';
+
+  ALTER TABLE inbox_items ADD COLUMN expires_at TIMESTAMPTZ NULL, ADD COLUMN closed_at TIMESTAMPTZ NULL, ADD COLUMN outcome TEXT NOT NULL DEFAULT '';
+  CREATE INDEX inbox_items_notification ON inbox_items (notification_id);
+
+  CREATE TABLE closed_threads (
+  	app_id    TEXT        NOT NULL,
+  	thread    TEXT        NOT NULL,
+  	through   TIMESTAMPTZ NOT NULL,
+  	closed_at TIMESTAMPTZ NOT NULL,
+  	PRIMARY KEY (app_id, thread)
+  );
+  CREATE INDEX closed_threads_closed ON closed_threads (closed_at);
+
+  CREATE TABLE deleted_users (
+  	digest     TEXT        PRIMARY KEY,
+  	deleted_at TIMESTAMPTZ NOT NULL
+  );
+
+  UPDATE cask_migrations SET checksum = '5e71e3053e0ba9e53c290c4b89859b1f657a07515f4fb78ed4734c3acfbfaf2d' WHERE version = 1;
+  ```
+
+  An older bell does not start on it: go back with the backup.
+- bell no longer needs NATS to start or to be ready. While NATS is away it stays in Consul and serves, and events wait in the outbox; it catches up by itself. A wrong address or wrong credentials no longer stop the start: the log and `messaging.client.connected` say so.
+- `approvals` is a built-in category now, as `billing` is; one of that name in the configuration takes its place.
+- The keys of the chat platforms' rate limits in `bell_limits` are digests, too.
 - **Breaking:** `[till]` reads the events of a till with the shared event body, `{"type","timestamp","data"}` with `data.appId`. Replace till and bell together, once till's stream holds nothing that waits for bell: bell drops and logs events with the old body. The durable consumer is the same. bell's own events stay as they were.
 - An app ID may have a dot, `*` or `>` with events on: the app is one token of the subject, with such a byte as `%XX`.
 - Errors in the console say what to do, in the language of the page; the exact words of bell or a provider are kept beneath, and what did not load can be read again in place.
