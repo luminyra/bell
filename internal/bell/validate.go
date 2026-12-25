@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	tillport "github.com/luminyra/bell/internal/port/till"
+	dovenats "github.com/luminyra/dove/nats"
 	"github.com/luminyra/hail"
 	"github.com/luminyra/seal/box"
 	"github.com/luminyra/seal/pass"
@@ -95,6 +96,9 @@ func (c *Config) Validate() error {
 	p.Check("events", c.Events.validate())
 	p.Check("till", c.Till.validate())
 	p.Check("coffer", c.Coffer.validate())
+	if c.Events.Enabled || c.Till.Enabled || c.Coffer.Enabled || c.Ward.Events.Enabled {
+		p.Check("", veto.Field("nats.url", c.NATS.URL, veto.Required, dovenats.CheckURL))
+	}
 	if r := c.Retention; r.Notifications <= 0 || r.ReadInbox <= 0 || r.Audit <= 0 || r.Every <= 0 {
 		p.Addf("retention", "notifications, read_inbox, audit and every must be positive")
 	}
