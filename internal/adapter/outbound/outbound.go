@@ -56,7 +56,7 @@ func (e *Events) Commit(db *cask.DB, work, events *outbox.Outbox) writ.Middlewar
 	return writsql.CommitTo(db, append(sinks, e.queue)...)
 }
 
-// Messages maps an inbox item, a read mark or a finished delivery to its
+// Messages maps an inbox item, new or closed, a read mark or a finished delivery to its
 // event on NATS, for writsql.Commit: on the subject of its app and type,
 // keyed by the app and the user, with bell's headers. Other events are not
 // published.
@@ -111,12 +111,11 @@ func outward(ev writ.Event) (outwardEvent, bool, error) {
 	var data any
 	switch ev := ev.(type) {
 	case *notify.InboxItemAdded:
-		it := ev.Item
-		out = outwardEvent{id: ev.ID, app: it.App, user: it.UserID, typ: event.InboxCreated}
-		data = event.InboxItemData{
-			AppID: it.App, UserID: it.UserID, ItemID: it.ID, NotificationID: it.NotificationID, Template: it.Template,
-			Category: it.Category, Title: it.Title, Body: it.Body, Data: it.Data, CreateTime: it.CreateTime, UnreadCount: ev.Unread,
-		}
+		out = outwardEvent{id: ev.ID, app: ev.Item.App, user: ev.Item.UserID, typ: event.InboxCreated}
+		data = itemData(ev.Item, ev.Unread)
+	case *notify.InboxItemClosed:
+		out = outwardEvent{id: ev.ID, app: ev.Item.App, user: ev.Item.UserID, typ: event.InboxUpdated}
+		data = itemData(ev.Item, ev.Unread)
 	case *notify.InboxRead:
 		out = outwardEvent{id: ev.ID, app: ev.App, user: ev.UserID, typ: event.InboxRead}
 		data = event.InboxReadData{AppID: ev.App, UserID: ev.UserID, ItemIDs: ev.ItemIDs, All: ev.All, Before: ev.Before, UnreadCount: ev.Unread}
@@ -133,6 +132,14 @@ func outward(ev writ.Event) (outwardEvent, bool, error) {
 	payload, err := json.Marshal(event.Message[any]{Type: out.typ, Timestamp: ev.OccurredAt().UTC(), Data: data})
 	out.payload = payload
 	return out, true, err
+}
+
+func itemData(it notify.InboxItem, unread int64) event.InboxItemData {
+	return event.InboxItemData{
+		AppID: it.App, UserID: it.UserID, ItemID: it.ID, NotificationID: it.NotificationID, Template: it.Template,
+		Category: it.Category, Title: it.Title, Body: it.Body, Data: it.Data, CreateTime: it.CreateTime,
+		ExpireTime: it.ExpireTime, CloseTime: it.CloseTime, Outcome: string(it.Outcome), ReadTime: it.ReadTime, UnreadCount: unread,
+	}
 }
 
 // Limit is how many notifications one channel sends per window, to one

@@ -160,8 +160,39 @@ type Notification struct {
 	CreateTime     time.Time
 	// ExpireTime, when not zero, is when nothing more of it is sent.
 	ExpireTime time.Time
+	// Thread is what the notification asks for, when that is settled at some
+	// time; zero for one that only tells something.
+	Thread     Thread
 	Deliveries []Delivery
 }
+
+// Thread is something that is asked for, perhaps in several rounds and of
+// several people, until it is settled: an approval, say. Closing it at a
+// time closes the notifications of that round and of those before.
+type Thread struct {
+	// Key names it within its app. Empty is none.
+	Key string
+	// Time is when the round began.
+	Time time.Time
+}
+
+// Round returns t with its time as a store keeps it, in microseconds, so
+// that the times of one round compare equal.
+func (t Thread) Round() Thread {
+	t.Time = t.Time.UTC().Truncate(time.Microsecond)
+	return t
+}
+
+// Outcome is what came of what an inbox item asked for.
+type Outcome string
+
+// The outcomes.
+const (
+	Approved   Outcome = "approved"
+	Denied     Outcome = "denied"
+	Lapsed     Outcome = "expired"
+	Superseded Outcome = "superseded"
+)
 
 // Expired reports whether n can no longer be sent at now.
 func (n Notification) Expired(now time.Time) bool {
@@ -214,6 +245,23 @@ type InboxItem struct {
 	Data           map[string]string
 	CreateTime     time.Time
 	ReadTime       time.Time
+	// ExpireTime, when not zero, is until when the item asks for something.
+	ExpireTime time.Time
+	// CloseTime is when that was settled, and Outcome how. Both are empty
+	// while the item is open.
+	CloseTime time.Time
+	Outcome   Outcome
+}
+
+// Close closes the item at at with outcome o, and reports whether that
+// changed it: what closed it first stands, but that an approval may still be
+// taken back.
+func (i *InboxItem) Close(o Outcome, at time.Time) bool {
+	if !i.CloseTime.IsZero() && (i.Outcome != Approved || o != Denied) {
+		return false
+	}
+	i.Outcome, i.CloseTime = o, at
+	return true
 }
 
 // Mask hides most of an address, for responses and logs: a***@example.com,

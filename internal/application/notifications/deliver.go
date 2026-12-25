@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
 	"slices"
 
 	"github.com/luminyra/bell/internal/application/templates"
 	"github.com/luminyra/bell/internal/domain/notify"
+	"github.com/luminyra/writ"
 )
 
 // DeliverNotification is the relay's job of making one attempt at the
@@ -22,7 +24,18 @@ type DeliverNotification struct{ ID string }
 type deliverNotification struct{ s *Service }
 
 func (h deliverNotification) Handle(ctx context.Context, c DeliverNotification) (struct{}, error) {
-	return struct{}{}, h.deliver(ctx, c.ID)
+	err := h.deliver(ctx, c.ID)
+	if !errors.Is(err, writ.ErrConflict) && !errors.Is(err, notify.ErrNotFound) {
+		return struct{}{}, err
+	}
+	// Someone else ended the delivery while it was made, which the relay's
+	// next look finds; or it was deleted, with its user, and there is
+	// nothing left to record it in.
+	if _, gone := h.s.Store.Delivery(ctx, c.ID); errors.Is(gone, notify.ErrNotFound) {
+		h.s.logger().InfoContext(ctx, "a delivery was deleted while it was made; it may have been sent", slog.String("delivery", c.ID))
+		return struct{}{}, nil
+	}
+	return struct{}{}, err
 }
 
 func (h deliverNotification) deliver(ctx context.Context, id string) error {

@@ -2,7 +2,7 @@ import { StatusPill, type Tone } from "@luminyra/console/cells";
 import { EntityIcon } from "@luminyra/console/entity-icon";
 import { color } from "@luminyra/console/lib/chart-colors";
 import { cn } from "cn";
-import { Bell, CalendarX2, CreditCard, Hourglass, Inbox, type LucideIcon, Mail, MessageCircle, MessageSquareText, MessagesSquare, ReceiptText, Send, ShieldCheck, Smartphone, Undo2, Webhook } from "lucide-react";
+import { Bell, CalendarX2, CircleCheck, CircleX, ClockAlert, CreditCard, Hourglass, Inbox, type LucideIcon, Mail, MessageCircle, MessageSquareText, MessagesSquare, ReceiptText, Send, ShieldCheck, Smartphone, Undo2, UserCheck, Webhook } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { type Channel, channels, type Delivery, type NotificationView, type Recipient } from "@/lib/api";
@@ -46,19 +46,28 @@ const eventIcons: Record<BuiltIn, LucideIcon> = {
   "till.invoice.payment_failed": CreditCard,
   "till.subscription.trial_ending": Hourglass,
   "till.subscription.canceled": CalendarX2,
+  "coffer.approval.requested": UserCheck,
+  "coffer.approval.approved": CircleCheck,
+  "coffer.approval.denied": CircleX,
+  "coffer.approval.expired": ClockAlert,
+  "coffer.approval.unused": ClockAlert,
+  "coffer.todo.approved": CircleCheck,
+  "coffer.todo.denied": CircleX,
+  "coffer.todo.expired": ClockAlert,
+  "coffer.todo.superseded": Undo2,
   "ward.sms.code": ShieldCheck,
   "ward.sms.notice": ShieldCheck,
 };
 
-// TemplateTile marks a template by the event that ward or till sends it for,
+// TemplateTile marks a template by the event that ward, till or coffer sends it for,
 // or as one of an app's own.
 export function TemplateTile({ name, className }: { name: string; className?: string }) {
   const Icon = isBuiltIn(name) ? eventIcons[name] : undefined;
   return <EntityIcon kind={Icon ? "event" : "template"} mark={Icon && <Icon />} className={className} />;
 }
 
-// useEvent words what a template is sent for: till's and ward's events by
-// name, and "" for what an app's backend asks for.
+// useEvent words what a template is sent for: till's, coffer's and ward's events
+// by name, and "" for what an app's backend asks for.
 export function useEvent() {
   const { t } = useTranslation();
   return (template: string) => (isBuiltIn(template) ? t(`event.${template.replaceAll(".", "_") as "ward_sms_code"}`) : "");

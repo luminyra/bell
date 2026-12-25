@@ -1,6 +1,7 @@
 package notifications
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/mail"
@@ -34,10 +35,14 @@ type Draft struct {
 	IdempotencyKey string
 	Locale         string
 	ExpireTime     time.Time
+	// Thread is what the notification asks for, until CloseThread closes it.
+	Thread notify.Thread
 }
 
 // SendNotification accepts a notification of App. A draft whose
-// idempotency key names an earlier notification of App returns that one.
+// idempotency key names an earlier notification of App returns that one. One
+// for a user that ward deleted is notify.ErrUserDeleted, and one of a round
+// that was closed is notify.ErrThreadClosed.
 type SendNotification struct {
 	App string
 	Draft
@@ -123,6 +128,17 @@ type sendNotification struct{ s *Service }
 
 func (h sendNotification) Handle(ctx context.Context, c SendNotification) (Sent, error) {
 	s, d := h.s, c.Draft
+	d.Thread = d.Thread.Round()
+	if user := d.Recipient.UserID; user != "" {
+		if deleted, err := s.Store.UserDeleted(ctx, c.App, user); err != nil || deleted {
+			return Sent{}, cmp.Or(err, notify.ErrUserDeleted)
+		}
+	}
+	if d.Thread.Key != "" {
+		if closed, err := s.Store.ThreadClosed(ctx, c.App, d.Thread); err != nil || closed {
+			return Sent{}, cmp.Or(err, notify.ErrThreadClosed)
+		}
+	}
 	live, err := h.template(ctx, c)
 	if d.IdempotencyKey != "" && (errors.Is(err, notify.ErrUnknownTemplate) || errors.Is(err, notify.ErrInvalid)) {
 		// The template may have changed since the first call of the key.
@@ -138,7 +154,7 @@ func (h sendNotification) Handle(ctx context.Context, c SendNotification) (Sent,
 	n := notify.Notification{
 		ID: newID(), App: c.App, Recipient: d.Recipient, Template: t.Name, TemplateVersion: live.Version, Category: t.Category, Data: d.Data,
 		Channels: distinct(d.Channels), Locale: d.Locale, IdempotencyKey: d.IdempotencyKey,
-		State: notify.NotificationAccepted, CreateTime: s.now(), ExpireTime: d.ExpireTime.UTC(),
+		State: notify.NotificationAccepted, CreateTime: s.now(), ExpireTime: d.ExpireTime.UTC(), Thread: d.Thread,
 	}
 	n, duplicate, err := s.Store.CreateNotification(ctx, n)
 	if err != nil || duplicate {

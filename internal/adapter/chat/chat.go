@@ -104,7 +104,9 @@ func (o Options) pace(what string, limits ...limit) (pace, error) {
 // key would pass a limit.
 func (p pace) wait(ctx context.Context, key string) error {
 	for _, l := range p.pacers {
-		if !l.Allow(ctx, key) {
+		// With a NUL in it, the store keeps a digest of the key, which may
+		// name a person.
+		if !l.Allow(ctx, "\x00"+key) {
 			return fmt.Errorf("chat: %s: the platform's rate limit is reached; sent later", p.what)
 		}
 	}
