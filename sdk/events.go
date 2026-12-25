@@ -20,6 +20,10 @@ type Events struct {
 	// InboxCreated is told of an item added to a user's inbox, with the
 	// user's unread count: show it to their open sessions.
 	InboxCreated func(ctx context.Context, m event.Message[event.InboxItemData]) error
+	// InboxUpdated is told of an item of a user's inbox that bell closed and
+	// reworded, since what it asked for was settled: show it so, and offer
+	// no action on it any more.
+	InboxUpdated func(ctx context.Context, m event.Message[event.InboxItemData]) error
 	// InboxRead is told of items of a user's inbox marked read.
 	InboxRead func(ctx context.Context, m event.Message[event.InboxReadData]) error
 	// DeliveryFinished is told of a delivery that came to its end: sent,
@@ -40,6 +44,8 @@ func (e Events) Handle(ctx context.Context, id string, body []byte) error {
 	switch t {
 	case event.InboxCreated:
 		return envelope.Deliver(ctx, id, body, e.InboxCreated)
+	case event.InboxUpdated:
+		return envelope.Deliver(ctx, id, body, e.InboxUpdated)
 	case event.InboxRead:
 		return envelope.Deliver(ctx, id, body, e.InboxRead)
 	case event.DeliveryFinished:

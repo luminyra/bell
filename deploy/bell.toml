@@ -81,6 +81,20 @@ insecure = true
 path = "/hooks/ward/sms"
 secrets = []
 
+# The users that ward deletes, of whom bell then deletes what it has: over
+# bell's NATS, or by a webhook of ward to http://<bell>:9100/hooks/ward with
+# user.deleted and machine.deleted. Turn one of them on in production.
+[ward.events]
+enabled = false
+stream = "WARD_EVENTS"
+subject_prefix = "ward.events"
+group = "bell"
+
+[ward.webhook]
+path = "/hooks/ward"
+secrets = []        # of a webhook with the events of every app
+# app_secrets = { "<app>" = ["whsec_..."] }   # of the apps' own webhooks
+
 # The API of bell's web console, for the people who operate bell; see
 # web/README.md. Off until app names the ward app that they sign in to,
 # which must not be one of [[apps]]. Give operators one of these roles in it.
@@ -127,6 +141,8 @@ enabled = false
 subject_prefix = "bell.events"
 stream = "BELL_EVENTS"
 
+# Of the events above, and those of ward, till and coffer below. bell starts and
+# serves without it.
 [nats]
 url = "nats://nats:4222"
 
@@ -138,6 +154,17 @@ stream = "TILL_EVENTS"
 subject_prefix = "till.events"
 group = "bell"
 # events = ["invoice.*", "subscription.*"]
+
+# Notices of coffer's approvals: to those who may approve, who are asked of
+# ward with the app's secret_key, and of the outcome to whom it is for.
+[coffer]
+enabled = false
+stream = "COFFER_EVENTS"
+subject_prefix = "coffer.events"
+group = "bell"
+# How often requests whose time is over, and those of people who may no longer
+# decide, are closed in the inboxes.
+check_every = "1m"
 
 # How SMS delivery reports are polled:
 #   [reports]

@@ -69,6 +69,15 @@ type directory struct {
 	t       *testing.T
 	err     error
 	contact *notifications.Contact
+	// left are the users who no longer manage credentials.
+	left []string
+}
+
+func (d directory) ManagesCredentials(ctx context.Context, _, organization, user string) (bool, error) {
+	if d.t != nil && ctx.Value(inTx{}) != nil {
+		d.t.Error("ward called inside a transaction")
+	}
+	return organization == "org" && !slices.Contains(d.left, user), d.err
 }
 
 func (directory) WeChatOpenID(context.Context, string, string, string) (string, error) {
@@ -112,8 +121,11 @@ func setup(t *testing.T) (*notifications.Service, *staged) {
 		Templates: []templates.Template{{Name: "t", Category: "c", Channels: []notify.Channel{notify.Webhook},
 			Fallback: map[notify.Channel]notify.Channel{notify.Webhook: notify.Email}},
 			{Name: "s", Category: "c", Channels: []notify.Channel{notify.SMS},
-				Fallback: map[notify.Channel]notify.Channel{notify.SMS: notify.Email}}},
-	}, fstest.MapFS{"en.toml": {Data: []byte("t = { email = { subject = \"S\", text = \"T\" }, webhook = { title = \"W\" } }\ns = { email = { subject = \"S\", text = \"T\" }, sms = { text = \"X\" } }")}})
+				Fallback: map[notify.Channel]notify.Channel{notify.SMS: notify.Email}},
+			{Name: "i", Category: "c", Channels: []notify.Channel{notify.Inbox}},
+			{Name: "p", Category: "c", Channels: []notify.Channel{notify.Push}},
+			{Name: "done", Category: "c", Channels: []notify.Channel{notify.Inbox}}},
+	}, fstest.MapFS{"en.toml": {Data: []byte("t = { email = { subject = \"S\", text = \"T\" }, webhook = { title = \"W\" } }\ns = { email = { subject = \"S\", text = \"T\" }, sms = { text = \"X\" } }\np = { push = { title = \"P\" } }\ni = { inbox = { title = \"Do {x}\" } }\ndone = { inbox = { title = \"Done {x}\" } }")}})
 	if err != nil {
 		t.Fatal(err)
 	}

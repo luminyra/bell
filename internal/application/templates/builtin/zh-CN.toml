@@ -65,3 +65,93 @@ body = "您的 {plan} 订阅已结束。"
 [till.subscription.canceled.inbox]
 title = "您的 {plan} 订阅已结束"
 body = "随时可以重新订阅。"
+
+# coffer 的审批，发给有权批准的人。
+
+[coffer.approval.requested.email]
+subject = "待批准：{action}"
+text = "有智能体申请使用凭据「{credential}」执行 {action}。请在 {expires} 前到 coffer 批准或拒绝，逾期申请作废。\n\n{url}\n\n如果申请已经处理，页面上会显示结果。"
+
+[coffer.approval.requested.push]
+title = "有申请待批准"
+body = "{action}，凭据「{credential}」，{expires} 前有效"
+
+[coffer.approval.requested.inbox]
+title = "待批准：{action}"
+body = "使用凭据「{credential}」。请在 {expires} 前到 coffer 批准或拒绝。"
+
+# 上面的站内信处理完以后的文字。
+
+[coffer.todo.approved.inbox]
+title = "已批准：{action}"
+body = "使用凭据「{credential}」。无需再处理。"
+
+[coffer.todo.denied.inbox]
+title = "已拒绝：{action}"
+body = "使用凭据「{credential}」。无需再处理。"
+
+[coffer.todo.expired.inbox]
+title = "已过期：{action}"
+body = "使用凭据「{credential}」。逾期无人处理，申请已作废。"
+
+[coffer.todo.superseded.inbox]
+title = "已重新申请：{action}"
+body = "使用凭据「{credential}」。这条申请已被新的申请取代。"
+
+[coffer.todo.canceled.inbox]
+title = "已取消：{action}"
+body = "使用凭据「{credential}」。申请已撤销，无需再处理。"
+
+[coffer.todo.withdrawn.inbox]
+title = "不再由你审批：{action}"
+body = "使用凭据「{credential}」。你已不再管理该组织的凭据。"
+
+# coffer 的审批结果，发给申请人。
+
+[coffer.approval.approved.email]
+subject = "已批准：{action}"
+text = "使用凭据「{credential}」执行 {action} 的申请已获批准。智能体在 {expires} 前再次调用时执行。\n\n{url}"
+
+[coffer.approval.approved.push]
+title = "申请已批准"
+body = "{action}，凭据「{credential}」，{expires} 前有效"
+
+[coffer.approval.approved.inbox]
+title = "已批准：{action}"
+body = "使用凭据「{credential}」。智能体在 {expires} 前再次调用时执行。"
+
+[coffer.approval.denied.email]
+subject = "已拒绝：{action}"
+text = "使用凭据「{credential}」执行 {action} 的申请被拒绝，不会执行。\n\n{url}"
+
+[coffer.approval.denied.push]
+title = "申请被拒绝"
+body = "{action}，凭据「{credential}」"
+
+[coffer.approval.denied.inbox]
+title = "已拒绝：{action}"
+body = "使用凭据「{credential}」。不会执行。"
+
+[coffer.approval.expired.email]
+subject = "逾期未批准：{action}"
+text = "使用凭据「{credential}」执行 {action} 的申请到 {expires} 仍无人处理，没有执行。智能体再次调用时会重新申请。\n\n{url}"
+
+[coffer.approval.expired.push]
+title = "申请已过期"
+body = "{action} 逾期无人处理。"
+
+[coffer.approval.expired.inbox]
+title = "逾期未批准：{action}"
+body = "使用凭据「{credential}」。到 {expires} 仍无人处理。智能体再次调用时会重新申请。"
+
+[coffer.approval.unused.email]
+subject = "批准已失效：{action}"
+text = "使用凭据「{credential}」执行 {action} 的申请已获批准，但智能体没有在 {expires} 前再次调用，没有执行。智能体再次调用时会重新申请。\n\n{url}"
+
+[coffer.approval.unused.push]
+title = "批准已失效"
+body = "{action} 已获批准，但没有及时执行。"
+
+[coffer.approval.unused.inbox]
+title = "批准已失效：{action}"
+body = "使用凭据「{credential}」。申请已获批准，但智能体没有在 {expires} 前再次调用。"

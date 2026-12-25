@@ -31,6 +31,7 @@ import (
 	"github.com/luminyra/hail"
 	"github.com/luminyra/ioc"
 	"github.com/luminyra/obs/otelcask"
+	"github.com/luminyra/obs/oteldove"
 	"github.com/luminyra/obs/otelhail"
 	"github.com/luminyra/obs/otelresil"
 	"github.com/luminyra/obs/oteltrans"
@@ -44,6 +45,7 @@ import (
 	"github.com/luminyra/writ/otelwrit"
 	natsgo "github.com/nats-io/nats.go"
 	"github.com/nats-io/nats.go/jetstream"
+	"go.opentelemetry.io/otel/metric"
 )
 
 // The two outboxes: notifications to plan and deliveries to make, and the
@@ -53,10 +55,18 @@ type (
 	eventOutbox struct{ *outbox.Outbox }
 )
 
-// natsConn is the NATS connection, which the container closes.
-type natsConn struct{ *natsgo.Conn }
+// natsConn is the NATS connection, which the container closes, with the
+// gauge that records whether it is up.
+type natsConn struct {
+	*natsgo.Conn
+	gauge metric.Registration
+}
 
-func (c natsConn) Close() error { c.Conn.Close(); return nil }
+func (c natsConn) Close() error {
+	err := c.gauge.Unregister()
+	c.Conn.Close()
+	return err
+}
 
 func registerAdapters(c *ioc.Container) {
 	c.Provide(func(c *ioc.Container) (*telemetry.Instruments, error) {
@@ -171,11 +181,20 @@ func registerAdapters(c *ioc.Container) {
 		return &channels.Senders{Apps: apps, Devices: c.Need[*ward.Client](), Queue: c.Need[*hail.Queue](), Logger: logger}, nil
 	})
 	c.Provide(func(c *ioc.Container) (natsConn, error) {
-		nc, err := dovenats.Connect(c.Need[Config]().NATS, dovenats.ConnectOptions{Name: "bell", Logger: c.Need[*slog.Logger]()})
+		// NATS may come later, and go: the outbox keeps bell's events, the
+		// streams keep the others', and all else goes on without it. So it is
+		// a metric and lines in the log, not a condition of being ready, which
+		// would take bell out of discovery over it.
+		nc, err := dovenats.Connect(c.Need[Config]().NATS, dovenats.ConnectOptions{Name: "bell", Logger: c.Need[*slog.Logger](), Retry: true})
 		if err != nil {
 			return natsConn{}, fmt.Errorf("nats: %w", err)
 		}
-		return natsConn{nc}, nil
+		gauge, err := oteldove.ObserveConnection(c.Need[*telemetry.Instruments](), "nats", nc)
+		if err != nil {
+			nc.Close()
+			return natsConn{}, fmt.Errorf("nats: %w", err)
+		}
+		return natsConn{Conn: nc, gauge: gauge}, nil
 	})
 	c.Provide(func(c *ioc.Container) (jetstream.JetStream, error) {
 		js, err := jetstream.New(c.Need[natsConn]().Conn)
@@ -228,7 +247,7 @@ func registerAdapters(c *ioc.Container) {
 			Templates: c.Need[*catalog.Service](),
 			Limits:    c.Need[*outbound.Limits](),
 			Apps:      cfg.apps(o),
-			Layers:    []writ.Layer{otelwrit.Middleware(c.Need[*telemetry.Instruments]()), writ.Log(logger)},
+			Layers:    []writ.Layer{otelwrit.Middleware(c.Need[*telemetry.Instruments]()), writ.Log(logger, writ.RefusedWhen(notify.Moot))},
 			Commit:    c.Need[*outbound.Events]().Commit(db, c.Need[workOutbox]().Outbox, events),
 			Audit:     c.Need[*wake.Recorder](),
 			Logger:    logger,

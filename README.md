@@ -14,6 +14,8 @@ bell is the notification service of the Luminyra platform. Your backends ask it 
 - **Records.** Every delivery has a state, a reason, its attempts and the provider's ID. Backends read them with `GetNotification`, or hear of them as `delivery.finished` events.
 - **ward's texts.** bell serves ward's `sms.url`. ward posts its sign-in codes and notices, signed as Standard Webhooks, and bell words them in the user's language and texts them, with no change to ward.
 - **Billing notices from till.** bell reads [till](https://github.com/luminyra/till)'s events from NATS and tells customers of their receipts, refunds, failed invoices, trials that end and subscriptions that ended, so that no backend words billing mail.
+- **Approval notices from coffer.** Those who may approve what an agent asks [coffer](https://github.com/luminyra/coffer) for are told, and see in their inbox once it is settled; whom the agent works for is told of the outcome.
+- **Deleted users.** When ward deletes a user, bell deletes [what it has of them](#when-ward-deletes-a-user) and refuses more.
 - **Events.** Inbox items, read marks and finished deliveries go to NATS JetStream and, if the app asks, to its webhook. The Go SDK receives both.
 
 <p align="center"><img src="https://images.luminyra.dev/luminyra/github/bell/cover.webp" alt="Envelopes fan out from a brass bell with a red bow." width="640"></p>
@@ -21,7 +23,7 @@ bell is the notification service of the Luminyra platform. Your backends ask it 
 ## Contents
 
 - [Status](#status) · [Quick start](#quick-start) · [Sending](#sending) · [Channels](#channels) · [Chat channels](#chat-channels) · [Templates](#templates) · [Templates in the database](#templates-in-the-database) · [Preferences](#preferences) · [Delivery](#delivery)
-- [The inbox](#the-inbox) · [Texts for ward](#texts-for-ward) · [Billing notices from till](#billing-notices-from-till) · [Events](#events) · [The console](#the-console) · [API](#api) · [Go SDK](#go-sdk) · [Configuration](#configuration) · [Limitations](#limitations) · [Development](#development)
+- [The inbox](#the-inbox) · [Texts for ward](#texts-for-ward) · [Billing notices from till](#billing-notices-from-till) · [Approval notices from coffer](#approval-notices-from-coffer) · [When ward deletes a user](#when-ward-deletes-a-user) · [Events](#events) · [Without NATS](#without-nats) · [The console](#the-console) · [API](#api) · [Go SDK](#go-sdk) · [Configuration](#configuration) · [Limitations](#limitations) · [Development](#development)
 
 ## Status
 
@@ -83,7 +85,7 @@ A backend calls `Send` with one of its app's `bk_` keys:
 | `sent` | The provider took it: the mail server, SMS provider, a push service, a chat platform, or the queue of a webhook. |
 | `delivered` | In the inbox, the app's webhook answered 2xx, or the SMS provider reported it delivered. |
 | `failed` | Refused (`refused`), every attempt failed (`error`), or the SMS provider reported it undelivered (`undelivered`, with the provider's code). |
-| `skipped` | Not attempted: `opted_out`, `no_address`, `no_devices`, `not_configured`, `unknown_user` or `country_not_allowed`. |
+| `skipped` | Not attempted: `opted_out`, `no_address`, `no_devices`, `not_configured`, `unknown_user`, `country_not_allowed`, or `not_allowed` for one who [may no longer see it](#approval-notices-from-coffer). |
 | `throttled` | A rate limit held it back (`rate_limited`). |
 | `expired` | The notification expired first. |
 
@@ -241,7 +243,7 @@ Each user has preferences, which they set with their ward token and backends set
 
 ## Delivery
 
-Notifications are planned and delivered from a transactional outbox in PostgreSQL: work staged in the transaction that stores it, relayed after it commits, and retried with backoff from `delivery.retry_delay` to `delivery.max_retry_delay` up to `delivery.max_attempts`, after which the delivery fails with `error`. Rate limits are counted in PostgreSQL across replicas:
+Notifications are planned and delivered from a transactional outbox in PostgreSQL: work staged in the transaction that stores it, relayed after it commits, and retried with backoff from `delivery.retry_delay` to `delivery.max_retry_delay` up to `delivery.max_attempts`, after which the delivery fails with `error`. While ward does not answer, a notification with an `expireTime` counts no attempts: bell asks again within a minute each time until it expires. Rate limits are counted in PostgreSQL across replicas:
 
 ```toml
 limits = [
@@ -265,6 +267,8 @@ The inbox channel stores an item per notification. Users call the inbox API with
 | Mark items read | `POST /v1/inbox:markRead` |
 | Mark all read, optionally up to a time | `POST /v1/inbox:markAllRead` |
 | Preferences | `GET` and `PUT /v1/preferences` |
+
+An item that asks for something until a time has an `expireTime`, and once that is settled a `closeTime` and an `outcome`: show it then as done. Today those are the requests of [coffer](#approval-notices-from-coffer).
 
 ## Texts for ward
 
@@ -312,16 +316,91 @@ enabled = true
 
 Amounts are written in the currency's major unit, as Stripe counts its decimals: 1999 USD is `19.99`, 1500 JPY is `1500`. Dates are days in UTC. The templates go by email, push and the inbox, in English and Simplified Chinese; a locale file or `[[templates.list]]` entry of the same name rewords them or changes their channels, and users may opt out of `billing`. Each event sends one notification, keyed `till:<event ID>`, so redeliveries send nothing twice. Events of apps bell does not serve are dropped. An event bell cannot accept, as while its database is down, is redelivered after a second, doubling up to five minutes, 100 times in all, about eight hours; then it is logged and dropped, since till's stream has no subject for dead letters. bell runs without the stream, and subscribes again after it was deleted. `description` is the payment's description, else the plan of a subscription's payment, else its reference.
 
+## Approval notices from coffer
+
+[coffer](https://github.com/luminyra/coffer), the broker of credentials, holds some invocations until a person approves them. With `coffer.enabled`, bell reads its events from its JetStream stream on bell's `nats` and tells those concerned, in the `approvals` category, by email, push and the inbox, in English and Simplified Chinese:
+
+| coffer event | Template | To |
+|---|---|---|
+| `approval.requested` | `coffer.approval.requested` | Those who may approve |
+| `approval.approved` | `coffer.approval.approved` | Whom the request is for |
+| `approval.denied` | `coffer.approval.denied` | Whom the request is for |
+| `approval.expired`, undecided | `coffer.approval.expired` | Whom the request is for |
+| `approval.expired`, approved but not run in time | `coffer.approval.unused` | Whom the request is for |
+| `approval.canceled` | none | Nobody: whom it was for is gone, and the request closes in the inboxes |
+
+```toml
+[coffer]
+enabled = true
+# stream = "COFFER_EVENTS"         # coffer's events.stream
+# subject_prefix = "coffer.events" # coffer's events.subject_prefix
+# group = "bell"                   # the durable consumer of bell's replicas
+# check_every = "1m"               # how often what no event closes is closed
+```
+
+- **Who may approve** is not in the event, which names the grantor alone. For a credential of an organization, bell asks ward, with the app's `secret_key`, for the members with the role `credential_admin`, and leaves out accounts with the role `agent`, as coffer does. When there is none, nobody is told, and the log warns: the grantor may be someone who may not see what is asked. Only without a `secret_key`, when bell cannot ask ward, does it ask the grantor. Before each delivery, such as one that quiet hours or a failure put off, it asks ward again, and does not send to who may no longer decide. For a person's own credential it asks the grantor, who is that person.
+- **Whom the request is for** is the owner of the machine that asked, or the account that did; a machine that an organization owns has nobody to tell. Who denied or approved their own request is not told of it.
+- **What a notice says**: the action, the credential's name, the deadline and coffer's link. Never a secret, a token, a parameter or who else is involved. The data are `action`, `effect`, `credential`, `expires`, `url` and `invocation`.
+- **Once it is settled**, what was not yet sent of a request is not sent any more, and its inbox items change: they get a `closeTime` and an `outcome`, `approved`, `denied`, `expired`, `canceled`, or `superseded` when asked again, and the words of `coffer.todo.<outcome>`. Every `check_every`, with or without an event, bell closes the requests whose time is over as `expired`, and those of people who no longer manage the organization's credentials as `withdrawn`, for them alone. A denial that withdraws an approval counts. A request that comes after its outcome is not sent. Mail and push messages already sent cannot change, so they name the deadline.
+
+Events may come twice and in any order. An event of an app that bell does not serve is dropped; one that bell cannot handle, as while its database is down, comes again for about eight hours. While ward does not answer, a request waits until it expires, whether bell is still to ask who may approve or already to deliver the notices; the notice of an outcome waits for up to a day. Users may opt out of `approvals`, and a locale file or a `[[templates.list]]` entry of the same name rewords the templates.
+
+## When ward deletes a user
+
+bell hears of the users and machines that ward deletes with `[ward.events]`, over NATS JetStream, or `[ward.webhook]`, on the internal listener, or both. Without either it warns at startup, and what it has of them stays.
+
+```toml
+[ward.events]                      # on bell's nats
+enabled = true
+# stream = "WARD_EVENTS"           # ward's nats.stream
+# subject_prefix = "ward.events"   # ward's nats.subject_prefix
+# group = "bell"                   # the durable consumer of bell's replicas
+
+[ward.webhook]                     # http://<bell>:9100/hooks/ward
+# path = "/hooks/ward"
+secrets = ["whsec_…"]              # of a webhook with the events of every app
+app_secrets = { "<app>" = ["whsec_…"] }   # or of the app's own webhook
+```
+
+Point the webhook at `user.deleted` and `machine.deleted`. An app's own secret speaks for that app alone. Both ways may bring the same deletion, more than once and in any order, and events of apps that bell does not serve are ignored.
+
+In one transaction bell deletes what is in the first rows of the table and marks the user as deleted. From then on whatever is for them is refused with `BELL_USER_DELETED`: a new notification, preferences, a delivery sent again; and work that was under way leaves nothing behind. A message that was with a provider at that moment may still arrive, which the log says by the delivery's ID.
+
+| Where | What it has of a user | When ward deletes them |
+|---|---|---|
+| `notifications`, `deliveries` | User ID, addresses, the data of the text, provider errors | Deleted, whatever their state; also those to a bare address that was the user's verified email or phone, up to the deletion |
+| `inbox_items` | User ID, title, body, data | Deleted |
+| `preferences` | User ID, language, time zone, opt-outs | Deleted |
+| `bell_webhooks` | Events and messages that wait for the app's endpoint | Deleted |
+| `bell_events` | Events that wait for NATS, or were published | Deleted |
+| `bell_outbox` | IDs of notifications and deliveries, and of errors the channel alone: a provider's words are in `deliveries` | Kept until done, then for `delivery.retention`; work without its notification does nothing |
+| `bell_limits` | A digest of the address | Kept until the limit's window ends |
+| `test_sends` | A digest of the address; a provider's error | The error is emptied when it repeats the address; the rest is kept for `retention.notifications` |
+| `closed_threads` | IDs of coffer's invocations, no user | Kept for `retention.notifications` |
+| `bell_audit` | IDs of operators, and of the notification sent again; masked addresses; the operator's IP address | Kept for `retention.audit`: nothing in it can be changed |
+| `deleted_users` | The SHA-256 of the app and the user ID | Kept for good: it is what refuses them |
+| NATS, the `BELL_EVENTS` stream | User ID, the title and body of inbox items | Kept for the stream's age, `events.max_age` when bell made it, 7 days by default: titles and bodies stay for up to that long after the deletion. bell cannot delete by user from it; set a shorter age if that is too long |
+| The log | IDs; a provider's error may repeat an address | Kept as long as you keep logs |
+
+Push tokens are ward's; bell reads them for each delivery and stores none. What bell cannot tell to be about the user stays: their name in the data of a notification to somebody else, or in a template. So do backups of the database, for as long as you keep them, and people whom ward deleted before you turned this on, longer ago than ward's stream keeps its events.
+
 ## Events
 
 | Type | When |
 |---|---|
 | `inbox.created` | An item was added to an inbox, with the unread count |
+| `inbox.updated` | What an item asks for was settled: its `outcome`, new words and `closeTime` |
 | `inbox.read` | Items were marked read, with the unread count |
 | `delivery.finished` | A delivery reached its final state |
 | `notification` | A notification for the app's webhook channel (webhook only) |
 
 With `events.enabled`, bell publishes them to NATS JetStream on `bell.events.<app>.<type>` in the `BELL_EVENTS` stream, which it creates, staged with the change in the same transaction. Each message carries the headers `Bell-Event-Type`, `Bell-App-Id` and `Bell-User-Id` besides dove's `Dove-Id`, the event's ID, and `Dove-Key`, the app and the user. An app's webhook takes the types in `apps[].webhook.events`, such as `[delivery.finished, "inbox.*"]`. The types are in [`github.com/luminyra/bell/event`](event).
+
+## Without NATS
+
+NATS carries events and nothing that a notification needs, so bell starts and serves without it, and `/readyz` and its place in Consul do not depend on it. It connects once NATS is there, creates its stream, subscribes again, and publishes what waited in the outbox, in each user's order and within half a minute. Events of ward, till and coffer wait in their streams, for as long as those keep them.
+
+The log says `not connected to NATS yet`, `connected to NATS`, `disconnected from NATS` and `reconnected to NATS`, and `messaging.client.connected` (in Prometheus `messaging_client_connected{messaging_system="nats"}`) is 1 or 0: alert on it. An address or credentials that are wrong look the same as an outage, with the reason in the log; `bell check` cannot tell.
 
 ## The console
 
@@ -365,7 +444,7 @@ gRPC on `grpc.addr` and HTTP/JSON on `http.addr`, from [api/proto/bell/v1](api/p
 | `InboxService` | `ListInbox`, `GetUnreadCount`, `MarkRead`, `MarkAllRead`, `GetPreferences`, `UpdatePreferences` | Users with ward tokens or quay's identity; backends with a key and `Bell-User-Id` |
 | `bell.admin.v1.AdminService` | What [the console](#the-console) does, under `/v1/admin/` | Operators with ward tokens of `console.app` and a role |
 
-Errors carry the domain `bell.luminyra.dev` and a reason: `BELL_INVALID_ARGUMENT`, `BELL_NOT_FOUND`, `BELL_UNKNOWN_TEMPLATE`, `BELL_TEMPLATE_EXISTS`, `BELL_TEMPLATE_CHANGED`, `BELL_NOT_RESENDABLE`, `BELL_FORBIDDEN`, `BELL_UNKNOWN_APP`, `BELL_UNAUTHENTICATED`.
+Errors carry the domain `bell.luminyra.dev` and a reason: `BELL_INVALID_ARGUMENT`, `BELL_NOT_FOUND`, `BELL_UNKNOWN_TEMPLATE`, `BELL_TEMPLATE_EXISTS`, `BELL_TEMPLATE_CHANGED`, `BELL_NOT_RESENDABLE`, `BELL_FORBIDDEN`, `BELL_USER_DELETED`, `BELL_UNKNOWN_APP`, `BELL_UNAUTHENTICATED`.
 
 ## Go SDK
 
@@ -396,7 +475,8 @@ Every setting is in [deploy/bell.toml](deploy/bell.toml) and can be set with a `
 | `auth` | ward's `issuer`, `jwks_url`, and quay's `gateway_secrets` |
 | `console` | The API of [the console](#the-console), off until `app` names its ward app: `admin_roles`, `viewer_roles`, `cors_origins` |
 | `till` | Notices of till's events: `enabled`, till's `stream` and `subject_prefix`, the consumer `group`, `events`, `concurrency` |
-| `ward` | ward's gRPC `address` (`host:port`, or `disc:///ward` with `discovery`), its `timeout`, and `texts` for its `sms.url` |
+| `coffer` | [Notices of coffer's approvals](#approval-notices-from-coffer): `enabled`, coffer's `stream` and `subject_prefix`, the consumer `group`, `concurrency`, `check_every` |
+| `ward` | ward's gRPC `address` (`host:port`, or `disc:///ward` with `discovery`), its `timeout`, `texts` for its `sms.url`, and `events` and `webhook` for [the users it deletes](#when-ward-deletes-a-user) |
 | `templates`, `limits` | As above |
 | `database`, `nats`, `events` | Storage and events |
 | `delivery`, `webhooks`, `retention` | Relays, retries and cleanup; `retention` has `notifications`, `read_inbox` and `audit` |

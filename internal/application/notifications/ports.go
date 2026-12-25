@@ -40,6 +40,29 @@ type Store interface {
 	// CreateNotification stores n, or, when n's idempotency key names an
 	// earlier notification of its app, returns that one with true.
 	CreateNotification(ctx context.Context, n notify.Notification) (notify.Notification, bool, error)
+	// UserDeleted reports whether DeleteUser was called for the user, and
+	// holds off a call of it until the transaction ends when it was not.
+	UserDeleted(ctx context.Context, app, user string) (bool, error)
+	// DeleteUser deletes what is kept of a user and remembers for good that
+	// they are deleted, in the transaction of ctx.
+	DeleteUser(ctx context.Context, u DeletedUser) (Erased, error)
+	// ThreadClosed reports whether CloseThread closed the round of t, and
+	// holds off its closing until the transaction ends when it did not.
+	ThreadClosed(ctx context.Context, app string, t notify.Thread) (bool, error)
+	// CloseThread closes the round of t and those before it at at, in the
+	// transaction of ctx: their notifications expire. It returns those, and
+	// their inbox items as they were. With a user it closes the round for
+	// them alone.
+	CloseThread(ctx context.Context, app string, t notify.Thread, user string, at time.Time) ([]notify.Notification, []notify.InboxItem, error)
+	// OverdueThreads returns up to limit rounds whose time was over at at
+	// and that inboxes still show as open, each up to its latest, in order
+	// and after the round of after.
+	OverdueThreads(ctx context.Context, at time.Time, after Ask, limit int) ([]Ask, error)
+	// RestrictedAsks returns the open rounds at at, by user, that only the
+	// credential managers of an organization may see.
+	RestrictedAsks(ctx context.Context, at time.Time) ([]Ask, error)
+	// CloseInboxItem saves the words and the outcome of a closed item.
+	CloseInboxItem(ctx context.Context, item notify.InboxItem) error
 	// ByIdempotencyKey returns the notification of app that key names, with
 	// its deliveries, or notify.ErrNotFound.
 	ByIdempotencyKey(ctx context.Context, app, key string) (notify.Notification, error)
@@ -68,6 +91,11 @@ type Store interface {
 	// version it was loaded at, and tracks it with writ.Track, or returns
 	// writ.ErrConflict.
 	SaveDelivery(ctx context.Context, d *notify.Delivery) error
+	// OpenDelivery keeps d from being ended, and its notification from
+	// expiring early and from being deleted, until the transaction ends, and
+	// returns when the notification expires. It returns writ.ErrConflict for
+	// a delivery that is gone or ended.
+	OpenDelivery(ctx context.Context, d *notify.Delivery) (time.Time, error)
 	// Preferences returns a user's preferences, empty when they set none.
 	Preferences(ctx context.Context, app, user string) (notify.Preferences, error)
 	SavePreferences(ctx context.Context, app, user string, p notify.Preferences) error
@@ -82,7 +110,8 @@ type Store interface {
 	// of them when before is zero, read at at, and returns how many.
 	MarkAllRead(ctx context.Context, app, user string, before, at time.Time) (int64, error)
 	// Housekeep deletes the notifications, with their deliveries, and the
-	// records of test sends created before notifications, and the read inbox
+	// records of test sends created before notifications, the marks of
+	// threads closed before it, and the read inbox
 	// items read before inbox.
 	Housekeep(ctx context.Context, notifications, inbox time.Time) (int64, error)
 }
@@ -126,17 +155,27 @@ type Templates interface {
 	At(ctx context.Context, app, name string, version int) (templates.Resolved, error)
 }
 
-// Directory looks users up in ward.
+// ErrUnanswered says that ward gave no answer: it is down, out of reach or
+// busy, and will answer later.
+var ErrUnanswered = errors.New("ward did not answer")
+
+// Directory looks users up in ward. An error matches ErrUnanswered when it was
+// ward that gave no answer.
 type Directory interface {
 	Contact(ctx context.Context, app, user string) (Contact, error)
 	// WeChatOpenID returns the openid of user for the Official Account whose
 	// AppID is account, or "" when ward has none.
 	WeChatOpenID(ctx context.Context, app, user, account string) (string, error)
+	// ManagesCredentials reports whether user manages the credentials of an
+	// organization of app. It takes everyone to when bell may not ask ward
+	// about app.
+	ManagesCredentials(ctx context.Context, app, organization, user string) (bool, error)
 }
 
 // Senders send on each channel but the inbox. Their errors match ErrRefused
 // for a notification the channel will never take, and ErrNoDevices for a
-// user without a device to push to; any other error is tried again.
+// user without a device to push to, and ErrUnanswered as those of Directory do;
+// any other error is tried again.
 type Senders interface {
 	Email(ctx context.Context, app, to string, c templates.Content, id string) error
 	SMS(ctx context.Context, app string, m SMSMessage) (string, error)

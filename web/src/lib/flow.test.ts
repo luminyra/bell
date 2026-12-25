@@ -26,6 +26,11 @@ test("ways add up, and what reaches a node leaves it", () => {
   assert.deepEqual(places.filter((p) => p.column === 3).map((p) => p.key), ["sent", "pending", "failed:refused", "failed:unplanned"]);
 });
 
+test("what coffer reports is an event of its own", () => {
+  const { places } = graph(ways([view("coffer.approval.requested", [["CHANNEL_INBOX", "DELIVERED"]])]));
+  assert.equal(places.find((p) => p.column === 0)!.key, "coffer.approval.requested");
+});
+
 test("many templates fold into one, and none is lost", () => {
   const { places, total } = graph(ways(Array.from({ length: 30 }, (_, i) => view(`t${i % 15}`, [["CHANNEL_PUSH", "SENT"]]))), 10);
   const templates = places.filter((p) => p.column === 1);

@@ -50,6 +50,7 @@ var ToPublic = ErrorDomain.MapCodes(map[string]trans.Code{
 	"BELL_RATE_LIMITED":     trans.ResourceExhausted,
 	"BELL_UNKNOWN_APP":      trans.NotFound,
 	"BELL_NOT_RESENDABLE":   trans.FailedPrecondition,
+	"BELL_USER_DELETED":     trans.FailedPrecondition,
 })
 
 // Auth authenticates calls: an app's backend by one of the app's keys, a

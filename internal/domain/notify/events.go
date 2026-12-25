@@ -13,6 +13,7 @@ const (
 	EventDeliveryPlanned      = "delivery.planned"
 	EventDeliveryFinished     = "delivery.finished"
 	EventInboxItemAdded       = "inbox.created"
+	EventInboxItemClosed      = "inbox.updated"
 	EventInboxRead            = "inbox.read"
 )
 
@@ -67,6 +68,24 @@ type InboxItemAdded struct {
 func ItemAdded(item InboxItem, unread int64) *InboxItemAdded {
 	return &InboxItemAdded{
 		Name: EventInboxItemAdded, Aggregate: item.ID, At: item.CreateTime,
+		ID: uuid.NewV7().String(), Item: item, Unread: unread,
+	}
+}
+
+// InboxItemClosed tells that what an item of a user's inbox asked for was
+// settled. Item is as it now is, reworded.
+type InboxItemClosed struct {
+	writ.EventMeta
+	ID     string
+	Item   InboxItem
+	Unread int64
+}
+
+// ItemClosed returns the event of item closed in an inbox with unread
+// unread items.
+func ItemClosed(item InboxItem, unread int64) *InboxItemClosed {
+	return &InboxItemClosed{
+		Name: EventInboxItemClosed, Aggregate: item.ID, At: item.CloseTime,
 		ID: uuid.NewV7().String(), Item: item, Unread: unread,
 	}
 }

@@ -16,12 +16,15 @@ import (
 	"github.com/luminyra/bell/event"
 	"github.com/luminyra/bell/internal/adapter/channels"
 	"github.com/luminyra/bell/internal/adapter/persistence/migrations"
+	"github.com/luminyra/bell/internal/adapter/ward"
 	"github.com/luminyra/bell/internal/application/catalog"
 	"github.com/luminyra/bell/internal/application/console"
 	"github.com/luminyra/bell/internal/application/notifications"
+	cofferport "github.com/luminyra/bell/internal/port/coffer"
 	"github.com/luminyra/bell/internal/port/hook"
 	"github.com/luminyra/bell/internal/port/rpc"
 	tillport "github.com/luminyra/bell/internal/port/till"
+	wardport "github.com/luminyra/bell/internal/port/ward"
 	"github.com/luminyra/cask"
 	"github.com/luminyra/conf"
 	"github.com/luminyra/dove"
@@ -93,6 +96,16 @@ func registerService(c *ioc.Container) {
 			if len(cfg.Ward.Texts.Secrets) > 0 {
 				routes["POST "+cfg.Ward.Texts.Path] = wardTexts(cfg, service, logger)
 			}
+			if w := cfg.Ward.Webhook; w.Configured() {
+				h, err := wardsdk.Webhook{
+					Events: wardport.Deletions(service), Secrets: w.Secrets, AppSecrets: w.AppSecrets,
+					Logger: logger.With(slog.String("source", "ward webhook")),
+				}.Handler()
+				if err != nil {
+					return nil, srv.UsageError(fmt.Errorf("ward.webhook: %w", err))
+				}
+				routes["POST "+w.Path] = h
+			}
 			if h := twilioReports(cfg, service, logger); len(h.Apps) > 0 {
 				routes["POST /hooks/sms/twilio/{app}"] = h
 			}
@@ -115,14 +128,8 @@ func registerService(c *ioc.Container) {
 			srv.Serve("webhooks", dispatcher),
 			srv.Worker("jobs", newJobs(c).run),
 		)
-		if cfg.Events.Enabled || cfg.Till.Enabled {
-			nc := c.Need[natsConn]()
-			lifecycle.Check("nats", func(context.Context) error {
-				if !nc.IsConnected() {
-					return errors.New("not connected to NATS")
-				}
-				return nil
-			})
+		if !cfg.hearsDeletions() {
+			logger.Warn("neither ward.events nor ward.webhook is set: bell keeps what it has of users that ward deletes")
 		}
 		if cfg.Events.Enabled {
 			lifecycle.Add(srv.Serve("events", newEventRelay(c)))
@@ -133,6 +140,20 @@ func registerService(c *ioc.Container) {
 				return nil, err
 			}
 			lifecycle.Add(srv.Serve("till", consumer))
+		}
+		if cfg.Coffer.Enabled {
+			consumer, err := newCofferConsumer(c)
+			if err != nil {
+				return nil, err
+			}
+			lifecycle.Add(srv.Serve("coffer", consumer))
+		}
+		if cfg.Ward.Events.Enabled {
+			consumer, err := newWardConsumer(c)
+			if err != nil {
+				return nil, err
+			}
+			lifecycle.Add(srv.Serve("ward", consumer))
 		}
 		lifecycle.Add(srv.Serve("server", server))
 		if announcer != nil {
@@ -310,6 +331,29 @@ func newTillConsumer(c *ioc.Container) (*dove.Consumer, error) {
 		Stream: t.Stream, SubjectPrefix: t.SubjectPrefix, Group: t.Group, Concurrency: t.Concurrency,
 		Middleware: []dove.Middleware{oteldove.Middleware(c.Need[*telemetry.Instruments]())},
 	}, &tillport.Notices{Sender: c.Need[*notifications.Service](), Apps: cfg.AppIDs(), Events: t.Events, Logger: logger}, logger)
+}
+
+// newCofferConsumer words coffer's events as notices to those who may
+// approve and to those whose agents asked.
+func newCofferConsumer(c *ioc.Container) (*dove.Consumer, error) {
+	cfg, logger := c.Need[Config](), c.Need[*slog.Logger]()
+	k := cfg.Coffer
+	return cofferport.NewConsumer(c.Need[jetstream.JetStream](), cofferport.Config{
+		Stream: k.Stream, SubjectPrefix: k.SubjectPrefix, Group: k.Group, Concurrency: k.Concurrency,
+		Middleware: []dove.Middleware{oteldove.Middleware(c.Need[*telemetry.Instruments]())},
+	}, &cofferport.Notices{
+		Service: c.Need[*notifications.Service](), Approvers: c.Need[*ward.Client](), Apps: cfg.AppIDs(), Logger: logger,
+	}, logger)
+}
+
+// newWardConsumer deletes what bell keeps of the users that ward's events
+// say are deleted.
+func newWardConsumer(c *ioc.Container) (*dove.Consumer, error) {
+	e := c.Need[Config]().Ward.Events
+	return wardport.NewConsumer(c.Need[jetstream.JetStream](), wardport.Config{
+		Stream: e.Stream, SubjectPrefix: e.SubjectPrefix, Group: e.Group,
+		Middleware: []dove.Middleware{oteldove.Middleware(c.Need[*telemetry.Instruments]())},
+	}, c.Need[*notifications.Service](), c.Need[*slog.Logger]())
 }
 
 // newDispatcher posts the queued webhooks to the apps' endpoints and records

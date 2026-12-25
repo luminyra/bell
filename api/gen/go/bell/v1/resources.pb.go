@@ -525,8 +525,8 @@ type Delivery struct {
 	Address string `protobuf:"bytes,4,opt,name=address,proto3" json:"address,omitempty"`
 	// Why it was skipped or failed, as a lower-case word: opted_out,
 	// no_address, no_devices, not_configured, unknown_user,
-	// country_not_allowed, undelivered, rate_limited, expired, refused or
-	// error.
+	// country_not_allowed, not_allowed, undelivered, rate_limited, expired,
+	// refused or error.
 	Reason string `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
 	// The last error, when it failed.
 	Error string `protobuf:"bytes,6,opt,name=error,proto3" json:"error,omitempty"`
@@ -680,7 +680,18 @@ type InboxItem struct {
 	Data       map[string]string      `protobuf:"bytes,7,rep,name=data,proto3" json:"data,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	CreateTime *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
 	// When the user read it; unset while unread.
-	ReadTime      *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=read_time,json=readTime,proto3" json:"read_time,omitempty"`
+	ReadTime *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=read_time,json=readTime,proto3" json:"read_time,omitempty"`
+	// Until when the item asks for something, such as a decision; unset for
+	// one that asks for nothing. After it, or once close_time is set, show the
+	// item as done with.
+	ExpireTime *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=expire_time,json=expireTime,proto3" json:"expire_time,omitempty"`
+	// When what the item asked for was settled; unset while it is open. bell
+	// has then reworded title and body to say so.
+	CloseTime *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=close_time,json=closeTime,proto3" json:"close_time,omitempty"`
+	// What came of it, once closed: approved, denied, expired, canceled,
+	// superseded by a newer item, or withdrawn from this user, who may no longer
+	// decide. Others may follow.
+	Outcome       string `protobuf:"bytes,12,opt,name=outcome,proto3" json:"outcome,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -776,6 +787,27 @@ func (x *InboxItem) GetReadTime() *timestamppb.Timestamp {
 		return x.ReadTime
 	}
 	return nil
+}
+
+func (x *InboxItem) GetExpireTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpireTime
+	}
+	return nil
+}
+
+func (x *InboxItem) GetCloseTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CloseTime
+	}
+	return nil
+}
+
+func (x *InboxItem) GetOutcome() string {
+	if x != nil {
+		return x.Outcome
+	}
+	return ""
 }
 
 // Preferences are what a user chose about their notifications.
@@ -1702,7 +1734,7 @@ const file_bell_v1_resources_proto_rawDesc = "" +
 	"\vupdate_time\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"updateTime\x12=\n" +
 	"\fdeliver_time\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\vdeliverTime\x12\x1b\n" +
-	"\tresend_of\x18\r \x01(\tR\bresendOf\"\x87\x03\n" +
+	"\tresend_of\x18\r \x01(\tR\bresendOf\"\x99\x04\n" +
 	"\tInboxItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12'\n" +
 	"\x0fnotification_id\x18\x02 \x01(\tR\x0enotificationId\x12\x1a\n" +
@@ -1713,7 +1745,13 @@ const file_bell_v1_resources_proto_rawDesc = "" +
 	"\x04data\x18\a \x03(\v2\x1c.bell.v1.InboxItem.DataEntryR\x04data\x12;\n" +
 	"\vcreate_time\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"createTime\x127\n" +
-	"\tread_time\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\breadTime\x1a7\n" +
+	"\tread_time\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\breadTime\x12;\n" +
+	"\vexpire_time\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"expireTime\x129\n" +
+	"\n" +
+	"close_time\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tcloseTime\x12\x18\n" +
+	"\aoutcome\x18\f \x01(\tR\aoutcome\x1a7\n" +
 	"\tDataEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xa4\x01\n" +
@@ -1871,30 +1909,32 @@ var file_bell_v1_resources_proto_depIdxs = []int32{
 	19, // 11: bell.v1.InboxItem.data:type_name -> bell.v1.InboxItem.DataEntry
 	22, // 12: bell.v1.InboxItem.create_time:type_name -> google.protobuf.Timestamp
 	22, // 13: bell.v1.InboxItem.read_time:type_name -> google.protobuf.Timestamp
-	8,  // 14: bell.v1.Preferences.quiet_hours:type_name -> bell.v1.QuietHours
-	9,  // 15: bell.v1.Preferences.opt_outs:type_name -> bell.v1.OptOut
-	0,  // 16: bell.v1.OptOut.channel:type_name -> bell.v1.Channel
-	12, // 17: bell.v1.Template.content:type_name -> bell.v1.TemplateContent
-	22, // 18: bell.v1.Template.create_time:type_name -> google.protobuf.Timestamp
-	22, // 19: bell.v1.Template.update_time:type_name -> google.protobuf.Timestamp
-	12, // 20: bell.v1.TemplateVersion.content:type_name -> bell.v1.TemplateContent
-	22, // 21: bell.v1.TemplateVersion.create_time:type_name -> google.protobuf.Timestamp
-	0,  // 22: bell.v1.TemplateContent.channels:type_name -> bell.v1.Channel
-	13, // 23: bell.v1.TemplateContent.fallbacks:type_name -> bell.v1.TemplateFallback
-	14, // 24: bell.v1.TemplateContent.sms:type_name -> bell.v1.SmsTemplate
-	15, // 25: bell.v1.TemplateContent.wechat:type_name -> bell.v1.WechatTemplate
-	16, // 26: bell.v1.TemplateContent.texts:type_name -> bell.v1.TemplateText
-	0,  // 27: bell.v1.TemplateFallback.channel:type_name -> bell.v1.Channel
-	0,  // 28: bell.v1.TemplateFallback.fallback:type_name -> bell.v1.Channel
-	20, // 29: bell.v1.WechatTemplate.params:type_name -> bell.v1.WechatTemplate.ParamsEntry
-	0,  // 30: bell.v1.TemplateText.channel:type_name -> bell.v1.Channel
-	0,  // 31: bell.v1.ChannelPreview.channel:type_name -> bell.v1.Channel
-	21, // 32: bell.v1.ChannelPreview.provider_params:type_name -> bell.v1.ChannelPreview.ProviderParamsEntry
-	33, // [33:33] is the sub-list for method output_type
-	33, // [33:33] is the sub-list for method input_type
-	33, // [33:33] is the sub-list for extension type_name
-	33, // [33:33] is the sub-list for extension extendee
-	0,  // [0:33] is the sub-list for field type_name
+	22, // 14: bell.v1.InboxItem.expire_time:type_name -> google.protobuf.Timestamp
+	22, // 15: bell.v1.InboxItem.close_time:type_name -> google.protobuf.Timestamp
+	8,  // 16: bell.v1.Preferences.quiet_hours:type_name -> bell.v1.QuietHours
+	9,  // 17: bell.v1.Preferences.opt_outs:type_name -> bell.v1.OptOut
+	0,  // 18: bell.v1.OptOut.channel:type_name -> bell.v1.Channel
+	12, // 19: bell.v1.Template.content:type_name -> bell.v1.TemplateContent
+	22, // 20: bell.v1.Template.create_time:type_name -> google.protobuf.Timestamp
+	22, // 21: bell.v1.Template.update_time:type_name -> google.protobuf.Timestamp
+	12, // 22: bell.v1.TemplateVersion.content:type_name -> bell.v1.TemplateContent
+	22, // 23: bell.v1.TemplateVersion.create_time:type_name -> google.protobuf.Timestamp
+	0,  // 24: bell.v1.TemplateContent.channels:type_name -> bell.v1.Channel
+	13, // 25: bell.v1.TemplateContent.fallbacks:type_name -> bell.v1.TemplateFallback
+	14, // 26: bell.v1.TemplateContent.sms:type_name -> bell.v1.SmsTemplate
+	15, // 27: bell.v1.TemplateContent.wechat:type_name -> bell.v1.WechatTemplate
+	16, // 28: bell.v1.TemplateContent.texts:type_name -> bell.v1.TemplateText
+	0,  // 29: bell.v1.TemplateFallback.channel:type_name -> bell.v1.Channel
+	0,  // 30: bell.v1.TemplateFallback.fallback:type_name -> bell.v1.Channel
+	20, // 31: bell.v1.WechatTemplate.params:type_name -> bell.v1.WechatTemplate.ParamsEntry
+	0,  // 32: bell.v1.TemplateText.channel:type_name -> bell.v1.Channel
+	0,  // 33: bell.v1.ChannelPreview.channel:type_name -> bell.v1.Channel
+	21, // 34: bell.v1.ChannelPreview.provider_params:type_name -> bell.v1.ChannelPreview.ProviderParamsEntry
+	35, // [35:35] is the sub-list for method output_type
+	35, // [35:35] is the sub-list for method input_type
+	35, // [35:35] is the sub-list for extension type_name
+	35, // [35:35] is the sub-list for extension extendee
+	0,  // [0:35] is the sub-list for field type_name
 }
 
 func init() { file_bell_v1_resources_proto_init() }
