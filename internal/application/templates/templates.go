@@ -143,6 +143,8 @@ var (
 	CofferTodoDenied     = settled("coffer.todo.denied")
 	CofferTodoExpired    = settled("coffer.todo.expired")
 	CofferTodoSuperseded = settled("coffer.todo.superseded")
+	CofferTodoCanceled   = settled("coffer.todo.canceled")
+	CofferTodoWithdrawn  = settled("coffer.todo.withdrawn")
 )
 
 func approvals(name string) Template {
@@ -163,7 +165,7 @@ func builtins() map[string]Template {
 	for _, t := range []Template{
 		WardCode, WardNotice, TillReceipt, TillRefund, TillPaymentFailed, TillTrialEnding, TillCanceled,
 		CofferRequested, CofferApproved, CofferDenied, CofferExpired, CofferUnused,
-		CofferTodoApproved, CofferTodoDenied, CofferTodoExpired, CofferTodoSuperseded,
+		CofferTodoApproved, CofferTodoDenied, CofferTodoExpired, CofferTodoSuperseded, CofferTodoCanceled, CofferTodoWithdrawn,
 	} {
 		out[t.Name] = t
 	}

@@ -80,13 +80,13 @@ func TestWhoIsTold(t *testing.T) {
 		err    error
 	}{
 		"managers":           {bell: bell{admins: []string{"a", "b"}, known: true}, typ: event.ApprovalRequested, want: "a " + requested + ", b " + requested, closed: "coffer:inv 07:59:59.999999 coffer.todo.superseded"},
-		"no managers":        {bell: bell{known: true}, typ: event.ApprovalRequested, want: "grantor " + requested, closed: "coffer:inv 07:59:59.999999 coffer.todo.superseded"},
+		"no managers":        {bell: bell{known: true}, typ: event.ApprovalRequested, closed: "coffer:inv 07:59:59.999999 coffer.todo.superseded"},
 		"ward not asked":     {typ: event.ApprovalRequested, want: "grantor " + requested, closed: "coffer:inv 07:59:59.999999 coffer.todo.superseded"},
 		"ward down":          {bell: bell{err: down}, typ: event.ApprovalRequested, err: down, closed: "coffer:inv 07:59:59.999999 coffer.todo.superseded"},
 		"personal":           {bell: bell{admins: []string{"a"}}, typ: event.ApprovalRequested, change: func(d *event.ApprovalData) { d.OrganizationID = "" }, want: "grantor " + requested, closed: "coffer:inv 07:59:59.999999 coffer.todo.superseded"},
 		"nobody":             {typ: event.ApprovalRequested, change: func(d *event.ApprovalData) { d.GrantorID = "" }, closed: "coffer:inv 07:59:59.999999 coffer.todo.superseded"},
 		"expired on the way": {typ: event.ApprovalRequested, change: func(d *event.ApprovalData) { d.ExpireTime = at }, closed: "coffer:inv 07:59:59.999999 coffer.todo.superseded"},
-		"one deleted": {bell: bell{admins: []string{"a", "b"}, fails: map[string]error{"a": notify.ErrUserDeleted}}, typ: event.ApprovalRequested,
+		"one deleted": {bell: bell{admins: []string{"a", "b"}, known: true, fails: map[string]error{"a": notify.ErrUserDeleted}}, typ: event.ApprovalRequested,
 			want: "a " + requested + ", b " + requested, closed: "coffer:inv 07:59:59.999999 coffer.todo.superseded"},
 		"closed before":  {bell: bell{fails: map[string]error{"grantor": notify.ErrThreadClosed}}, typ: event.ApprovalRequested, want: "grantor " + requested, closed: "coffer:inv 07:59:59.999999 coffer.todo.superseded"},
 		"not wordable":   {bell: bell{fails: map[string]error{"owner": notify.Invalid("x", "x")}}, typ: event.ApprovalDenied, want: "owner coffer.approval.denied", closed: "coffer:inv 08:00:00.000000 coffer.todo.denied"},
@@ -98,6 +98,8 @@ func TestWhoIsTold(t *testing.T) {
 		"nobody's agent": {typ: event.ApprovalDenied, change: func(d *event.ApprovalData) { d.OwnerID = "" }, closed: "coffer:inv 08:00:00.000000 coffer.todo.denied"},
 		"undecided":      {typ: event.ApprovalExpired, want: "owner coffer.approval.expired", closed: "coffer:inv 08:00:00.000000 coffer.todo.expired"},
 		"unused":         {typ: event.ApprovalExpired, change: func(d *event.ApprovalData) { d.DeciderID = "owner" }, want: "owner coffer.approval.unused", closed: "coffer:inv 08:00:00.000000 coffer.todo.approved"},
+		"canceled":       {typ: event.ApprovalCanceled, closed: "coffer:inv 08:00:00.000000 coffer.todo.canceled"},
+		"canceled later": {typ: event.ApprovalCanceled, change: func(d *event.ApprovalData) { d.DeciderID = "a" }, closed: "coffer:inv 08:00:00.000000 coffer.todo.approved"},
 		"another app":    {typ: event.ApprovalRequested, change: func(d *event.ApprovalData) { d.AppID = "games" }},
 		"no invocation":  {typ: event.ApprovalRequested, change: func(d *event.ApprovalData) { d.InvocationID = "" }},
 	} {
@@ -130,10 +132,10 @@ func TestWhatIsTold(t *testing.T) {
 		t.Fatalf("told: %s", b.told())
 	}
 	keys := map[string]bool{}
-	names := []string{"coffer.todo.approved", "coffer.todo.denied", "coffer.todo.expired", "coffer.todo.superseded"}
+	names := []string{"coffer.todo.approved", "coffer.todo.denied", "coffer.todo.expired", "coffer.todo.superseded", "coffer.todo.canceled", "coffer.todo.withdrawn"}
 	for i, d := range b.sent {
-		if asks := i == 0; asks != (d.Thread.Key == "coffer:inv") || asks != d.ExpireTime.Equal(at.Add(time.Hour)) {
-			t.Errorf("%s: thread %+v, expires %v", d.Template, d.Thread, d.ExpireTime)
+		if asks := i == 0; asks != (d.Thread.Key == "coffer:inv") || asks != d.ExpireTime.Equal(at.Add(time.Hour)) || asks != (d.Organization == "org") {
+			t.Errorf("%s: thread %+v, expires %v, for %q", d.Template, d.Thread, d.ExpireTime, d.Organization)
 		}
 		if d.IdempotencyKey != "coffer:evt:"+d.Recipient.UserID {
 			t.Errorf("key: %s", d.IdempotencyKey)

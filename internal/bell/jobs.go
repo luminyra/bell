@@ -9,6 +9,7 @@ import (
 
 	"github.com/luminyra/bell/internal/adapter/channels"
 	"github.com/luminyra/bell/internal/application/notifications"
+	cofferport "github.com/luminyra/bell/internal/port/coffer"
 	"github.com/luminyra/ioc"
 	"github.com/luminyra/obs/oteltick"
 	"github.com/luminyra/obs/telemetry"
@@ -36,6 +37,11 @@ func newJobs(c *ioc.Container) jobs {
 			_, err := counters.DeleteExpired(ctx)
 			return err
 		},
+	}))
+	// Also when coffer.enabled is off again: what was asked stays in inboxes.
+	s.Add(oteltick.Job(ins, tick.Job{
+		Name: "bell.approvals", Schedule: interval(cfg.Coffer.CheckEvery),
+		Run: func(ctx context.Context) error { return service.SweepThreads(ctx, cofferport.Todo) },
 	}))
 	if pollers := smsPollers(cfg, c.Need[*channels.Senders]()); len(pollers) > 0 {
 		s.Add(oteltick.Job(ins, tick.Job{

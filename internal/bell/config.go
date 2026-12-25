@@ -434,6 +434,9 @@ type Coffer struct {
 	Group string `toml:"group" env:"GROUP" default:"bell"`
 	// Concurrency is how many events are handled at once.
 	Concurrency int `toml:"concurrency" env:"CONCURRENCY" default:"4"`
+	// CheckEvery is how often requests whose time is over, and those of people
+	// who may no longer decide, are closed in the inboxes.
+	CheckEvery time.Duration `toml:"check_every" env:"CHECK_EVERY" default:"1m"`
 }
 
 // Retention says how long records are kept.

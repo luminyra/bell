@@ -38,9 +38,14 @@ database = { url = "postgres://bell@localhost/bell" }
 		"user purge shop":       "usage: bell user delete",
 		"user delete":           "name an app",
 		"user delete -yes shop": "name an app",
-		"user delete shop -config " + path + " an-id": "an-id",
-		"user delete blog -config " + path:            `no app "blog"`,
-		"user delete shop -yes -config " + path:       `"shop" has no secret_key`,
+		"user delete shop -config " + path + " an-id":                   "an-id",
+		"user delete shop -email a@b.c -config " + path:                 "name one ID",
+		"user delete shop one two --phone=+15550001111 -config " + path: "name one ID",
+		"user delete shop one -email -config " + path:                   "-email needs a value",
+		"user delete shop one -phone":                                   "-phone needs a value",
+		"user delete shop one -email=a@b.c -config " + path:             `"shop" has no secret_key`,
+		"user delete blog -config " + path:                              `no app "blog"`,
+		"user delete shop -yes -config " + path:                         `"shop" has no secret_key`,
 	} {
 		var out bytes.Buffer
 		err := run(t.Context(), strings.Fields(args), &out, lookup)

@@ -38,8 +38,21 @@ func (s *Store) lock(ctx context.Context, how, kind, key string) error {
 
 // ofUser picks the notifications n for a user: those that name them, and
 // those to their bare address, as long as it was theirs.
-const ofUser = `n.app_id = @app AND (n.user_id = @user OR n.user_id = '' AND n.created_at <= @at AND
-	(@email::text <> '' AND lower(n.email) = lower(@email::text) OR @phone::text <> '' AND n.phone = @phone::text))`
+//
+// It is a union, not a condition with OR, so that each branch goes by an
+// index of its own and none reads the whole table.
+const ofUser = `n.id IN (
+	SELECT id FROM notifications WHERE app_id = @app AND user_id = @user AND user_id <> ''
+	UNION ALL
+	SELECT id FROM notifications WHERE app_id = @app AND user_id = '' AND created_at <= @at AND lower(email) = lower(@email::text) AND email <> ''
+	UNION ALL
+	SELECT id FROM notifications WHERE app_id = @app AND user_id = '' AND created_at <= @at AND phone = @phone::text AND phone <> '')`
+
+// userArgs are the arguments of the statements about a user, ofUser among
+// them.
+func userArgs(u notifications.DeletedUser) cask.Args {
+	return cask.Args{"app": u.App, "user": u.ID, "email": u.Email, "phone": u.Phone, "at": u.Time, "digest": digest(u.App, u.ID)}
+}
 
 // DeleteUser deletes what bell has of a user, in the transaction of ctx, and
 // marks them as deleted for good.
@@ -52,7 +65,7 @@ func (s *Store) DeleteUser(ctx context.Context, u notifications.DeletedUser) (no
 	if err := s.lock(ctx, "pg_advisory_xact_lock", "user", userKey(u.App, u.ID)); err != nil {
 		return out, err
 	}
-	args := cask.Args{"app": u.App, "user": u.ID, "email": u.Email, "phone": u.Phone, "at": u.Time, "digest": digest(u.App, u.ID)}
+	args := userArgs(u)
 	for _, q := range []struct {
 		query string
 		count *int64
@@ -64,8 +77,10 @@ func (s *Store) DeleteUser(ctx context.Context, u notifications.DeletedUser) (no
 		{`DELETE FROM bell_webhooks WHERE tenant = @app AND id IN (
 			SELECT d.id FROM deliveries d JOIN notifications n ON n.id = d.notification_id WHERE ` + ofUser + `)`, &out.Webhooks},
 		{"DELETE FROM notifications n WHERE " + ofUser, &out.Notifications}, // and their deliveries
-		{"DELETE FROM bell_webhooks WHERE tenant = @app AND order_key = @user", &out.Webhooks},
 		{"DELETE FROM inbox_items WHERE app_id = @app AND user_id = @user", &out.InboxItems},
+		// After the inbox items: this waited for whoever was marking them
+		// read, and has queued an event about it.
+		{"DELETE FROM bell_webhooks WHERE tenant = @app AND order_key = @user", &out.Webhooks},
 		{"DELETE FROM preferences WHERE app_id = @app AND user_id = @user", &out.Preferences},
 		{"DELETE FROM bell_events WHERE key_hash = @digest", &out.Events},
 		// A provider's error may repeat the address.
@@ -100,16 +115,15 @@ func (s *Store) Users(ctx context.Context, app string) ([]string, error) {
 		) ORDER BY user_id`, cask.Args{"app": app})
 }
 
-// Kept counts what DeleteUser would delete of a user, whose addresses are
-// not known.
-func (s *Store) Kept(ctx context.Context, app, user string) (notifications.Erased, error) {
+// Kept counts what DeleteUser would delete of a user.
+func (s *Store) Kept(ctx context.Context, u notifications.DeletedUser) (notifications.Erased, error) {
 	var out notifications.Erased
-	args := cask.Args{"app": app, "user": user, "digest": digest(app, user)}
+	args := userArgs(u)
 	for _, q := range []struct {
 		from  string
 		count *int64
 	}{
-		{"notifications WHERE app_id = @app AND user_id = @user", &out.Notifications},
+		{"notifications n WHERE " + ofUser, &out.Notifications},
 		{"inbox_items WHERE app_id = @app AND user_id = @user", &out.InboxItems},
 		{"preferences WHERE app_id = @app AND user_id = @user", &out.Preferences},
 		{"bell_webhooks WHERE tenant = @app AND order_key = @user", &out.Webhooks},

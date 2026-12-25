@@ -102,6 +102,7 @@
     "rate_limited": "超出频率限制",
     "expired": "发送前已过期",
     "country_not_allowed": "不允许发送到该国家或地区",
+    "not_allowed": "接收者已无权查看",
     "undelivered": "服务商报告未送达"
   },
   "recipient": {
@@ -479,6 +480,8 @@
     "coffer_todo_denied": "站内待办：已拒绝",
     "coffer_todo_expired": "站内待办：已过期",
     "coffer_todo_superseded": "站内待办：已重新请求",
+    "coffer_todo_canceled": "站内待办：已取消",
+    "coffer_todo_withdrawn": "站内待办：不再由此人审批",
     "ward_sms_code": "短信验证码",
     "ward_sms_notice": "安全提醒"
   },
@@ -539,6 +542,7 @@
     "rate_limited": "请等限制解除后重新发送。",
     "not_configured": "请先配置渠道。",
     "unknown_user": "请核对后端传来的用户 ID。",
+    "not_allowed": "无需处理：此人已离开组织，或不再管理其凭据。",
     "country_not_allowed": "如需发送，请把它加入 sms_countries。",
     "undelivered": "请确认号码可用，再重新发送。",
     "expired": "内容已过时，不再发送。"

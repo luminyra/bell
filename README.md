@@ -85,7 +85,7 @@ A backend calls `Send` with one of its app's `bk_` keys:
 | `sent` | The provider took it: the mail server, SMS provider, a push service, a chat platform, or the queue of a webhook. |
 | `delivered` | In the inbox, the app's webhook answered 2xx, or the SMS provider reported it delivered. |
 | `failed` | Refused (`refused`), every attempt failed (`error`), or the SMS provider reported it undelivered (`undelivered`, with the provider's code). |
-| `skipped` | Not attempted: `opted_out`, `no_address`, `no_devices`, `not_configured`, `unknown_user` or `country_not_allowed`. |
+| `skipped` | Not attempted: `opted_out`, `no_address`, `no_devices`, `not_configured`, `unknown_user`, `country_not_allowed`, or `not_allowed` for one who [may no longer see it](#approval-notices-from-coffer). |
 | `throttled` | A rate limit held it back (`rate_limited`). |
 | `expired` | The notification expired first. |
 
@@ -327,6 +327,7 @@ Amounts are written in the currency's major unit, as Stripe counts its decimals:
 | `approval.denied` | `coffer.approval.denied` | Whom the request is for |
 | `approval.expired`, undecided | `coffer.approval.expired` | Whom the request is for |
 | `approval.expired`, approved but not run in time | `coffer.approval.unused` | Whom the request is for |
+| `approval.canceled` | none | Nobody: whom it was for is gone, and the request closes in the inboxes |
 
 ```toml
 [coffer]
@@ -334,12 +335,13 @@ enabled = true
 # stream = "COFFER_EVENTS"         # coffer's events.stream
 # subject_prefix = "coffer.events" # coffer's events.subject_prefix
 # group = "bell"                   # the durable consumer of bell's replicas
+# check_every = "1m"               # how often what no event closes is closed
 ```
 
-- **Who may approve** is not in the event, which names the grantor alone. For a credential of an organization, bell asks ward, with the app's `secret_key`, for the members with the role `credential_admin`, and leaves out accounts with the role `agent`, as coffer does. Without a `secret_key`, or when ward knows no such member, it asks the grantor and logs so. For a person's own credential it asks the grantor, who is that person.
+- **Who may approve** is not in the event, which names the grantor alone. For a credential of an organization, bell asks ward, with the app's `secret_key`, for the members with the role `credential_admin`, and leaves out accounts with the role `agent`, as coffer does. When there is none, nobody is told, and the log warns: the grantor may be someone who may not see what is asked. Only without a `secret_key`, when bell cannot ask ward, does it ask the grantor. Before each delivery, such as one that quiet hours or a failure put off, it asks ward again, and does not send to who may no longer decide. For a person's own credential it asks the grantor, who is that person.
 - **Whom the request is for** is the owner of the machine that asked, or the account that did; a machine that an organization owns has nobody to tell. Who denied or approved their own request is not told of it.
 - **What a notice says**: the action, the credential's name, the deadline and coffer's link. Never a secret, a token, a parameter or who else is involved. The data are `action`, `effect`, `credential`, `expires`, `url` and `invocation`.
-- **Once it is settled**, what was not yet sent of a request is not sent any more, and its inbox items change: they get a `closeTime` and an `outcome`, `approved`, `denied`, `expired` or `superseded` when asked again, and the words of `coffer.todo.<outcome>`. A denial that withdraws an approval counts. A request that comes after its outcome is not sent. Mail and push messages already sent cannot change, so they name the deadline.
+- **Once it is settled**, what was not yet sent of a request is not sent any more, and its inbox items change: they get a `closeTime` and an `outcome`, `approved`, `denied`, `expired`, `canceled`, or `superseded` when asked again, and the words of `coffer.todo.<outcome>`. Every `check_every`, with or without an event, bell closes the requests whose time is over as `expired`, and those of people who no longer manage the organization's credentials as `withdrawn`, for them alone. A denial that withdraws an approval counts. A request that comes after its outcome is not sent. Mail and push messages already sent cannot change, so they name the deadline.
 
 Events may come twice and in any order. An event of an app that bell does not serve is dropped; one that bell cannot handle, as while ward or its database is down, comes again for about eight hours. Users may opt out of `approvals`, and a locale file or a `[[templates.list]]` entry of the same name rewords the templates.
 
@@ -371,13 +373,13 @@ In one transaction bell deletes what is in the first rows of the table and marks
 | `preferences` | User ID, language, time zone, opt-outs | Deleted |
 | `bell_webhooks` | Events and messages that wait for the app's endpoint | Deleted |
 | `bell_events` | Events that wait for NATS, or were published | Deleted |
-| `bell_outbox` | IDs of notifications and deliveries, no user | Kept until done, then for `delivery.retention`; work without its notification does nothing |
+| `bell_outbox` | IDs of notifications and deliveries, and of errors the channel alone: a provider's words are in `deliveries` | Kept until done, then for `delivery.retention`; work without its notification does nothing |
 | `bell_limits` | A digest of the address | Kept until the limit's window ends |
 | `test_sends` | A digest of the address; a provider's error | The error is emptied when it repeats the address; the rest is kept for `retention.notifications` |
 | `closed_threads` | IDs of coffer's invocations, no user | Kept for `retention.notifications` |
 | `bell_audit` | IDs of operators, and of the notification sent again; masked addresses; the operator's IP address | Kept for `retention.audit`: nothing in it can be changed |
 | `deleted_users` | The SHA-256 of the app and the user ID | Kept for good: it is what refuses them |
-| NATS, the `BELL_EVENTS` stream | User ID, the title and body of inbox items | Kept for the stream's age, `events.max_age` when bell made it; bell cannot delete by user from it |
+| NATS, the `BELL_EVENTS` stream | User ID, the title and body of inbox items | Kept for the stream's age, `events.max_age` when bell made it, 7 days by default: titles and bodies stay for up to that long after the deletion. bell cannot delete by user from it; set a shorter age if that is too long |
 | The log | IDs; a provider's error may repeat an address | Kept as long as you keep logs |
 
 Push tokens are ward's; bell reads them for each delivery and stores none. What bell cannot tell to be about the user stays: their name in the data of a notification to somebody else, or in a template. So do backups of the database, for as long as you keep them.
@@ -388,6 +390,7 @@ Push tokens are ward's; bell reads them for each delivery and stores none. What 
 bell user delete APP -config bell.toml                # says who would go, and what of them
 bell user delete APP -yes -config bell.toml           # looks again, and deletes it for good
 bell user delete APP ID... [-yes] -config bell.toml   # only these; the flags come after the IDs
+bell user delete APP ID -email ada@example.com -phone +15550001111 -yes -config bell.toml
 ```
 
 It can run while bell does. It asks ward about every user and machine that bell has something of, but those it has already handled, and does what the event would have done. bell, till, coffer and mast share [the rules](https://github.com/luminyra/ward/tree/main/sdk#users-deleted-unheard):
@@ -395,9 +398,10 @@ It can run while bell does. It asks ward about every user and machine that bell 
 - It needs the app's `secret_key`, and `ward.address` with it, and ends with an error without them. A bell that sends only to inboxes may have neither: set both, at least in a copy of the configuration for this command. ward must confirm that the key is of this app.
 - It asks ward's HTTP side beside `auth.jwks_url`, when that ends with `/.well-known/jwks.json`, else at `auth.issuer`.
 - Deleted is only whom ward says it does not have. Whoever it gives no clear answer about is left alone, a disabled user is still there, and an ID that ward does not make is skipped. When ward knows nobody of the app, or 20 answers are unclear, nothing is deleted.
+- When the newest of bell's users are missing at ward, it lists them and stops, unless their IDs are named: that is what a ward looks like that was restored from a backup, and whoever registered after it is not deleted. **Do not use `-yes` after such a restore**, nor with an address that is not production's ward, before you compared the lines, which say when each ID was made.
 - An ID of which bell has no record is skipped, and not marked as deleted.
 
-It ends with 0 when all was listed or deleted, 1 when somebody was left unsettled or it stopped, and 2 for a mistake in the arguments or the configuration. Unlike the event it does not know the user's addresses: notifications to a bare email address or number stay for `retention.notifications`.
+It ends with 0 when all was listed or deleted, 1 when somebody was left unsettled or it stopped, and 2 for a mistake in the arguments or the configuration. Unlike the event it does not know the user's addresses, so notifications to a bare email address or number stay for `retention.notifications`. To delete these, too, name the one ID with `-email` or `-phone`, also when that user was handled before: they go up to now, so do so only when nobody else has the address since.
 
 ## Events
 
@@ -490,7 +494,7 @@ Every setting is in [deploy/bell.toml](deploy/bell.toml) and can be set with a `
 | `auth` | ward's `issuer`, `jwks_url`, and quay's `gateway_secrets` |
 | `console` | The API of [the console](#the-console), off until `app` names its ward app: `admin_roles`, `viewer_roles`, `cors_origins` |
 | `till` | Notices of till's events: `enabled`, till's `stream` and `subject_prefix`, the consumer `group`, `events`, `concurrency` |
-| `coffer` | [Notices of coffer's approvals](#approval-notices-from-coffer): `enabled`, coffer's `stream` and `subject_prefix`, the consumer `group`, `concurrency` |
+| `coffer` | [Notices of coffer's approvals](#approval-notices-from-coffer): `enabled`, coffer's `stream` and `subject_prefix`, the consumer `group`, `concurrency`, `check_every` |
 | `ward` | ward's gRPC `address` (`host:port`, or `disc:///ward` with `discovery`), its `timeout`, `texts` for its `sms.url`, and `events` and `webhook` for [the users it deletes](#when-ward-deletes-a-user) |
 | `templates`, `limits` | As above |
 | `database`, `nats`, `events` | Storage and events |

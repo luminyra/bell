@@ -36,7 +36,7 @@ func run(ctx context.Context, args []string, stdout io.Writer, lookup func(strin
 		return check(args[1:], stdout, lookup)
 	case "user":
 		if len(args) < 2 || args[1] != "delete" {
-			return srv.UsageError(errors.New("usage: bell user delete APP [ID...] [-yes] [-config bell.toml]"))
+			return srv.UsageError(errors.New("usage: bell user delete APP [ID... [-email ADDRESS] [-phone NUMBER]] [-yes] [-config bell.toml]"))
 		}
 		return bell.DeleteUsers(ctx, args[2:], bell.Options{Version: srv.Version(), Lookup: lookup}, stdout)
 	case "version":

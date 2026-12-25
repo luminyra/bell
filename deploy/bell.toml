@@ -162,6 +162,9 @@ enabled = false
 stream = "COFFER_EVENTS"
 subject_prefix = "coffer.events"
 group = "bell"
+# How often requests whose time is over, and those of people who may no longer
+# decide, are closed in the inboxes.
+check_every = "1m"
 
 # How SMS delivery reports are polled:
 #   [reports]

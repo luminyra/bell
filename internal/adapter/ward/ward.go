@@ -177,6 +177,31 @@ func (c *Client) CredentialAdmins(ctx context.Context, app, organization string)
 	}
 }
 
+// ManagesCredentials reports whether user is one of those whom
+// CredentialAdmins returns, or true for an app without a secret key, for
+// which ward cannot be asked.
+func (c *Client) ManagesCredentials(ctx context.Context, app, organization, user string) (bool, error) {
+	if c.api == nil || !c.keyed[app] {
+		return true, nil
+	}
+	a, err := c.api.App(app)
+	if err != nil {
+		return false, err
+	}
+	ctx, cancel := c.bound(ctx)
+	defer cancel()
+	access, err := a.Access.GetAccess(ctx, &accessv1.GetAccessRequest{UserId: user})
+	if status.Code(err) == codes.NotFound {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return !slices.Contains(access.GetRoles(), roleAgent) && slices.ContainsFunc(access.GetOrganizations(), func(m *accessv1.Membership) bool {
+		return m.GetOrganization().GetOrganizationId() == organization && slices.Contains(m.GetRoles(), roleCredentialAdmin)
+	}), nil
+}
+
 func (c *Client) members(ctx context.Context, a *wardsdk.App, organization, token string) (*accessv1.ListMembersResponse, error) {
 	ctx, cancel := c.bound(ctx)
 	defer cancel()

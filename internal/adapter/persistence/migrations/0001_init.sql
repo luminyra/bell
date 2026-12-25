@@ -26,7 +26,9 @@ CREATE TABLE notifications (
 	-- What it asks for, when that is settled at some time, and when that round
 	-- of asking began.
 	thread          TEXT        NOT NULL DEFAULT '',
-	thread_at       TIMESTAMPTZ NULL
+	thread_at       TIMESTAMPTZ NULL,
+	-- Whose credential managers alone may see it; empty for no such limit.
+	organization_id TEXT        NOT NULL DEFAULT ''
 );
 
 CREATE UNIQUE INDEX notifications_idempotency ON notifications (app_id, idempotency_key) WHERE idempotency_key IS NOT NULL;
@@ -38,6 +40,8 @@ CREATE INDEX notifications_user ON notifications (user_id) WHERE user_id <> '';
 CREATE INDEX notifications_email ON notifications (lower(email)) WHERE email <> '';
 CREATE INDEX notifications_phone ON notifications (phone) WHERE phone <> '';
 CREATE INDEX notifications_thread ON notifications (app_id, thread) WHERE thread <> '';
+-- Those that wait for a decision, of people who may stop being allowed to.
+CREATE INDEX notifications_restricted ON notifications (expires_at) WHERE organization_id <> '';
 
 -- Up to when each thread was closed: a notification of an earlier round that
 -- comes late is not sent. Kept as long as notifications are.
@@ -108,6 +112,9 @@ CREATE INDEX inbox_items_user ON inbox_items (app_id, user_id, created_at DESC, 
 CREATE INDEX inbox_items_unread ON inbox_items (app_id, user_id, created_at) WHERE read_at IS NULL;
 
 CREATE INDEX inbox_items_read ON inbox_items (read_at) WHERE read_at IS NOT NULL;
+
+-- What still asks for something, by when it stops.
+CREATE INDEX inbox_items_open ON inbox_items (expires_at) WHERE expires_at IS NOT NULL AND closed_at IS NULL;
 
 -- Users' preferences. opt_outs is a JSON array of {category, channel}.
 CREATE TABLE preferences (

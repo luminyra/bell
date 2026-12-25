@@ -25,11 +25,23 @@ import (
 // DeleteUsers looks for the users and machines of an app whom ward deleted
 // without bell hearing of it, and with -yes deletes what bell keeps of them,
 // as the event would have. args are what follows "bell user delete":
-// APP [ID...] [-yes] and the flags of the configuration.
+// APP [ID...] [-yes] and the flags of the configuration, and with one ID also
+// -email and -phone, the addresses that were that user's.
 func DeleteUsers(ctx context.Context, args []string, o Options, stdout io.Writer) (err error) {
 	app, ids, yes, flags, err := leavers.Args(args)
 	if err != nil {
 		return srv.UsageError(fmt.Errorf("bell user delete: %w", err))
+	}
+	email, flags, err := cutFlag(flags, "email")
+	if err != nil {
+		return srv.UsageError(err)
+	}
+	phone, flags, err := cutFlag(flags, "phone")
+	if err != nil {
+		return srv.UsageError(err)
+	}
+	if email+phone != "" && len(ids) != 1 {
+		return srv.UsageError(errors.New("bell user delete: name one ID with -email or -phone, that of the user whose address it was"))
 	}
 	out := o.Log
 	if out == nil {
@@ -77,19 +89,22 @@ func DeleteUsers(ctx context.Context, args []string, o Options, stdout io.Writer
 		client = place.identity.HTTPClient("ward")
 	}
 
+	user := func(id string) notifications.DeletedUser {
+		return notifications.DeletedUser{App: app, ID: id, Email: email, Phone: phone, Time: time.Now()}
+	}
 	err = leavers.Sweep{
 		Ward: cfg.Auth.ward(), App: app, Key: key, Client: client,
 		IDs: ids, Yes: yes, Out: stdout,
 		Known: func(ctx context.Context) ([]string, error) { return store.Users(ctx, app) },
 		Describe: func(ctx context.Context, id string) (string, error) {
-			kept, err := store.Kept(ctx, app, id)
+			kept, err := store.Kept(ctx, user(id))
 			if err == nil && kept == (notifications.Erased{}) {
 				err = leavers.ErrUnknown
 			}
 			return words(kept), err
 		},
 		Delete: func(ctx context.Context, id string) (string, error) {
-			erased, err := service.EraseUser(ctx, notifications.DeletedUser{App: app, ID: id, Time: time.Now()})
+			erased, err := service.EraseUser(ctx, user(id))
 			return words(erased), err
 		},
 	}.Run(ctx)
@@ -97,6 +112,28 @@ func DeleteUsers(ctx context.Context, args []string, o Options, stdout io.Writer
 		return srv.UsageError(err)
 	}
 	return err
+}
+
+// cutFlag takes the flag name and its value out of args. The flags of the
+// configuration are not parsed here, so that theirs may still be wrong.
+func cutFlag(args []string, name string) (value string, rest []string, err error) {
+	for i := 0; i < len(args); i++ {
+		flag, v, inline := strings.Cut(args[i], "=")
+		if flag != "-"+name && flag != "--"+name {
+			rest = append(rest, args[i])
+			continue
+		}
+		if !inline {
+			if i++; i < len(args) {
+				v = args[i]
+			}
+		}
+		if v == "" || strings.HasPrefix(v, "-") {
+			return "", nil, fmt.Errorf("bell user delete: -%s needs a value", name)
+		}
+		value = v
+	}
+	return value, rest, nil
 }
 
 const wellKnownKeys = "/.well-known/jwks.json"

@@ -23,7 +23,7 @@ export interface Way {
 // What ward, till and coffer report to bell themselves, each with a template of
 // its own; those of coffer.todo reword the inbox items of a request once it is
 // settled. The rest an app's backend asks for.
-export const events = ["till.payment.receipt", "till.refund.succeeded", "till.invoice.payment_failed", "till.subscription.trial_ending", "till.subscription.canceled", "coffer.approval.requested", "coffer.approval.approved", "coffer.approval.denied", "coffer.approval.expired", "coffer.approval.unused", "coffer.todo.approved", "coffer.todo.denied", "coffer.todo.expired", "coffer.todo.superseded", "ward.sms.code", "ward.sms.notice"] as const;
+export const events = ["till.payment.receipt", "till.refund.succeeded", "till.invoice.payment_failed", "till.subscription.trial_ending", "till.subscription.canceled", "coffer.approval.requested", "coffer.approval.approved", "coffer.approval.denied", "coffer.approval.expired", "coffer.approval.unused", "coffer.todo.approved", "coffer.todo.denied", "coffer.todo.expired", "coffer.todo.superseded", "coffer.todo.canceled", "coffer.todo.withdrawn", "ward.sms.code", "ward.sms.notice"] as const;
 export type BuiltIn = (typeof events)[number];
 export const isBuiltIn = (name: string): name is BuiltIn => (events as readonly string[]).includes(name);
 
