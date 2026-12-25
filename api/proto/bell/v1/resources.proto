@@ -57,12 +57,12 @@ message Recipient {
   // place of the one that ward has of a user who signed in with that
   // account.
   string wechat_openid = 7;
-  // The name of a WeCom group robot in the app's configuration, for a
+  // The name of a WeCom group robot that the app has set up, for a
   // message to its group.
   string wecom_group = 8;
-  // The name of a DingTalk group robot in the app's configuration.
+  // The name of a DingTalk group robot that the app has set up.
   string dingtalk_group = 9;
-  // The name of a Feishu or Lark group robot in the app's configuration.
+  // The name of a Feishu or Lark group robot that the app has set up.
   string feishu_group = 10;
 }
 
@@ -118,8 +118,8 @@ message Notification {
   // One per channel, in the order they were planned, fallbacks last.
   repeated Delivery deliveries = 11;
   // The published version of the app's template in the database that words
-  // it, chosen when it was accepted. 0 is the template of bell's
-  // configuration.
+  // it, chosen when it was accepted. 0 is the template that comes with
+  // bell.
   int32 template_version = 12;
 }
 
@@ -209,7 +209,7 @@ message OptOut {
 
 // Template is a template that an app keeps in bell's database, with its
 // draft. While a version of it is live, it takes the place of the template
-// of the same name in bell's configuration, texts included, for that app.
+// of the same name that comes with bell, texts included, for that app.
 message Template {
   string name = 1;
   // The draft. It words nothing until it is published.
@@ -217,7 +217,7 @@ message Template {
   // Counts the changes of the draft, from 1.
   int64 revision = 3;
   // The published version that words notifications from now on; 0 is none,
-  // which leaves them to the template of bell's configuration.
+  // which leaves them to the template that comes with bell.
   int32 live_version = 4;
   // The last version published; 0 is none yet.
   int32 latest_version = 5;
@@ -238,14 +238,14 @@ message TemplateVersion {
   // Whether it words notifications from now on.
   bool live = 5;
   google.protobuf.Timestamp create_time = 6;
-  // What does not fit bell's configuration, when that has changed since.
+  // What does not fit the app's settings, when they have changed since.
   // Empty in a list.
   repeated string problems = 7;
 }
 
 // TemplateContent is what a template says and where it goes.
 message TemplateContent {
-  // The category for users' opt-outs, one of bell's configuration.
+  // The category for users' opt-outs, a built-in one or one of the app's.
   string category = 1;
   // The channels it goes to unless Send names others.
   repeated Channel channels = 2;

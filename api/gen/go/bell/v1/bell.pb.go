@@ -27,7 +27,7 @@ const (
 type SendRequest struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	Recipient *Recipient             `protobuf:"bytes,1,opt,name=recipient,proto3" json:"recipient,omitempty"`
-	// The name of a template in bell's configuration, or of one of the app's
+	// The name of a template that comes with bell, or of one of the app's
 	// in the database with a live version, which comes first.
 	Template string `protobuf:"bytes,2,opt,name=template,proto3" json:"template,omitempty"`
 	// The values of the template's placeholders.
@@ -601,7 +601,7 @@ func (x *UpdatePreferencesRequest) GetPreferences() *Preferences {
 type CreateTemplateRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 1 to 100 lower-case letters, digits, dots, hyphens and underscores, such
-	// as order.shipped. The name of a template of bell's configuration, or a
+	// as order.shipped. The name of a template that comes with bell, or a
 	// built-in one, takes its place once published.
 	Name          string           `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	Content       *TemplateContent `protobuf:"bytes,2,opt,name=content,proto3" json:"content,omitempty"`

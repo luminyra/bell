@@ -20,26 +20,42 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	AdminService_GetOperator_FullMethodName             = "/bell.admin.v1.AdminService/GetOperator"
-	AdminService_ListApps_FullMethodName                = "/bell.admin.v1.AdminService/ListApps"
-	AdminService_ListChannels_FullMethodName            = "/bell.admin.v1.AdminService/ListChannels"
-	AdminService_GetOverview_FullMethodName             = "/bell.admin.v1.AdminService/GetOverview"
-	AdminService_SearchNotifications_FullMethodName     = "/bell.admin.v1.AdminService/SearchNotifications"
-	AdminService_GetNotification_FullMethodName         = "/bell.admin.v1.AdminService/GetNotification"
-	AdminService_ResendDelivery_FullMethodName          = "/bell.admin.v1.AdminService/ResendDelivery"
-	AdminService_ListConfiguredTemplates_FullMethodName = "/bell.admin.v1.AdminService/ListConfiguredTemplates"
-	AdminService_ListTemplates_FullMethodName           = "/bell.admin.v1.AdminService/ListTemplates"
-	AdminService_GetTemplate_FullMethodName             = "/bell.admin.v1.AdminService/GetTemplate"
-	AdminService_CreateTemplate_FullMethodName          = "/bell.admin.v1.AdminService/CreateTemplate"
-	AdminService_UpdateTemplate_FullMethodName          = "/bell.admin.v1.AdminService/UpdateTemplate"
-	AdminService_PreviewTemplate_FullMethodName         = "/bell.admin.v1.AdminService/PreviewTemplate"
-	AdminService_PublishTemplate_FullMethodName         = "/bell.admin.v1.AdminService/PublishTemplate"
-	AdminService_RollbackTemplate_FullMethodName        = "/bell.admin.v1.AdminService/RollbackTemplate"
-	AdminService_ListTemplateVersions_FullMethodName    = "/bell.admin.v1.AdminService/ListTemplateVersions"
-	AdminService_GetTemplateVersion_FullMethodName      = "/bell.admin.v1.AdminService/GetTemplateVersion"
-	AdminService_SendTest_FullMethodName                = "/bell.admin.v1.AdminService/SendTest"
-	AdminService_GetPreferences_FullMethodName          = "/bell.admin.v1.AdminService/GetPreferences"
-	AdminService_ListAuditEvents_FullMethodName         = "/bell.admin.v1.AdminService/ListAuditEvents"
+	AdminService_GetOperator_FullMethodName          = "/bell.admin.v1.AdminService/GetOperator"
+	AdminService_ListApps_FullMethodName             = "/bell.admin.v1.AdminService/ListApps"
+	AdminService_GetApp_FullMethodName               = "/bell.admin.v1.AdminService/GetApp"
+	AdminService_CreateApp_FullMethodName            = "/bell.admin.v1.AdminService/CreateApp"
+	AdminService_UpdateApp_FullMethodName            = "/bell.admin.v1.AdminService/UpdateApp"
+	AdminService_SetWardKey_FullMethodName           = "/bell.admin.v1.AdminService/SetWardKey"
+	AdminService_DeleteApp_FullMethodName            = "/bell.admin.v1.AdminService/DeleteApp"
+	AdminService_ListAppKeys_FullMethodName          = "/bell.admin.v1.AdminService/ListAppKeys"
+	AdminService_CreateAppKey_FullMethodName         = "/bell.admin.v1.AdminService/CreateAppKey"
+	AdminService_RevokeAppKey_FullMethodName         = "/bell.admin.v1.AdminService/RevokeAppKey"
+	AdminService_ListChannels_FullMethodName         = "/bell.admin.v1.AdminService/ListChannels"
+	AdminService_GetChannel_FullMethodName           = "/bell.admin.v1.AdminService/GetChannel"
+	AdminService_SaveChannel_FullMethodName          = "/bell.admin.v1.AdminService/SaveChannel"
+	AdminService_EnableChannel_FullMethodName        = "/bell.admin.v1.AdminService/EnableChannel"
+	AdminService_DisableChannel_FullMethodName       = "/bell.admin.v1.AdminService/DisableChannel"
+	AdminService_RollbackChannel_FullMethodName      = "/bell.admin.v1.AdminService/RollbackChannel"
+	AdminService_DeleteChannel_FullMethodName        = "/bell.admin.v1.AdminService/DeleteChannel"
+	AdminService_ListChannelVersions_FullMethodName  = "/bell.admin.v1.AdminService/ListChannelVersions"
+	AdminService_TestChannel_FullMethodName          = "/bell.admin.v1.AdminService/TestChannel"
+	AdminService_GetOverview_FullMethodName          = "/bell.admin.v1.AdminService/GetOverview"
+	AdminService_SearchNotifications_FullMethodName  = "/bell.admin.v1.AdminService/SearchNotifications"
+	AdminService_GetNotification_FullMethodName      = "/bell.admin.v1.AdminService/GetNotification"
+	AdminService_ResendDelivery_FullMethodName       = "/bell.admin.v1.AdminService/ResendDelivery"
+	AdminService_ListBuiltinTemplates_FullMethodName = "/bell.admin.v1.AdminService/ListBuiltinTemplates"
+	AdminService_ListTemplates_FullMethodName        = "/bell.admin.v1.AdminService/ListTemplates"
+	AdminService_GetTemplate_FullMethodName          = "/bell.admin.v1.AdminService/GetTemplate"
+	AdminService_CreateTemplate_FullMethodName       = "/bell.admin.v1.AdminService/CreateTemplate"
+	AdminService_UpdateTemplate_FullMethodName       = "/bell.admin.v1.AdminService/UpdateTemplate"
+	AdminService_PreviewTemplate_FullMethodName      = "/bell.admin.v1.AdminService/PreviewTemplate"
+	AdminService_PublishTemplate_FullMethodName      = "/bell.admin.v1.AdminService/PublishTemplate"
+	AdminService_RollbackTemplate_FullMethodName     = "/bell.admin.v1.AdminService/RollbackTemplate"
+	AdminService_ListTemplateVersions_FullMethodName = "/bell.admin.v1.AdminService/ListTemplateVersions"
+	AdminService_GetTemplateVersion_FullMethodName   = "/bell.admin.v1.AdminService/GetTemplateVersion"
+	AdminService_SendTest_FullMethodName             = "/bell.admin.v1.AdminService/SendTest"
+	AdminService_GetPreferences_FullMethodName       = "/bell.admin.v1.AdminService/GetPreferences"
+	AdminService_ListAuditEvents_FullMethodName      = "/bell.admin.v1.AdminService/ListAuditEvents"
 )
 
 // AdminServiceClient is the client API for AdminService service.
@@ -56,11 +72,56 @@ const (
 type AdminServiceClient interface {
 	// GetOperator returns who is calling and what they may do.
 	GetOperator(ctx context.Context, in *GetOperatorRequest, opts ...grpc.CallOption) (*Operator, error)
-	// ListApps lists the apps of bell's configuration, all of them.
+	// ListApps lists the apps that bell serves, those turned off among them.
 	ListApps(ctx context.Context, in *ListAppsRequest, opts ...grpc.CallOption) (*ListAppsResponse, error)
+	// GetApp returns an app with its settings.
+	GetApp(ctx context.Context, in *GetAppRequest, opts ...grpc.CallOption) (*AppSettings, error)
+	// CreateApp adds an app of ward to those that bell serves, with nothing but
+	// its inbox set up.
+	CreateApp(ctx context.Context, in *CreateAppRequest, opts ...grpc.CallOption) (*AppSettings, error)
+	// UpdateApp replaces the settings of an app, of the revision that was read.
+	UpdateApp(ctx context.Context, in *UpdateAppRequest, opts ...grpc.CallOption) (*AppSettings, error)
+	// SetWardKey sets the secret key with which bell asks ward about the app's
+	// users, or removes it. ward is asked first whether the key is the app's.
+	SetWardKey(ctx context.Context, in *SetWardKeyRequest, opts ...grpc.CallOption) (*AppSettings, error)
+	// DeleteApp deletes an app that has never been used, with its keys, channels
+	// and templates. One that has can be turned off.
+	DeleteApp(ctx context.Context, in *DeleteAppRequest, opts ...grpc.CallOption) (*DeleteAppResponse, error)
+	// ListAppKeys lists the keys of an app's backends, without the keys
+	// themselves.
+	ListAppKeys(ctx context.Context, in *ListAppKeysRequest, opts ...grpc.CallOption) (*ListAppKeysResponse, error)
+	// CreateAppKey makes a key for the app's backends. The answer has the key,
+	// which is shown this once.
+	CreateAppKey(ctx context.Context, in *CreateAppKeyRequest, opts ...grpc.CallOption) (*CreateAppKeyResponse, error)
+	// RevokeAppKey deletes a key, which stops working within about a second.
+	RevokeAppKey(ctx context.Context, in *RevokeAppKeyRequest, opts ...grpc.CallOption) (*RevokeAppKeyResponse, error)
 	// ListChannels lists how each channel of an app is set up, without
 	// secrets, and how it did lately.
 	ListChannels(ctx context.Context, in *ListChannelsRequest, opts ...grpc.CallOption) (*ListChannelsResponse, error)
+	// GetChannel returns the settings of a channel that an app has set up. Of
+	// its secrets it tells only which there are, and how they end.
+	GetChannel(ctx context.Context, in *GetChannelRequest, opts ...grpc.CallOption) (*ChannelSettings, error)
+	// SaveChannel sets up a channel, or replaces its settings with a new
+	// version, which is in use within about a second. The settings are checked
+	// first. Addresses in internal networks are refused.
+	SaveChannel(ctx context.Context, in *SaveChannelRequest, opts ...grpc.CallOption) (*ChannelSettings, error)
+	// EnableChannel turns a channel on again.
+	EnableChannel(ctx context.Context, in *EnableChannelRequest, opts ...grpc.CallOption) (*ChannelSettings, error)
+	// DisableChannel turns a channel off. Its settings stay. What waits to be
+	// sent on it is skipped.
+	DisableChannel(ctx context.Context, in *DisableChannelRequest, opts ...grpc.CallOption) (*ChannelSettings, error)
+	// RollbackChannel makes an earlier version of a channel's settings live
+	// again, with the secrets that it had.
+	RollbackChannel(ctx context.Context, in *RollbackChannelRequest, opts ...grpc.CallOption) (*ChannelSettings, error)
+	// DeleteChannel deletes a channel with every version of its settings.
+	DeleteChannel(ctx context.Context, in *DeleteChannelRequest, opts ...grpc.CallOption) (*DeleteChannelResponse, error)
+	// ListChannelVersions lists the last versions of a channel's settings, the
+	// newest first.
+	ListChannelVersions(ctx context.Context, in *ListChannelVersionsRequest, opts ...grpc.CallOption) (*ListChannelVersionsResponse, error)
+	// TestChannel sends one message through the live settings of a channel, also
+	// while it is turned off, and answers with what the provider said. A
+	// request_id is sent at most once: calling again returns the first outcome.
+	TestChannel(ctx context.Context, in *TestChannelRequest, opts ...grpc.CallOption) (*SendTestResponse, error)
 	// GetOverview counts the deliveries of the last hours by channel and state.
 	GetOverview(ctx context.Context, in *GetOverviewRequest, opts ...grpc.CallOption) (*Overview, error)
 	// SearchNotifications lists notifications, the newest first. It is a POST
@@ -72,10 +133,9 @@ type AdminServiceClient interface {
 	// and their preferences are now. A delivery is resent once: calling again
 	// returns the same new delivery, which can be resent in turn if it fails.
 	ResendDelivery(ctx context.Context, in *ResendDeliveryRequest, opts ...grpc.CallOption) (*ResendDeliveryResponse, error)
-	// ListConfiguredTemplates lists the templates of bell's configuration and
-	// the built-in ones, with their texts. They serve every app that has no
-	// live template of the same name in the database.
-	ListConfiguredTemplates(ctx context.Context, in *ListConfiguredTemplatesRequest, opts ...grpc.CallOption) (*ListConfiguredTemplatesResponse, error)
+	// ListBuiltinTemplates lists the templates that come with bell, with their
+	// texts. They serve every app that has no live template of the same name.
+	ListBuiltinTemplates(ctx context.Context, in *ListBuiltinTemplatesRequest, opts ...grpc.CallOption) (*ListBuiltinTemplatesResponse, error)
 	// ListTemplates lists an app's templates in the database by name.
 	ListTemplates(ctx context.Context, in *ListTemplatesRequest, opts ...grpc.CallOption) (*ListTemplatesResponse, error)
 	// GetTemplate returns a template with its draft.
@@ -136,10 +196,170 @@ func (c *adminServiceClient) ListApps(ctx context.Context, in *ListAppsRequest, 
 	return out, nil
 }
 
+func (c *adminServiceClient) GetApp(ctx context.Context, in *GetAppRequest, opts ...grpc.CallOption) (*AppSettings, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AppSettings)
+	err := c.cc.Invoke(ctx, AdminService_GetApp_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *adminServiceClient) CreateApp(ctx context.Context, in *CreateAppRequest, opts ...grpc.CallOption) (*AppSettings, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AppSettings)
+	err := c.cc.Invoke(ctx, AdminService_CreateApp_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *adminServiceClient) UpdateApp(ctx context.Context, in *UpdateAppRequest, opts ...grpc.CallOption) (*AppSettings, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AppSettings)
+	err := c.cc.Invoke(ctx, AdminService_UpdateApp_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *adminServiceClient) SetWardKey(ctx context.Context, in *SetWardKeyRequest, opts ...grpc.CallOption) (*AppSettings, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(AppSettings)
+	err := c.cc.Invoke(ctx, AdminService_SetWardKey_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *adminServiceClient) DeleteApp(ctx context.Context, in *DeleteAppRequest, opts ...grpc.CallOption) (*DeleteAppResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteAppResponse)
+	err := c.cc.Invoke(ctx, AdminService_DeleteApp_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *adminServiceClient) ListAppKeys(ctx context.Context, in *ListAppKeysRequest, opts ...grpc.CallOption) (*ListAppKeysResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListAppKeysResponse)
+	err := c.cc.Invoke(ctx, AdminService_ListAppKeys_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *adminServiceClient) CreateAppKey(ctx context.Context, in *CreateAppKeyRequest, opts ...grpc.CallOption) (*CreateAppKeyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CreateAppKeyResponse)
+	err := c.cc.Invoke(ctx, AdminService_CreateAppKey_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *adminServiceClient) RevokeAppKey(ctx context.Context, in *RevokeAppKeyRequest, opts ...grpc.CallOption) (*RevokeAppKeyResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(RevokeAppKeyResponse)
+	err := c.cc.Invoke(ctx, AdminService_RevokeAppKey_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *adminServiceClient) ListChannels(ctx context.Context, in *ListChannelsRequest, opts ...grpc.CallOption) (*ListChannelsResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListChannelsResponse)
 	err := c.cc.Invoke(ctx, AdminService_ListChannels_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *adminServiceClient) GetChannel(ctx context.Context, in *GetChannelRequest, opts ...grpc.CallOption) (*ChannelSettings, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ChannelSettings)
+	err := c.cc.Invoke(ctx, AdminService_GetChannel_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *adminServiceClient) SaveChannel(ctx context.Context, in *SaveChannelRequest, opts ...grpc.CallOption) (*ChannelSettings, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ChannelSettings)
+	err := c.cc.Invoke(ctx, AdminService_SaveChannel_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *adminServiceClient) EnableChannel(ctx context.Context, in *EnableChannelRequest, opts ...grpc.CallOption) (*ChannelSettings, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ChannelSettings)
+	err := c.cc.Invoke(ctx, AdminService_EnableChannel_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *adminServiceClient) DisableChannel(ctx context.Context, in *DisableChannelRequest, opts ...grpc.CallOption) (*ChannelSettings, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ChannelSettings)
+	err := c.cc.Invoke(ctx, AdminService_DisableChannel_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *adminServiceClient) RollbackChannel(ctx context.Context, in *RollbackChannelRequest, opts ...grpc.CallOption) (*ChannelSettings, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ChannelSettings)
+	err := c.cc.Invoke(ctx, AdminService_RollbackChannel_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *adminServiceClient) DeleteChannel(ctx context.Context, in *DeleteChannelRequest, opts ...grpc.CallOption) (*DeleteChannelResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DeleteChannelResponse)
+	err := c.cc.Invoke(ctx, AdminService_DeleteChannel_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *adminServiceClient) ListChannelVersions(ctx context.Context, in *ListChannelVersionsRequest, opts ...grpc.CallOption) (*ListChannelVersionsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListChannelVersionsResponse)
+	err := c.cc.Invoke(ctx, AdminService_ListChannelVersions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *adminServiceClient) TestChannel(ctx context.Context, in *TestChannelRequest, opts ...grpc.CallOption) (*SendTestResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SendTestResponse)
+	err := c.cc.Invoke(ctx, AdminService_TestChannel_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -186,10 +406,10 @@ func (c *adminServiceClient) ResendDelivery(ctx context.Context, in *ResendDeliv
 	return out, nil
 }
 
-func (c *adminServiceClient) ListConfiguredTemplates(ctx context.Context, in *ListConfiguredTemplatesRequest, opts ...grpc.CallOption) (*ListConfiguredTemplatesResponse, error) {
+func (c *adminServiceClient) ListBuiltinTemplates(ctx context.Context, in *ListBuiltinTemplatesRequest, opts ...grpc.CallOption) (*ListBuiltinTemplatesResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
-	out := new(ListConfiguredTemplatesResponse)
-	err := c.cc.Invoke(ctx, AdminService_ListConfiguredTemplates_FullMethodName, in, out, cOpts...)
+	out := new(ListBuiltinTemplatesResponse)
+	err := c.cc.Invoke(ctx, AdminService_ListBuiltinTemplates_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -330,11 +550,56 @@ func (c *adminServiceClient) ListAuditEvents(ctx context.Context, in *ListAuditE
 type AdminServiceServer interface {
 	// GetOperator returns who is calling and what they may do.
 	GetOperator(context.Context, *GetOperatorRequest) (*Operator, error)
-	// ListApps lists the apps of bell's configuration, all of them.
+	// ListApps lists the apps that bell serves, those turned off among them.
 	ListApps(context.Context, *ListAppsRequest) (*ListAppsResponse, error)
+	// GetApp returns an app with its settings.
+	GetApp(context.Context, *GetAppRequest) (*AppSettings, error)
+	// CreateApp adds an app of ward to those that bell serves, with nothing but
+	// its inbox set up.
+	CreateApp(context.Context, *CreateAppRequest) (*AppSettings, error)
+	// UpdateApp replaces the settings of an app, of the revision that was read.
+	UpdateApp(context.Context, *UpdateAppRequest) (*AppSettings, error)
+	// SetWardKey sets the secret key with which bell asks ward about the app's
+	// users, or removes it. ward is asked first whether the key is the app's.
+	SetWardKey(context.Context, *SetWardKeyRequest) (*AppSettings, error)
+	// DeleteApp deletes an app that has never been used, with its keys, channels
+	// and templates. One that has can be turned off.
+	DeleteApp(context.Context, *DeleteAppRequest) (*DeleteAppResponse, error)
+	// ListAppKeys lists the keys of an app's backends, without the keys
+	// themselves.
+	ListAppKeys(context.Context, *ListAppKeysRequest) (*ListAppKeysResponse, error)
+	// CreateAppKey makes a key for the app's backends. The answer has the key,
+	// which is shown this once.
+	CreateAppKey(context.Context, *CreateAppKeyRequest) (*CreateAppKeyResponse, error)
+	// RevokeAppKey deletes a key, which stops working within about a second.
+	RevokeAppKey(context.Context, *RevokeAppKeyRequest) (*RevokeAppKeyResponse, error)
 	// ListChannels lists how each channel of an app is set up, without
 	// secrets, and how it did lately.
 	ListChannels(context.Context, *ListChannelsRequest) (*ListChannelsResponse, error)
+	// GetChannel returns the settings of a channel that an app has set up. Of
+	// its secrets it tells only which there are, and how they end.
+	GetChannel(context.Context, *GetChannelRequest) (*ChannelSettings, error)
+	// SaveChannel sets up a channel, or replaces its settings with a new
+	// version, which is in use within about a second. The settings are checked
+	// first. Addresses in internal networks are refused.
+	SaveChannel(context.Context, *SaveChannelRequest) (*ChannelSettings, error)
+	// EnableChannel turns a channel on again.
+	EnableChannel(context.Context, *EnableChannelRequest) (*ChannelSettings, error)
+	// DisableChannel turns a channel off. Its settings stay. What waits to be
+	// sent on it is skipped.
+	DisableChannel(context.Context, *DisableChannelRequest) (*ChannelSettings, error)
+	// RollbackChannel makes an earlier version of a channel's settings live
+	// again, with the secrets that it had.
+	RollbackChannel(context.Context, *RollbackChannelRequest) (*ChannelSettings, error)
+	// DeleteChannel deletes a channel with every version of its settings.
+	DeleteChannel(context.Context, *DeleteChannelRequest) (*DeleteChannelResponse, error)
+	// ListChannelVersions lists the last versions of a channel's settings, the
+	// newest first.
+	ListChannelVersions(context.Context, *ListChannelVersionsRequest) (*ListChannelVersionsResponse, error)
+	// TestChannel sends one message through the live settings of a channel, also
+	// while it is turned off, and answers with what the provider said. A
+	// request_id is sent at most once: calling again returns the first outcome.
+	TestChannel(context.Context, *TestChannelRequest) (*SendTestResponse, error)
 	// GetOverview counts the deliveries of the last hours by channel and state.
 	GetOverview(context.Context, *GetOverviewRequest) (*Overview, error)
 	// SearchNotifications lists notifications, the newest first. It is a POST
@@ -346,10 +611,9 @@ type AdminServiceServer interface {
 	// and their preferences are now. A delivery is resent once: calling again
 	// returns the same new delivery, which can be resent in turn if it fails.
 	ResendDelivery(context.Context, *ResendDeliveryRequest) (*ResendDeliveryResponse, error)
-	// ListConfiguredTemplates lists the templates of bell's configuration and
-	// the built-in ones, with their texts. They serve every app that has no
-	// live template of the same name in the database.
-	ListConfiguredTemplates(context.Context, *ListConfiguredTemplatesRequest) (*ListConfiguredTemplatesResponse, error)
+	// ListBuiltinTemplates lists the templates that come with bell, with their
+	// texts. They serve every app that has no live template of the same name.
+	ListBuiltinTemplates(context.Context, *ListBuiltinTemplatesRequest) (*ListBuiltinTemplatesResponse, error)
 	// ListTemplates lists an app's templates in the database by name.
 	ListTemplates(context.Context, *ListTemplatesRequest) (*ListTemplatesResponse, error)
 	// GetTemplate returns a template with its draft.
@@ -396,8 +660,56 @@ func (UnimplementedAdminServiceServer) GetOperator(context.Context, *GetOperator
 func (UnimplementedAdminServiceServer) ListApps(context.Context, *ListAppsRequest) (*ListAppsResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ListApps not implemented")
 }
+func (UnimplementedAdminServiceServer) GetApp(context.Context, *GetAppRequest) (*AppSettings, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetApp not implemented")
+}
+func (UnimplementedAdminServiceServer) CreateApp(context.Context, *CreateAppRequest) (*AppSettings, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method CreateApp not implemented")
+}
+func (UnimplementedAdminServiceServer) UpdateApp(context.Context, *UpdateAppRequest) (*AppSettings, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method UpdateApp not implemented")
+}
+func (UnimplementedAdminServiceServer) SetWardKey(context.Context, *SetWardKeyRequest) (*AppSettings, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method SetWardKey not implemented")
+}
+func (UnimplementedAdminServiceServer) DeleteApp(context.Context, *DeleteAppRequest) (*DeleteAppResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method DeleteApp not implemented")
+}
+func (UnimplementedAdminServiceServer) ListAppKeys(context.Context, *ListAppKeysRequest) (*ListAppKeysResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListAppKeys not implemented")
+}
+func (UnimplementedAdminServiceServer) CreateAppKey(context.Context, *CreateAppKeyRequest) (*CreateAppKeyResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method CreateAppKey not implemented")
+}
+func (UnimplementedAdminServiceServer) RevokeAppKey(context.Context, *RevokeAppKeyRequest) (*RevokeAppKeyResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method RevokeAppKey not implemented")
+}
 func (UnimplementedAdminServiceServer) ListChannels(context.Context, *ListChannelsRequest) (*ListChannelsResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ListChannels not implemented")
+}
+func (UnimplementedAdminServiceServer) GetChannel(context.Context, *GetChannelRequest) (*ChannelSettings, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetChannel not implemented")
+}
+func (UnimplementedAdminServiceServer) SaveChannel(context.Context, *SaveChannelRequest) (*ChannelSettings, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method SaveChannel not implemented")
+}
+func (UnimplementedAdminServiceServer) EnableChannel(context.Context, *EnableChannelRequest) (*ChannelSettings, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method EnableChannel not implemented")
+}
+func (UnimplementedAdminServiceServer) DisableChannel(context.Context, *DisableChannelRequest) (*ChannelSettings, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method DisableChannel not implemented")
+}
+func (UnimplementedAdminServiceServer) RollbackChannel(context.Context, *RollbackChannelRequest) (*ChannelSettings, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method RollbackChannel not implemented")
+}
+func (UnimplementedAdminServiceServer) DeleteChannel(context.Context, *DeleteChannelRequest) (*DeleteChannelResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method DeleteChannel not implemented")
+}
+func (UnimplementedAdminServiceServer) ListChannelVersions(context.Context, *ListChannelVersionsRequest) (*ListChannelVersionsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListChannelVersions not implemented")
+}
+func (UnimplementedAdminServiceServer) TestChannel(context.Context, *TestChannelRequest) (*SendTestResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method TestChannel not implemented")
 }
 func (UnimplementedAdminServiceServer) GetOverview(context.Context, *GetOverviewRequest) (*Overview, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetOverview not implemented")
@@ -411,8 +723,8 @@ func (UnimplementedAdminServiceServer) GetNotification(context.Context, *GetNoti
 func (UnimplementedAdminServiceServer) ResendDelivery(context.Context, *ResendDeliveryRequest) (*ResendDeliveryResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ResendDelivery not implemented")
 }
-func (UnimplementedAdminServiceServer) ListConfiguredTemplates(context.Context, *ListConfiguredTemplatesRequest) (*ListConfiguredTemplatesResponse, error) {
-	return nil, status.Errorf(codes.Unimplemented, "method ListConfiguredTemplates not implemented")
+func (UnimplementedAdminServiceServer) ListBuiltinTemplates(context.Context, *ListBuiltinTemplatesRequest) (*ListBuiltinTemplatesResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListBuiltinTemplates not implemented")
 }
 func (UnimplementedAdminServiceServer) ListTemplates(context.Context, *ListTemplatesRequest) (*ListTemplatesResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ListTemplates not implemented")
@@ -507,6 +819,150 @@ func _AdminService_ListApps_Handler(srv interface{}, ctx context.Context, dec fu
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AdminService_GetApp_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetAppRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminServiceServer).GetApp(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminService_GetApp_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminServiceServer).GetApp(ctx, req.(*GetAppRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AdminService_CreateApp_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateAppRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminServiceServer).CreateApp(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminService_CreateApp_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminServiceServer).CreateApp(ctx, req.(*CreateAppRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AdminService_UpdateApp_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateAppRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminServiceServer).UpdateApp(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminService_UpdateApp_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminServiceServer).UpdateApp(ctx, req.(*UpdateAppRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AdminService_SetWardKey_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetWardKeyRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminServiceServer).SetWardKey(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminService_SetWardKey_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminServiceServer).SetWardKey(ctx, req.(*SetWardKeyRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AdminService_DeleteApp_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteAppRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminServiceServer).DeleteApp(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminService_DeleteApp_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminServiceServer).DeleteApp(ctx, req.(*DeleteAppRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AdminService_ListAppKeys_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListAppKeysRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminServiceServer).ListAppKeys(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminService_ListAppKeys_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminServiceServer).ListAppKeys(ctx, req.(*ListAppKeysRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AdminService_CreateAppKey_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(CreateAppKeyRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminServiceServer).CreateAppKey(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminService_CreateAppKey_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminServiceServer).CreateAppKey(ctx, req.(*CreateAppKeyRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AdminService_RevokeAppKey_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RevokeAppKeyRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminServiceServer).RevokeAppKey(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminService_RevokeAppKey_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminServiceServer).RevokeAppKey(ctx, req.(*RevokeAppKeyRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _AdminService_ListChannels_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListChannelsRequest)
 	if err := dec(in); err != nil {
@@ -521,6 +977,150 @@ func _AdminService_ListChannels_Handler(srv interface{}, ctx context.Context, de
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(AdminServiceServer).ListChannels(ctx, req.(*ListChannelsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AdminService_GetChannel_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetChannelRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminServiceServer).GetChannel(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminService_GetChannel_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminServiceServer).GetChannel(ctx, req.(*GetChannelRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AdminService_SaveChannel_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SaveChannelRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminServiceServer).SaveChannel(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminService_SaveChannel_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminServiceServer).SaveChannel(ctx, req.(*SaveChannelRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AdminService_EnableChannel_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(EnableChannelRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminServiceServer).EnableChannel(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminService_EnableChannel_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminServiceServer).EnableChannel(ctx, req.(*EnableChannelRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AdminService_DisableChannel_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DisableChannelRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminServiceServer).DisableChannel(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminService_DisableChannel_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminServiceServer).DisableChannel(ctx, req.(*DisableChannelRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AdminService_RollbackChannel_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RollbackChannelRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminServiceServer).RollbackChannel(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminService_RollbackChannel_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminServiceServer).RollbackChannel(ctx, req.(*RollbackChannelRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AdminService_DeleteChannel_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DeleteChannelRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminServiceServer).DeleteChannel(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminService_DeleteChannel_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminServiceServer).DeleteChannel(ctx, req.(*DeleteChannelRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AdminService_ListChannelVersions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListChannelVersionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminServiceServer).ListChannelVersions(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminService_ListChannelVersions_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminServiceServer).ListChannelVersions(ctx, req.(*ListChannelVersionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AdminService_TestChannel_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(TestChannelRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AdminServiceServer).TestChannel(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AdminService_TestChannel_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AdminServiceServer).TestChannel(ctx, req.(*TestChannelRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -597,20 +1197,20 @@ func _AdminService_ResendDelivery_Handler(srv interface{}, ctx context.Context, 
 	return interceptor(ctx, in, info, handler)
 }
 
-func _AdminService_ListConfiguredTemplates_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
-	in := new(ListConfiguredTemplatesRequest)
+func _AdminService_ListBuiltinTemplates_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListBuiltinTemplatesRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(AdminServiceServer).ListConfiguredTemplates(ctx, in)
+		return srv.(AdminServiceServer).ListBuiltinTemplates(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: AdminService_ListConfiguredTemplates_FullMethodName,
+		FullMethod: AdminService_ListBuiltinTemplates_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(AdminServiceServer).ListConfiguredTemplates(ctx, req.(*ListConfiguredTemplatesRequest))
+		return srv.(AdminServiceServer).ListBuiltinTemplates(ctx, req.(*ListBuiltinTemplatesRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -847,8 +1447,72 @@ var AdminService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _AdminService_ListApps_Handler,
 		},
 		{
+			MethodName: "GetApp",
+			Handler:    _AdminService_GetApp_Handler,
+		},
+		{
+			MethodName: "CreateApp",
+			Handler:    _AdminService_CreateApp_Handler,
+		},
+		{
+			MethodName: "UpdateApp",
+			Handler:    _AdminService_UpdateApp_Handler,
+		},
+		{
+			MethodName: "SetWardKey",
+			Handler:    _AdminService_SetWardKey_Handler,
+		},
+		{
+			MethodName: "DeleteApp",
+			Handler:    _AdminService_DeleteApp_Handler,
+		},
+		{
+			MethodName: "ListAppKeys",
+			Handler:    _AdminService_ListAppKeys_Handler,
+		},
+		{
+			MethodName: "CreateAppKey",
+			Handler:    _AdminService_CreateAppKey_Handler,
+		},
+		{
+			MethodName: "RevokeAppKey",
+			Handler:    _AdminService_RevokeAppKey_Handler,
+		},
+		{
 			MethodName: "ListChannels",
 			Handler:    _AdminService_ListChannels_Handler,
+		},
+		{
+			MethodName: "GetChannel",
+			Handler:    _AdminService_GetChannel_Handler,
+		},
+		{
+			MethodName: "SaveChannel",
+			Handler:    _AdminService_SaveChannel_Handler,
+		},
+		{
+			MethodName: "EnableChannel",
+			Handler:    _AdminService_EnableChannel_Handler,
+		},
+		{
+			MethodName: "DisableChannel",
+			Handler:    _AdminService_DisableChannel_Handler,
+		},
+		{
+			MethodName: "RollbackChannel",
+			Handler:    _AdminService_RollbackChannel_Handler,
+		},
+		{
+			MethodName: "DeleteChannel",
+			Handler:    _AdminService_DeleteChannel_Handler,
+		},
+		{
+			MethodName: "ListChannelVersions",
+			Handler:    _AdminService_ListChannelVersions_Handler,
+		},
+		{
+			MethodName: "TestChannel",
+			Handler:    _AdminService_TestChannel_Handler,
 		},
 		{
 			MethodName: "GetOverview",
@@ -867,8 +1531,8 @@ var AdminService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _AdminService_ResendDelivery_Handler,
 		},
 		{
-			MethodName: "ListConfiguredTemplates",
-			Handler:    _AdminService_ListConfiguredTemplates_Handler,
+			MethodName: "ListBuiltinTemplates",
+			Handler:    _AdminService_ListBuiltinTemplates_Handler,
 		},
 		{
 			MethodName: "ListTemplates",

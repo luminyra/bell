@@ -28,7 +28,7 @@ const (
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
 // NotificationService is bell's API for an app's backends. Call it with
-// Authorization: Bearer <one of the app's keys in bell's configuration>.
+// Authorization: Bearer <one of the app's keys, which bell's console makes>.
 // A backend sees only its own app's notifications.
 type NotificationServiceClient interface {
 	// Send accepts a notification and returns it at once, before anything is
@@ -74,7 +74,7 @@ func (c *notificationServiceClient) GetNotification(ctx context.Context, in *Get
 // for forward compatibility.
 //
 // NotificationService is bell's API for an app's backends. Call it with
-// Authorization: Bearer <one of the app's keys in bell's configuration>.
+// Authorization: Bearer <one of the app's keys, which bell's console makes>.
 // A backend sees only its own app's notifications.
 type NotificationServiceServer interface {
 	// Send accepts a notification and returns it at once, before anything is
@@ -511,9 +511,9 @@ const (
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
 // TemplateService is bell's API for editing an app's templates in the
-// database, beside those of bell's configuration. Call it with
-// Authorization: Bearer <one of the app's admin keys in bell's
-// configuration>. A caller sees only its own app's templates.
+// database, beside those that come with bell. Call it with
+// Authorization: Bearer <one of the app's admin keys, which bell's console
+// makes>. A caller sees only its own app's templates.
 type TemplateServiceClient interface {
 	// CreateTemplate stores a new template as a draft, which need not be
 	// complete.
@@ -532,7 +532,7 @@ type TemplateServiceClient interface {
 	// Publishing a revision again makes the version it has live.
 	PublishTemplate(ctx context.Context, in *PublishTemplateRequest, opts ...grpc.CallOption) (*Template, error)
 	// RollbackTemplate makes a version published before live again, or none,
-	// which gives the name back to bell's configuration.
+	// which gives the name back to the template that comes with bell, if any.
 	RollbackTemplate(ctx context.Context, in *RollbackTemplateRequest, opts ...grpc.CallOption) (*Template, error)
 	// ListTemplateVersions lists the published versions, the newest first.
 	ListTemplateVersions(ctx context.Context, in *ListTemplateVersionsRequest, opts ...grpc.CallOption) (*ListTemplateVersionsResponse, error)
@@ -643,9 +643,9 @@ func (c *templateServiceClient) GetTemplateVersion(ctx context.Context, in *GetT
 // for forward compatibility.
 //
 // TemplateService is bell's API for editing an app's templates in the
-// database, beside those of bell's configuration. Call it with
-// Authorization: Bearer <one of the app's admin keys in bell's
-// configuration>. A caller sees only its own app's templates.
+// database, beside those that come with bell. Call it with
+// Authorization: Bearer <one of the app's admin keys, which bell's console
+// makes>. A caller sees only its own app's templates.
 type TemplateServiceServer interface {
 	// CreateTemplate stores a new template as a draft, which need not be
 	// complete.
@@ -664,7 +664,7 @@ type TemplateServiceServer interface {
 	// Publishing a revision again makes the version it has live.
 	PublishTemplate(context.Context, *PublishTemplateRequest) (*Template, error)
 	// RollbackTemplate makes a version published before live again, or none,
-	// which gives the name back to bell's configuration.
+	// which gives the name back to the template that comes with bell, if any.
 	RollbackTemplate(context.Context, *RollbackTemplateRequest) (*Template, error)
 	// ListTemplateVersions lists the published versions, the newest first.
 	ListTemplateVersions(context.Context, *ListTemplateVersionsRequest) (*ListTemplateVersionsResponse, error)

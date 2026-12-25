@@ -10,7 +10,7 @@ import "trans/v1/access.proto";
 option go_package = "github.com/luminyra/bell/api/gen/go/bell/v1;bellv1";
 
 // NotificationService is bell's API for an app's backends. Call it with
-// Authorization: Bearer <one of the app's keys in bell's configuration>.
+// Authorization: Bearer <one of the app's keys, which bell's console makes>.
 // A backend sees only its own app's notifications.
 service NotificationService {
   // Send accepts a notification and returns it at once, before anything is
@@ -86,9 +86,9 @@ service InboxService {
 }
 
 // TemplateService is bell's API for editing an app's templates in the
-// database, beside those of bell's configuration. Call it with
-// Authorization: Bearer <one of the app's admin keys in bell's
-// configuration>. A caller sees only its own app's templates.
+// database, beside those that come with bell. Call it with
+// Authorization: Bearer <one of the app's admin keys, which bell's console
+// makes>. A caller sees only its own app's templates.
 service TemplateService {
   // CreateTemplate stores a new template as a draft, which need not be
   // complete.
@@ -143,7 +143,7 @@ service TemplateService {
   }
 
   // RollbackTemplate makes a version published before live again, or none,
-  // which gives the name back to bell's configuration.
+  // which gives the name back to the template that comes with bell, if any.
   rpc RollbackTemplate(RollbackTemplateRequest) returns (Template) {
     option (google.api.http) = {
       post: "/v1/templates/{name}:rollback"
@@ -167,7 +167,7 @@ service TemplateService {
 
 message SendRequest {
   Recipient recipient = 1;
-  // The name of a template in bell's configuration, or of one of the app's
+  // The name of a template that comes with bell, or of one of the app's
   // in the database with a live version, which comes first.
   string template = 2;
   // The values of the template's placeholders.
@@ -236,7 +236,7 @@ message UpdatePreferencesRequest {
 
 message CreateTemplateRequest {
   // 1 to 100 lower-case letters, digits, dots, hyphens and underscores, such
-  // as order.shipped. The name of a template of bell's configuration, or a
+  // as order.shipped. The name of a template that comes with bell, or a
   // built-in one, takes its place once published.
   string name = 1;
   TemplateContent content = 2;

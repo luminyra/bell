@@ -262,12 +262,12 @@ type Recipient struct {
 	// place of the one that ward has of a user who signed in with that
 	// account.
 	WechatOpenid string `protobuf:"bytes,7,opt,name=wechat_openid,json=wechatOpenid,proto3" json:"wechat_openid,omitempty"`
-	// The name of a WeCom group robot in the app's configuration, for a
+	// The name of a WeCom group robot that the app has set up, for a
 	// message to its group.
 	WecomGroup string `protobuf:"bytes,8,opt,name=wecom_group,json=wecomGroup,proto3" json:"wecom_group,omitempty"`
-	// The name of a DingTalk group robot in the app's configuration.
+	// The name of a DingTalk group robot that the app has set up.
 	DingtalkGroup string `protobuf:"bytes,9,opt,name=dingtalk_group,json=dingtalkGroup,proto3" json:"dingtalk_group,omitempty"`
-	// The name of a Feishu or Lark group robot in the app's configuration.
+	// The name of a Feishu or Lark group robot that the app has set up.
 	FeishuGroup   string `protobuf:"bytes,10,opt,name=feishu_group,json=feishuGroup,proto3" json:"feishu_group,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -393,8 +393,8 @@ type Notification struct {
 	// One per channel, in the order they were planned, fallbacks last.
 	Deliveries []*Delivery `protobuf:"bytes,11,rep,name=deliveries,proto3" json:"deliveries,omitempty"`
 	// The published version of the app's template in the database that words
-	// it, chosen when it was accepted. 0 is the template of bell's
-	// configuration.
+	// it, chosen when it was accepted. 0 is the template that comes with
+	// bell.
 	TemplateVersion int32 `protobuf:"varint,12,opt,name=template_version,json=templateVersion,proto3" json:"template_version,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
@@ -996,7 +996,7 @@ func (x *OptOut) GetChannel() Channel {
 
 // Template is a template that an app keeps in bell's database, with its
 // draft. While a version of it is live, it takes the place of the template
-// of the same name in bell's configuration, texts included, for that app.
+// of the same name that comes with bell, texts included, for that app.
 type Template struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -1005,7 +1005,7 @@ type Template struct {
 	// Counts the changes of the draft, from 1.
 	Revision int64 `protobuf:"varint,3,opt,name=revision,proto3" json:"revision,omitempty"`
 	// The published version that words notifications from now on; 0 is none,
-	// which leaves them to the template of bell's configuration.
+	// which leaves them to the template that comes with bell.
 	LiveVersion int32 `protobuf:"varint,4,opt,name=live_version,json=liveVersion,proto3" json:"live_version,omitempty"`
 	// The last version published; 0 is none yet.
 	LatestVersion int32                  `protobuf:"varint,5,opt,name=latest_version,json=latestVersion,proto3" json:"latest_version,omitempty"`
@@ -1115,7 +1115,7 @@ type TemplateVersion struct {
 	// Whether it words notifications from now on.
 	Live       bool                   `protobuf:"varint,5,opt,name=live,proto3" json:"live,omitempty"`
 	CreateTime *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
-	// What does not fit bell's configuration, when that has changed since.
+	// What does not fit the app's settings, when they have changed since.
 	// Empty in a list.
 	Problems      []string `protobuf:"bytes,7,rep,name=problems,proto3" json:"problems,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -1204,7 +1204,7 @@ func (x *TemplateVersion) GetProblems() []string {
 // TemplateContent is what a template says and where it goes.
 type TemplateContent struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The category for users' opt-outs, one of bell's configuration.
+	// The category for users' opt-outs, a built-in one or one of the app's.
 	Category string `protobuf:"bytes,1,opt,name=category,proto3" json:"category,omitempty"`
 	// The channels it goes to unless Send names others.
 	Channels []Channel `protobuf:"varint,2,rep,packed,name=channels,proto3,enum=bell.v1.Channel" json:"channels,omitempty"`

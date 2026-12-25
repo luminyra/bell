@@ -24,9 +24,74 @@ service AdminService {
     option (trans.v1.access) = {};
   }
 
-  // ListApps lists the apps of bell's configuration, all of them.
+  // ListApps lists the apps that bell serves, those turned off among them.
   rpc ListApps(ListAppsRequest) returns (ListAppsResponse) {
     option (google.api.http) = {get: "/v1/admin/apps"};
+    option (trans.v1.access) = {};
+  }
+
+  // GetApp returns an app with its settings.
+  rpc GetApp(GetAppRequest) returns (AppSettings) {
+    option (google.api.http) = {get: "/v1/admin/apps/{app_id}"};
+    option (trans.v1.access) = {};
+  }
+
+  // CreateApp adds an app of ward to those that bell serves, with nothing but
+  // its inbox set up.
+  rpc CreateApp(CreateAppRequest) returns (AppSettings) {
+    option (google.api.http) = {
+      post: "/v1/admin/apps"
+      body: "*"
+    };
+    option (trans.v1.access) = {};
+  }
+
+  // UpdateApp replaces the settings of an app, of the revision that was read.
+  rpc UpdateApp(UpdateAppRequest) returns (AppSettings) {
+    option (google.api.http) = {
+      put: "/v1/admin/apps/{app_id}"
+      body: "*"
+    };
+    option (trans.v1.access) = {};
+  }
+
+  // SetWardKey sets the secret key with which bell asks ward about the app's
+  // users, or removes it. ward is asked first whether the key is the app's.
+  rpc SetWardKey(SetWardKeyRequest) returns (AppSettings) {
+    option (google.api.http) = {
+      post: "/v1/admin/apps/{app_id}:setWardKey"
+      body: "*"
+    };
+    option (trans.v1.access) = {};
+  }
+
+  // DeleteApp deletes an app that has never been used, with its keys, channels
+  // and templates. One that has can be turned off.
+  rpc DeleteApp(DeleteAppRequest) returns (DeleteAppResponse) {
+    option (google.api.http) = {delete: "/v1/admin/apps/{app_id}"};
+    option (trans.v1.access) = {};
+  }
+
+  // ListAppKeys lists the keys of an app's backends, without the keys
+  // themselves.
+  rpc ListAppKeys(ListAppKeysRequest) returns (ListAppKeysResponse) {
+    option (google.api.http) = {get: "/v1/admin/apps/{app_id}/keys"};
+    option (trans.v1.access) = {};
+  }
+
+  // CreateAppKey makes a key for the app's backends. The answer has the key,
+  // which is shown this once.
+  rpc CreateAppKey(CreateAppKeyRequest) returns (CreateAppKeyResponse) {
+    option (google.api.http) = {
+      post: "/v1/admin/apps/{app_id}/keys"
+      body: "*"
+    };
+    option (trans.v1.access) = {};
+  }
+
+  // RevokeAppKey deletes a key, which stops working within about a second.
+  rpc RevokeAppKey(RevokeAppKeyRequest) returns (RevokeAppKeyResponse) {
+    option (google.api.http) = {delete: "/v1/admin/apps/{app_id}/keys/{key_id}"};
     option (trans.v1.access) = {};
   }
 
@@ -34,6 +99,77 @@ service AdminService {
   // secrets, and how it did lately.
   rpc ListChannels(ListChannelsRequest) returns (ListChannelsResponse) {
     option (google.api.http) = {get: "/v1/admin/apps/{app_id}/channels"};
+    option (trans.v1.access) = {};
+  }
+
+  // GetChannel returns the settings of a channel that an app has set up. Of
+  // its secrets it tells only which there are, and how they end.
+  rpc GetChannel(GetChannelRequest) returns (ChannelSettings) {
+    option (google.api.http) = {get: "/v1/admin/apps/{app_id}/channels/{channel}"};
+    option (trans.v1.access) = {};
+  }
+
+  // SaveChannel sets up a channel, or replaces its settings with a new
+  // version, which is in use within about a second. The settings are checked
+  // first. Addresses in internal networks are refused.
+  rpc SaveChannel(SaveChannelRequest) returns (ChannelSettings) {
+    option (google.api.http) = {
+      put: "/v1/admin/apps/{app_id}/channels/{channel}"
+      body: "*"
+    };
+    option (trans.v1.access) = {};
+  }
+
+  // EnableChannel turns a channel on again.
+  rpc EnableChannel(EnableChannelRequest) returns (ChannelSettings) {
+    option (google.api.http) = {
+      post: "/v1/admin/apps/{app_id}/channels/{channel}:enable"
+      body: "*"
+    };
+    option (trans.v1.access) = {};
+  }
+
+  // DisableChannel turns a channel off. Its settings stay. What waits to be
+  // sent on it is skipped.
+  rpc DisableChannel(DisableChannelRequest) returns (ChannelSettings) {
+    option (google.api.http) = {
+      post: "/v1/admin/apps/{app_id}/channels/{channel}:disable"
+      body: "*"
+    };
+    option (trans.v1.access) = {};
+  }
+
+  // RollbackChannel makes an earlier version of a channel's settings live
+  // again, with the secrets that it had.
+  rpc RollbackChannel(RollbackChannelRequest) returns (ChannelSettings) {
+    option (google.api.http) = {
+      post: "/v1/admin/apps/{app_id}/channels/{channel}:rollback"
+      body: "*"
+    };
+    option (trans.v1.access) = {};
+  }
+
+  // DeleteChannel deletes a channel with every version of its settings.
+  rpc DeleteChannel(DeleteChannelRequest) returns (DeleteChannelResponse) {
+    option (google.api.http) = {delete: "/v1/admin/apps/{app_id}/channels/{channel}"};
+    option (trans.v1.access) = {};
+  }
+
+  // ListChannelVersions lists the last versions of a channel's settings, the
+  // newest first.
+  rpc ListChannelVersions(ListChannelVersionsRequest) returns (ListChannelVersionsResponse) {
+    option (google.api.http) = {get: "/v1/admin/apps/{app_id}/channels/{channel}/versions"};
+    option (trans.v1.access) = {};
+  }
+
+  // TestChannel sends one message through the live settings of a channel, also
+  // while it is turned off, and answers with what the provider said. A
+  // request_id is sent at most once: calling again returns the first outcome.
+  rpc TestChannel(TestChannelRequest) returns (SendTestResponse) {
+    option (google.api.http) = {
+      post: "/v1/admin/apps/{app_id}/channels/{channel}:test"
+      body: "*"
+    };
     option (trans.v1.access) = {};
   }
 
@@ -70,11 +206,10 @@ service AdminService {
     option (trans.v1.access) = {};
   }
 
-  // ListConfiguredTemplates lists the templates of bell's configuration and
-  // the built-in ones, with their texts. They serve every app that has no
-  // live template of the same name in the database.
-  rpc ListConfiguredTemplates(ListConfiguredTemplatesRequest) returns (ListConfiguredTemplatesResponse) {
-    option (google.api.http) = {get: "/v1/admin/configuredTemplates"};
+  // ListBuiltinTemplates lists the templates that come with bell, with their
+  // texts. They serve every app that has no live template of the same name.
+  rpc ListBuiltinTemplates(ListBuiltinTemplatesRequest) returns (ListBuiltinTemplatesResponse) {
+    option (google.api.http) = {get: "/v1/admin/builtinTemplates"};
     option (trans.v1.access) = {};
   }
 
@@ -196,12 +331,14 @@ message ListAppsResponse {
 // App is one of the apps that bell serves.
 message App {
   string app_id = 1;
-  // What the configuration calls it; its ID when that says nothing.
+  // What ward calls it; its ID when ward has no name of it or does not answer.
   string name = 2;
   // The language of users who chose none.
   string default_locale = 3;
   // The categories that its templates may have.
   repeated Category categories = 4;
+  // Whether bell takes its notifications and sends them.
+  bool enabled = 5;
 }
 
 // Category groups templates for users' opt-outs.
@@ -209,6 +346,227 @@ message Category {
   string name = 1;
   // Whether opt-outs and quiet hours do not apply to it.
   bool required = 2;
+  // Whether it comes with bell. An app may list one of the same name, to make
+  // it required or not.
+  bool builtin = 3;
+}
+
+message GetAppRequest {
+  string app_id = 1;
+}
+
+// AppSettings is an app with what operators set.
+message AppSettings {
+  App app = 1;
+  // Counts the changes. Give it to UpdateApp.
+  int64 revision = 2;
+  // The categories of the app itself.
+  repeated Category categories = 3;
+  repeated AppLimit limits = 4;
+  // The end of the app's secret key at ward, empty without one. Without it,
+  // users get no mail, texts or push notifications unless Send names an
+  // address, and bell cannot tell who may approve.
+  string ward_key_hint = 5;
+  // Why the ward key cannot be used, empty when it can.
+  string ward_key_problem = 6;
+  google.protobuf.Timestamp create_time = 7;
+  google.protobuf.Timestamp update_time = 8;
+}
+
+// AppLimit is how many notifications one channel sends per window. One over it
+// is not sent, and its delivery is throttled.
+message AppLimit {
+  bell.v1.Channel channel = 1;
+  // recipient or app.
+  string per = 2;
+  int32 limit = 3;
+  int64 window_seconds = 4;
+}
+
+message CreateAppRequest {
+  // The app's ID at ward, the aud of its access tokens.
+  string app_id = 1;
+  // en when it is empty.
+  string default_locale = 2;
+}
+
+message UpdateAppRequest {
+  string app_id = 1;
+  // The revision that was read. ABORTED when somebody changed the app since.
+  int64 revision = 2;
+  // An app that is turned off sends nothing: its keys and its users' tokens
+  // are refused, and what waits to be sent is skipped.
+  bool enabled = 3;
+  // Templates that are published from now on must be complete in it.
+  string default_locale = 4;
+  // All of the app's own. One of a live template cannot go.
+  repeated Category categories = 5;
+  repeated AppLimit limits = 6;
+}
+
+message SetWardKeyRequest {
+  string app_id = 1;
+  // One of the app's sk_ keys at ward; empty removes the one that bell has.
+  string key = 2;
+}
+
+message DeleteAppRequest {
+  string app_id = 1;
+}
+
+message DeleteAppResponse {}
+
+message ListAppKeysRequest {
+  string app_id = 1;
+}
+
+message ListAppKeysResponse {
+  // The oldest first.
+  repeated AppKey keys = 1;
+}
+
+// AppKey is a bk_ key of an app's backends. bell keeps only its SHA-256.
+message AppKey {
+  string key_id = 1;
+  string name = 2;
+  // The end of the key.
+  string hint = 3;
+  // Whether it may also edit the app's templates.
+  bool admin = 4;
+  google.protobuf.Timestamp create_time = 5;
+  // The ward user ID of who made it, or import.
+  string created_by = 6;
+}
+
+message CreateAppKeyRequest {
+  string app_id = 1;
+  // Such as what uses it.
+  string name = 2;
+  bool admin = 3;
+}
+
+message CreateAppKeyResponse {
+  AppKey key = 1;
+  // The key itself.
+  string secret = 2;
+}
+
+message RevokeAppKeyRequest {
+  string app_id = 1;
+  string key_id = 2;
+}
+
+message RevokeAppKeyResponse {}
+
+message GetChannelRequest {
+  string app_id = 1;
+  bell.v1.Channel channel = 2;
+}
+
+// ChannelSettings is how a channel is set up.
+message ChannelSettings {
+  bell.v1.Channel channel = 1;
+  bool enabled = 2;
+  // Counts the changes. Give it to SaveChannel.
+  int64 revision = 3;
+  // The version that is live, and the last one that was saved.
+  int32 version = 4;
+  int32 latest_version = 5;
+  // The settings that are no secret, by name, such as addr or
+  // aliyun.sign_name. The README lists them.
+  map<string, string> settings = 6;
+  // The secrets that are set, by name, each with what may be shown of it: how
+  // it ends, and of a URL the host.
+  map<string, string> secret_hints = 7;
+  // Why the live version is not in use, empty when it is.
+  string problem = 8;
+  google.protobuf.Timestamp create_time = 9;
+  google.protobuf.Timestamp update_time = 10;
+}
+
+message SaveChannelRequest {
+  string app_id = 1;
+  bell.v1.Channel channel = 2;
+  // The revision that was read, or 0 for a channel that is not set up.
+  // ABORTED when somebody changed the channel since.
+  int64 revision = 3;
+  bool enabled = 4;
+  // All settings that are no secret. Those left out are not set.
+  map<string, string> settings = 5;
+  // The secrets that are new.
+  map<string, string> secrets = 6;
+  // The names of the secrets that stay as they are; any other is dropped. One
+  // cannot stay when the server that it is sent to changes.
+  repeated string keep_secrets = 7;
+}
+
+message EnableChannelRequest {
+  string app_id = 1;
+  bell.v1.Channel channel = 2;
+}
+
+message DisableChannelRequest {
+  string app_id = 1;
+  bell.v1.Channel channel = 2;
+}
+
+message RollbackChannelRequest {
+  string app_id = 1;
+  bell.v1.Channel channel = 2;
+  int32 version = 3;
+}
+
+message DeleteChannelRequest {
+  string app_id = 1;
+  bell.v1.Channel channel = 2;
+}
+
+message DeleteChannelResponse {}
+
+message ListChannelVersionsRequest {
+  string app_id = 1;
+  bell.v1.Channel channel = 2;
+}
+
+message ListChannelVersionsResponse {
+  // At most the last 10, and the live one.
+  repeated ChannelVersion versions = 1;
+}
+
+// ChannelVersion is the settings of a channel as they were saved once.
+message ChannelVersion {
+  int32 version = 1;
+  bool live = 2;
+  map<string, string> settings = 3;
+  map<string, string> secret_hints = 4;
+  google.protobuf.Timestamp create_time = 5;
+  // The ward user ID of who saved it, or import for one that bell import
+  // moved from a configuration file.
+  string created_by = 6;
+}
+
+message TestChannelRequest {
+  string app_id = 1;
+  bell.v1.Channel channel = 2;
+  // Names this test: a new random ID for each, at most 64 letters, digits
+  // and hyphens.
+  string request_id = 3;
+  // An email address, a phone number in E.164 form, an ID on the chat
+  // platform, or group: and the name of a group. For push and the inbox, the
+  // ID of a user of the app. A webhook takes none.
+  string address = 4;
+  // The language of the message. Empty is the app's.
+  string locale = 5;
+  // The provider's own template, which Alibaba Cloud, Tencent Cloud and WeChat
+  // need, with its parameters in order.
+  string template = 6;
+  repeated TestParam params = 7;
+}
+
+// TestParam is a parameter of a provider's template.
+message TestParam {
+  string name = 1;
+  string value = 2;
 }
 
 message ListChannelsRequest {
@@ -223,11 +581,11 @@ message ListChannelsResponse {
 // ChannelSetup is whether an app can send on a channel.
 enum ChannelSetup {
   CHANNEL_SETUP_UNSPECIFIED = 0;
-  // The configuration has it, and it sends.
+  // It is set up and turned on.
   CHANNEL_SETUP_ON = 1;
-  // The configuration has it with enabled = false.
+  // It is set up and turned off.
   CHANNEL_SETUP_DISABLED = 2;
-  // The configuration does not have it.
+  // It is not set up.
   CHANNEL_SETUP_ABSENT = 3;
 }
 
@@ -254,9 +612,18 @@ message ChannelStatus {
   google.protobuf.Timestamp last_failed_time = 13;
   // Why the last failed one did, as in Delivery.reason.
   string last_failure = 14;
+  // What the provider said to it. Addresses in it are masked for a viewer.
+  string last_error = 15;
+  // The version of its settings that is live, 0 for a channel not set up.
+  int32 version = 16;
+  // Why that version is not in use, empty when it is, and the earlier one that
+  // is in its place, 0 for none.
+  string problem = 17;
+  int32 version_in_use = 18;
+  google.protobuf.Timestamp update_time = 19;
 }
 
-// ChannelLimit is a rate limit of bell's configuration.
+// ChannelLimit is a rate limit of a channel.
 message ChannelLimit {
   // recipient or app.
   string per = 1;
@@ -359,16 +726,15 @@ message ResendDeliveryResponse {
   bool duplicate = 3;
 }
 
-message ListConfiguredTemplatesRequest {}
+message ListBuiltinTemplatesRequest {}
 
-message ListConfiguredTemplatesResponse {
-  repeated ConfiguredTemplate templates = 1;
+message ListBuiltinTemplatesResponse {
+  repeated BuiltinTemplate templates = 1;
 }
 
-// ConfiguredTemplate is a template of bell's configuration.
-message ConfiguredTemplate {
+// BuiltinTemplate is a template that comes with bell.
+message BuiltinTemplate {
   string name = 1;
-  // Plural forms are left out: the database has none.
   bell.v1.TemplateContent content = 2;
 }
 
@@ -499,7 +865,8 @@ message ListAuditEventsRequest {
   string actor_id = 4;
   // Such as template.publish.
   string action = 5;
-  // The name of a template or the ID of a notification.
+  // The name of a template or a channel, or the ID of a notification, an app
+  // or a key.
   string resource_id = 6;
   google.protobuf.Timestamp since = 7;
   google.protobuf.Timestamp until = 8;
@@ -520,9 +887,12 @@ message AuditEvent {
   // The operator's ward user ID, or the app whose admin key it was.
   string actor_id = 5;
   // template.create, template.update, template.publish, template.rollback,
-  // template.test or delivery.resend.
+  // template.test, delivery.resend, app.create, app.update, app.ward_key,
+  // app.delete, key.create, key.revoke, channel.create, channel.update,
+  // channel.enable, channel.disable, channel.rollback, channel.delete or
+  // channel.test. Changes of settings name the fields, never the values.
   string action = 6;
-  // template or notification.
+  // template, notification, app, key or channel.
   string resource_type = 7;
   string resource_id = 8;
   // success, failed, or pending for a test that is about to be sent.
