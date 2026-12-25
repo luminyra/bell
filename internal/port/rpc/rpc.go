@@ -5,6 +5,8 @@ package rpc
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
@@ -20,6 +22,7 @@ import (
 	"github.com/luminyra/trans/rpc/mw"
 	"github.com/luminyra/wake"
 	ward "github.com/luminyra/ward/sdk"
+	"github.com/luminyra/ward/sdk/apps"
 	"google.golang.org/grpc/metadata"
 )
 
@@ -100,7 +103,7 @@ type Apps interface {
 	Key(digest string) (app string, admin, ok bool)
 }
 
-// Verifier authenticates a user, as *ward.Verifier does.
+// Verifier authenticates a user, as *apps.Verifier does.
 type Verifier interface {
 	Authenticate(ctx context.Context, authorization string) (context.Context, error)
 }
@@ -144,7 +147,11 @@ func (a *Auth) Authenticate(ctx context.Context, authorization string) (context.
 		}
 		return context.WithValue(ctx, backendKey{}, b), nil
 	}
-	return a.Verifier.Authenticate(ctx, authorization)
+	verified, err := a.Verifier.Authenticate(ctx, authorization)
+	if errors.Is(err, apps.ErrNotServed) {
+		err = fmt.Errorf("%w: %w", errNoApp, err)
+	}
+	return verified, err
 }
 
 // Authorize fits mw.Authorize: a backend may call any method that its app's

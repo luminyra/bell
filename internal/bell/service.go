@@ -48,6 +48,7 @@ import (
 	"github.com/luminyra/trans/rest"
 	"github.com/luminyra/trans/rpc/mw"
 	wardsdk "github.com/luminyra/ward/sdk"
+	"github.com/luminyra/ward/sdk/apps"
 	"github.com/nats-io/nats.go/jetstream"
 )
 
@@ -224,7 +225,7 @@ func wardTexts(cfg Config, service *notifications.Service, use *live.Settings, l
 // newServer serves bell's API over gRPC and HTTP/JSON.
 func newServer(c *ioc.Container, lifecycle *srv.App) (*rest.Server, error) {
 	cfg, logger := c.Need[Config](), c.Need[*slog.Logger]()
-	auth := &rpc.Auth{Apps: c.Need[*live.Settings](), Verifier: c.Need[*rpc.AppVerifier]()}
+	auth := &rpc.Auth{Apps: c.Need[*live.Settings](), Verifier: c.Need[*apps.Verifier]()}
 	id := c.Need[membership]().identity
 	var operators *rpc.Operators
 	var httpMiddleware []func(http.Handler) http.Handler

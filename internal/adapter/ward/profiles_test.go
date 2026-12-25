@@ -37,7 +37,7 @@ func TestProfiles(t *testing.T) {
 	p := &ward.Profiles{URL: s.URL + "/", Now: func() time.Time { return now }}
 	ctx := t.Context()
 	for range 2 {
-		if got := p.Names(ctx, "shop", "plain", "none"); len(got) != 2 || got["shop"] != "Shop" || got["plain"] != "plain" || asked != 1 {
+		if got := p.Names(ctx, "shop", "plain", "none"); len(got) != 3 || got["shop"] != "Shop" || got["plain"] != "plain" || got["none"] != "none" || asked != 1 {
 			t.Errorf("%v, asked %d times", got, asked)
 		}
 	}
@@ -49,7 +49,7 @@ func TestProfiles(t *testing.T) {
 		t.Errorf("asked %d times", asked)
 	}
 	for app, want := range map[string]bool{"shop": true, "none": false} {
-		if has, err := p.HasApp(ctx, app); has != want || err != nil {
+		if has, err := p.Has(ctx, app); has != want || err != nil {
 			t.Errorf("%s: %v %v", app, has, err)
 		}
 	}
@@ -61,7 +61,7 @@ func TestProfiles(t *testing.T) {
 	// Without ward, the names from before stay, and it is not asked each time.
 	down = true
 	now = now.Add(2 * time.Minute)
-	if got := p.Names(ctx, "shop", "new"); len(got) != 1 || got["shop"] != "Shop" {
+	if got := p.Names(ctx, "shop", "new"); len(got) != 2 || got["shop"] != "Shop" || got["new"] != "new" {
 		t.Errorf("%v", got)
 	}
 	down = false
@@ -69,7 +69,7 @@ func TestProfiles(t *testing.T) {
 		t.Errorf("%v, asked %d times", got, asked)
 	}
 	down = true
-	if _, err := p.HasApp(ctx, "shop"); err == nil {
+	if _, err := p.Has(ctx, "shop"); err == nil {
 		t.Error("an app of a ward that is down")
 	}
 	if _, _, err := p.CheckKey(ctx, "shop", "sk_mine"); err == nil || strings.Contains(err.Error(), "sk_mine") {

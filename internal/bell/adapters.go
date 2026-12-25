@@ -38,6 +38,7 @@ import (
 	"github.com/luminyra/srv"
 	"github.com/luminyra/wake"
 	wardsdk "github.com/luminyra/ward/sdk"
+	"github.com/luminyra/ward/sdk/apps"
 	"github.com/luminyra/writ"
 	"github.com/luminyra/writ/otelwrit"
 	natsgo "github.com/nats-io/nats.go"
@@ -137,16 +138,19 @@ func registerAdapters(c *ioc.Container) {
 		}
 		return client, nil
 	})
-	c.Provide(func(c *ioc.Container) (*rpc.AppVerifier, error) {
-		secrets := c.Need[Config]().Auth.GatewaySecrets
-		return &rpc.AppVerifier{
-			Apps: c.Need[*live.Settings]().UserApps,
-			New:  func(apps []string) (*wardsdk.Verifier, error) { return newVerifier(c, apps, secrets) },
-		}, nil
+	c.Provide(func(c *ioc.Container) (*apps.Verifier, error) {
+		cfg := verifierConfig(c)
+		cfg.GatewaySecrets = c.Need[Config]().Auth.GatewaySecrets
+		return &apps.Verifier{Apps: c.Need[*live.Settings]().UserApps, Config: cfg}, nil
 	})
 	c.Provide(func(c *ioc.Container) (consoleVerifier, error) {
-		v, err := newVerifier(c, []string{c.Need[Config]().Console.App}, nil)
-		return consoleVerifier{v}, err
+		cfg := verifierConfig(c)
+		cfg.Apps = []string{c.Need[Config]().Console.App}
+		v, err := wardsdk.NewVerifier(cfg)
+		if err != nil {
+			return consoleVerifier{}, srv.UsageError(fmt.Errorf("auth: %w", err))
+		}
+		return consoleVerifier{v}, nil
 	})
 	c.Provide(func(c *ioc.Container) (*wake.Recorder, error) {
 		store, err := wake.NewSQL(c.Need[*cask.DB](), wake.SQLConfig{Table: "bell_audit"})
@@ -246,22 +250,15 @@ func useCaseLayers(c *ioc.Container) []writ.Layer {
 // consoleVerifier checks the access tokens of the console's app.
 type consoleVerifier struct{ *wardsdk.Verifier }
 
-// newVerifier checks ward's access tokens of apps and, with secrets, the
-// identity headers that a gateway signed.
-func newVerifier(c *ioc.Container, apps, secrets []string) (*wardsdk.Verifier, error) {
+// verifierConfig is how bell checks ward's access tokens, but for whose.
+func verifierConfig(c *ioc.Container) wardsdk.VerifierConfig {
 	cfg := c.Need[Config]()
 	jwks := cfg.Auth.JWKS
 	if id := c.Need[membership]().identity; id != nil {
 		// ward's keys come from ward itself, over mutual TLS.
 		jwks.Client = id.HTTPClient("ward")
 	}
-	v, err := wardsdk.NewVerifier(wardsdk.VerifierConfig{
-		Issuer: cfg.Auth.Issuer, Apps: apps, JWKSURL: cfg.Auth.JWKSURL, JWKS: jwks, Leeway: cfg.Auth.Leeway, GatewaySecrets: secrets,
-	})
-	if err != nil {
-		return nil, srv.UsageError(fmt.Errorf("auth: %w", err))
-	}
-	return v, nil
+	return wardsdk.VerifierConfig{Issuer: cfg.Auth.Issuer, JWKSURL: cfg.Auth.JWKSURL, JWKS: jwks, Leeway: cfg.Auth.Leeway}
 }
 
 // membership is bell's place among the services: the discoverer of the

@@ -9,14 +9,17 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/luminyra/bell/internal/adapter/ward/wardtest"
 	"github.com/luminyra/bell/internal/bell"
 	bellsdk "github.com/luminyra/bell/sdk"
 	"github.com/luminyra/hail"
+	"github.com/luminyra/seal"
 )
 
 const (
@@ -650,4 +653,66 @@ func TestSecretsStayPut(t *testing.T) {
 		do("GET", channelsPath+"EMAIL", nil, &c, 200)
 		return c.Problem != ""
 	})
+}
+
+// TestAppsWithoutWard has ward gone while an app is turned on: whoever has a
+// token goes on, and only those of an app that is off are refused.
+func TestAppsWithoutWard(t *testing.T) {
+	e := start(t)
+	do := e.as(t)
+	token := func(app string) string {
+		tok, err := e.signer.Sign(t.Context(), seal.Token{Subject: "alice", Audience: []string{app}, TTL: time.Hour, Extra: map[string]any{"sid": "s-1"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return tok
+	}
+	inbox := func(app string) string {
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+e.addrs["http"].String()+"/v1/inbox", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Authorization", "Bearer "+token(app))
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = resp.Body.Close() }()
+		body, _ := io.ReadAll(resp.Body)
+		return strconv.Itoa(resp.StatusCode) + " " + string(body)
+	}
+	turn := func(app string, on bool) {
+		t.Helper()
+		var now struct{ Revision string }
+		do("GET", appsPath+"/"+app, nil, &now, 200)
+		do("PUT", appsPath+"/"+app, map[string]any{"revision": now.Revision, "enabled": on, "defaultLocale": "en", "categories": []map[string]any{{"name": "orders"}, {"name": "promo"}}}, nil, 200)
+	}
+	in := func(app string) {
+		t.Helper()
+		if got := inbox(app); !strings.HasPrefix(got, "200 ") {
+			t.Errorf("a user of %s: %s", app, got)
+		}
+	}
+	turn("blog", false)
+	in("shop")
+	if got := inbox("blog"); !strings.HasPrefix(got, "401 ") {
+		t.Errorf("a user of an app that has been off: %s", got)
+	}
+	do("GET", appsPath, nil, nil, 200) // ward's keys are known to the console too.
+
+	e.http.Close()
+	turn("blog", true)
+	in("shop")
+	in("blog")
+	turn("shop", false)
+	in("blog")
+	if got := inbox("shop"); !strings.HasPrefix(got, "403 ") || !strings.Contains(got, "BELL_UNKNOWN_APP") {
+		t.Errorf("a user of an app that is off: %s", got)
+	}
+	// Nor are operators users of an app, whatever is on.
+	if got := inbox(console); !strings.HasPrefix(got, "401 ") {
+		t.Errorf("an operator: %s", got)
+	}
+	turn("shop", true)
+	in("shop")
 }

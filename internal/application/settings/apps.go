@@ -93,7 +93,7 @@ func (s *Service) CreateApp(ctx context.Context, c CreateApp) (App, error) {
 		return App{}, err
 	}
 	if s.Ward != nil {
-		has, err := s.Ward.HasApp(ctx, c.App)
+		has, err := s.Ward.Has(ctx, c.App)
 		if err != nil {
 			return App{}, fmt.Errorf("%w: %w", notify.ErrWardUnavailable, err)
 		}
@@ -375,14 +375,12 @@ func (s *Service) App(ctx context.Context, id string) (App, error) { return s.St
 // Names returns what ward calls the apps, and the ID of one that it has no
 // name of or does not tell.
 func (s *Service) Names(ctx context.Context, apps ...string) map[string]string {
-	out := map[string]string{}
-	if s.Ward != nil && len(apps) > 0 {
-		out = s.Ward.Names(ctx, apps...)
+	if s.Ward != nil {
+		return s.Ward.Names(ctx, apps...)
 	}
+	out := map[string]string{}
 	for _, id := range apps {
-		if out[id] == "" {
-			out[id] = id
-		}
+		out[id] = id
 	}
 	return out
 }

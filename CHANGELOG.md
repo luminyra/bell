@@ -152,6 +152,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Turning an app on or adding one while ward is out of reach no longer locks out the users of every app until it is back: bell keeps the keys of ward that it has. It checks tokens, app IDs and ward keys with `ward/sdk/apps` now, as lark, crate and murmur do.
 - The log has what a caller got wrong at `INFO` and no longer at `ERROR`: something that is not there, a request that is invalid, one that conflicts with another's change, or one over a limit. The traces do not mark it as an error either. `ERROR` is left for what fails in bell or in what it depends on, so that an alert on it means something.
 - The console says so when an address names an app, a channel, a template or a notification that is not there, or a channel that the app cannot have, such as SMS for `console.app`, with a link to the others. It showed a placeholder without end, or only an error.
 - The console takes over a language and a scheme from its address only when they come with the answer to its own sign-in.

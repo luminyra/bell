@@ -204,11 +204,11 @@ type Providers interface {
 
 // Ward is what the use cases ask of ward.
 type Ward interface {
-	// Names returns what ward calls the apps, by ID. It leaves out those that
-	// it has no name of, also when ward does not answer.
+	// Names returns what ward calls the apps, by ID: their ID for those that it
+	// has no name of, also when ward does not answer.
 	Names(ctx context.Context, apps ...string) map[string]string
-	// HasApp reports whether ward has an app.
-	HasApp(ctx context.Context, app string) (bool, error)
+	// Has reports whether ward has an app.
+	Has(ctx context.Context, app string) (bool, error)
 	// CheckKey reports whether key is one of app's secret keys, and whether
 	// ward says that it only reads.
 	CheckKey(ctx context.Context, app, key string) (ok, readOnly bool, err error)
