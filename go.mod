@@ -6,8 +6,8 @@ require (
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/luminyra/beam v0.4.0
 	github.com/luminyra/bell/api v0.2.0
-	github.com/luminyra/bell/event v0.1.0
-	github.com/luminyra/bell/sdk v0.4.0
+	github.com/luminyra/bell/event v0.1.1-0.20261225133352-6c141bf72e5d
+	github.com/luminyra/bell/sdk v0.4.1-0.20261225133424-ac0deac8bce6
 	github.com/luminyra/cask v0.8.0
 	github.com/luminyra/cask/casktest v0.1.0
 	github.com/luminyra/codec v0.7.0
@@ -37,11 +37,11 @@ require (
 	github.com/luminyra/sl v0.7.1
 	github.com/luminyra/srv v0.9.0
 	github.com/luminyra/tick v0.4.0
-	github.com/luminyra/till/event v0.1.0
-	github.com/luminyra/till/sdk v0.7.0
+	github.com/luminyra/till/event v0.2.1-0.20261225133232-b656bae35310
+	github.com/luminyra/till/sdk v0.8.1-0.20261225133259-cf0959d0f82a
 	github.com/luminyra/trans v0.8.0
 	github.com/luminyra/trans/rest v0.7.0
-	github.com/luminyra/trans/rpc v0.8.0
+	github.com/luminyra/trans/rpc v0.8.1
 	github.com/luminyra/veto v0.4.0
 	github.com/luminyra/wake v0.3.0
 	github.com/luminyra/ward/api v0.7.0
@@ -72,13 +72,13 @@ require (
 	github.com/luminyra/cask/caskvet v0.2.1 // indirect
 	github.com/luminyra/coll v0.1.2 // indirect
 	github.com/luminyra/conc v0.6.0 // indirect
-	github.com/luminyra/dove/envelope v0.1.0 // indirect
+	github.com/luminyra/dove/envelope v0.1.1-0.20261225132251-f96718b93dd9 // indirect
 	github.com/luminyra/fp v0.3.0 // indirect
 	github.com/luminyra/memo v0.9.1 // indirect
 	github.com/luminyra/mint v0.2.0 // indirect
 	github.com/luminyra/obs v0.1.3 // indirect
 	github.com/luminyra/rx v0.3.2 // indirect
-	github.com/luminyra/till/api v0.5.0 // indirect
+	github.com/luminyra/till/api v0.6.1-0.20261224054338-f0337be58a26 // indirect
 	github.com/luminyra/trans/proto v0.3.4 // indirect
 	github.com/luminyra/ward/event v0.3.0 // indirect
 	github.com/minio/highwayhash v1.0.4 // indirect
