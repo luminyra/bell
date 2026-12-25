@@ -1,15 +1,19 @@
 // Package ward looks users up in ward, the platform's identity service, over
 // its gRPC API with each app's secret key: their verified email addresses
-// and phone numbers, their openids for a WeChat Official Account, and the
-// push tokens of their open sessions.
+// and phone numbers, their openids for a WeChat Official Account, the push
+// tokens of their open sessions, and who manages the credentials of an
+// organization.
 package ward
 
 import (
 	"context"
+	"fmt"
+	"slices"
 	"time"
 
 	"github.com/luminyra/bell/internal/application/notifications"
 	"github.com/luminyra/trans/rpc"
+	accessv1 "github.com/luminyra/ward/api/gen/go/ward/access/v1"
 	userv1 "github.com/luminyra/ward/api/gen/go/ward/user/v1"
 	wardsdk "github.com/luminyra/ward/sdk"
 	"google.golang.org/grpc/codes"
@@ -68,6 +72,16 @@ func (c *Client) bound(ctx context.Context) (context.Context, context.CancelFunc
 	return ctx, func() {}
 }
 
+// answer marks an error of a call as notifications.ErrUnanswered, unless ward
+// answered with it.
+func answer(err error) error {
+	switch status.Code(err) {
+	case codes.Unavailable, codes.DeadlineExceeded, codes.ResourceExhausted, codes.Internal, codes.Unknown, codes.Aborted, codes.Canceled:
+		return fmt.Errorf("%w: %w", notifications.ErrUnanswered, err)
+	}
+	return err
+}
+
 // Contact returns a user's verified addresses.
 func (c *Client) Contact(ctx context.Context, app, user string) (notifications.Contact, error) {
 	if c.api == nil || !c.keyed[app] {
@@ -84,7 +98,7 @@ func (c *Client) Contact(ctx context.Context, app, user string) (notifications.C
 		return notifications.Contact{}, nil
 	}
 	if err != nil {
-		return notifications.Contact{}, err
+		return notifications.Contact{}, answer(err)
 	}
 	contact := notifications.Contact{Found: true, Disabled: u.GetDisabled()}
 	if u.GetEmailVerified() {
@@ -117,7 +131,7 @@ func (c *Client) WeChatOpenID(ctx context.Context, app, user, account string) (s
 		return "", nil
 	}
 	if err != nil {
-		return "", err
+		return "", answer(err)
 	}
 	for _, id := range r.GetIdentities() {
 		if openID := id.GetOpenIds()[account]; id.GetIssuer() == weChatIssuer && openID != "" {
@@ -127,6 +141,91 @@ func (c *Client) WeChatOpenID(ctx context.Context, app, user, account string) (s
 	return "", nil
 }
 
+// The roles that coffer goes by: a member of an organization with the first
+// manages its credentials, unless they hold the second in the app.
+const (
+	roleCredentialAdmin = "credential_admin"
+	roleAgent           = "agent"
+)
+
+// CredentialAdmins returns the users of app who may decide about the
+// credentials of an organization, by coffer's rule: its members with the
+// credential_admin role, but for accounts with the app's agent role. It
+// returns false for an app without a secret key, for which ward cannot be
+// asked. An organization that is gone has none.
+func (c *Client) CredentialAdmins(ctx context.Context, app, organization string) ([]string, bool, error) {
+	if c.api == nil || !c.keyed[app] {
+		return nil, false, nil
+	}
+	a, err := c.api.App(app)
+	if err != nil {
+		return nil, true, err
+	}
+	var out []string
+	for token := ""; ; {
+		page, err := c.members(ctx, a, organization, token)
+		if status.Code(err) == codes.NotFound {
+			return nil, true, nil
+		}
+		if err != nil {
+			return nil, true, answer(err)
+		}
+		for _, m := range page.GetMembers() {
+			if !slices.Contains(m.GetRoles(), roleCredentialAdmin) {
+				continue
+			}
+			agent, err := c.isAgent(ctx, a, m.GetUserId())
+			if err != nil {
+				return nil, true, answer(err)
+			}
+			if !agent {
+				out = append(out, m.GetUserId())
+			}
+		}
+		if token = page.GetNextPageToken(); token == "" {
+			return out, true, nil
+		}
+	}
+}
+
+// ManagesCredentials reports whether user is one of those whom
+// CredentialAdmins returns, or true for an app without a secret key, for
+// which ward cannot be asked.
+func (c *Client) ManagesCredentials(ctx context.Context, app, organization, user string) (bool, error) {
+	if c.api == nil || !c.keyed[app] {
+		return true, nil
+	}
+	a, err := c.api.App(app)
+	if err != nil {
+		return false, err
+	}
+	ctx, cancel := c.bound(ctx)
+	defer cancel()
+	access, err := a.Access.GetAccess(ctx, &accessv1.GetAccessRequest{UserId: user})
+	if status.Code(err) == codes.NotFound {
+		return false, nil
+	}
+	if err != nil {
+		return false, answer(err)
+	}
+	return !slices.Contains(access.GetRoles(), roleAgent) && slices.ContainsFunc(access.GetOrganizations(), func(m *accessv1.Membership) bool {
+		return m.GetOrganization().GetOrganizationId() == organization && slices.Contains(m.GetRoles(), roleCredentialAdmin)
+	}), nil
+}
+
+func (c *Client) members(ctx context.Context, a *wardsdk.App, organization, token string) (*accessv1.ListMembersResponse, error) {
+	ctx, cancel := c.bound(ctx)
+	defer cancel()
+	return a.Access.ListMembers(ctx, &accessv1.ListMembersRequest{OrganizationId: organization, PageSize: 200, PageToken: token})
+}
+
+func (c *Client) isAgent(ctx context.Context, a *wardsdk.App, user string) (bool, error) {
+	ctx, cancel := c.bound(ctx)
+	defer cancel()
+	access, err := a.Access.GetAccess(ctx, &accessv1.GetAccessRequest{UserId: user})
+	return slices.Contains(access.GetRoles(), roleAgent), err
+}
+
 // PushTargets lists the push tokens of a user's open sessions.
 func (c *Client) PushTargets(ctx context.Context, app, user string) ([]Target, error) {
 	if c.api == nil || !c.keyed[app] {
@@ -134,7 +233,8 @@ func (c *Client) PushTargets(ctx context.Context, app, user string) ([]Target, e
 	}
 	ctx, cancel := c.bound(ctx)
 	defer cancel()
-	return c.api.PushTargets(ctx, app, user)
+	targets, err := c.api.PushTargets(ctx, app, user)
+	return targets, answer(err)
 }
 
 // Unregister tells ward that a push service no longer takes a token.

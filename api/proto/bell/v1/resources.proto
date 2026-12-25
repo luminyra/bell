@@ -133,8 +133,8 @@ message Delivery {
   string address = 4;
   // Why it was skipped or failed, as a lower-case word: opted_out,
   // no_address, no_devices, not_configured, unknown_user,
-  // country_not_allowed, undelivered, rate_limited, expired, refused or
-  // error.
+  // country_not_allowed, not_allowed, undelivered, rate_limited, expired,
+  // refused or error.
   string reason = 5;
   // The last error, when it failed.
   string error = 6;
@@ -165,6 +165,17 @@ message InboxItem {
   google.protobuf.Timestamp create_time = 8;
   // When the user read it; unset while unread.
   google.protobuf.Timestamp read_time = 9;
+  // Until when the item asks for something, such as a decision; unset for
+  // one that asks for nothing. After it, or once close_time is set, show the
+  // item as done with.
+  google.protobuf.Timestamp expire_time = 10;
+  // When what the item asked for was settled; unset while it is open. bell
+  // has then reworded title and body to say so.
+  google.protobuf.Timestamp close_time = 11;
+  // What came of it, once closed: approved, denied, expired, canceled,
+  // superseded by a newer item, or withdrawn from this user, who may no longer
+  // decide. Others may follow.
+  string outcome = 12;
 }
 
 // Preferences are what a user chose about their notifications.

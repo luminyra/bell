@@ -392,7 +392,7 @@ func TestAdminTemplates(t *testing.T) {
 		}
 	}
 	expect("GET", "/v1/admin/apps", viewer, nil, &apps, 200)
-	if len(apps.Apps) != 2 || apps.Apps[0].Name != "Shop" || apps.Apps[1].Name != "blog" || len(apps.Apps[0].Categories) != 4 {
+	if len(apps.Apps) != 2 || apps.Apps[0].Name != "Shop" || apps.Apps[1].Name != "blog" || len(apps.Apps[0].Categories) != 5 {
 		t.Errorf("apps: %+v", apps)
 	}
 	var configured struct {

@@ -69,6 +69,7 @@ type useCases struct {
 	addToInbox     writ.Command[AddToInbox, struct{}]
 	queueWebhook   writ.Command[QueueWebhook, struct{}]
 	recordAttempt  writ.Command[RecordAttempt, struct{}]
+	postpone       writ.Command[Postpone, struct{}]
 	smsReport      writ.Command[RecordSMSReport, struct{}]
 	webhookOutcome writ.Command[RecordWebhookOutcome, struct{}]
 	giveUp         writ.Command[GiveUp, struct{}]
@@ -77,6 +78,9 @@ type useCases struct {
 	setPreferences writ.Command[SetPreferences, notify.Preferences]
 
 	resend writ.Command[ResendDelivery, Resent]
+
+	closeThread writ.Command[CloseThread, struct{}]
+	deleteUser  writ.Command[DeletedUser, Erased]
 
 	get         writ.Query[GetNotification, notify.Notification]
 	find        writ.Query[FindNotification, notify.Notification]
@@ -106,6 +110,7 @@ func (s *Service) useCases() *useCases {
 			addToInbox:     writ.NewCommand("notifications.AddToInbox", addToInbox{s}, writes...),
 			queueWebhook:   writ.NewCommand("notifications.QueueWebhook", queueWebhook{s}, writes...),
 			recordAttempt:  writ.NewCommand("notifications.RecordAttempt", recordAttempt{s}, writes...),
+			postpone:       writ.NewCommand("notifications.Postpone", postpone{s}, writes...),
 			smsReport:      writ.NewCommand("notifications.RecordSMSReport", recordSMSReport{s}, writes...),
 			webhookOutcome: writ.NewCommand("notifications.RecordWebhookOutcome", recordWebhookOutcome{s}, writes...),
 			giveUp:         writ.NewCommand("notifications.GiveUp", giveUp{s}, writes...),
@@ -114,6 +119,9 @@ func (s *Service) useCases() *useCases {
 			setPreferences: writ.NewCommand("notifications.SetPreferences", setPreferences{s}, writes...),
 
 			resend: writ.NewCommand("notifications.Resend", resendDelivery{s}, writes...),
+
+			closeThread: writ.NewCommand("notifications.CloseThread", closeThread{s}, writes...),
+			deleteUser:  writ.NewCommand("notifications.DeleteUser", deleteUser{s}, writes...),
 
 			get:         writ.NewQuery("notifications.Get", writ.Func[GetNotification, notify.Notification](s.getNotification), reads...),
 			find:        writ.NewQuery("notifications.Find", writ.Func[FindNotification, notify.Notification](s.findNotification), reads...),
@@ -145,7 +153,8 @@ func (s *Service) Send(ctx context.Context, app string, d Draft) (notify.Notific
 }
 
 // Plan looks up the recipient of an accepted notification, chooses its
-// channels and stages a delivery on each. An error is tried again.
+// channels and stages a delivery on each. An error is tried again. While ward
+// does not answer, the plan of a notification that expires is put off.
 func (s *Service) Plan(ctx context.Context, id string) error {
 	_, err := s.useCases().plan.Handle(ctx, PlanNotification{ID: id})
 	return err
@@ -153,7 +162,8 @@ func (s *Service) Plan(ctx context.Context, id string) error {
 
 // Deliver makes one attempt at a pending delivery. A failure that may pass
 // is recorded and returned, for the relay to try again; one that will not
-// ends the delivery and plans its fallback.
+// ends the delivery and plans its fallback. While ward does not answer, a
+// delivery whose notification expires is put off.
 func (s *Service) Deliver(ctx context.Context, id string) error {
 	_, err := s.useCases().deliver.Handle(ctx, DeliverNotification{ID: id})
 	return err

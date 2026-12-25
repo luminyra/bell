@@ -68,3 +68,93 @@ body = "Your {plan} subscription has ended."
 [till.subscription.canceled.inbox]
 title = "Your {plan} subscription has ended"
 body = "You can subscribe again at any time."
+
+# coffer's approvals, to who may decide.
+
+[coffer.approval.requested.email]
+subject = "Approval needed: {action}"
+text = "Someone's agent asks to run {action} with the credential {credential}. Approve or deny it in coffer by {expires}; after that the request is void.\n\n{url}\n\nIf it was settled in the meantime, the page says so."
+
+[coffer.approval.requested.push]
+title = "Approval needed"
+body = "{action} with {credential}, by {expires}"
+
+[coffer.approval.requested.inbox]
+title = "Approval needed: {action}"
+body = "With the credential {credential}. Approve or deny it in coffer by {expires}."
+
+# An inbox item of the above, once it is settled.
+
+[coffer.todo.approved.inbox]
+title = "Approved: {action}"
+body = "With the credential {credential}. Nothing is left to do here."
+
+[coffer.todo.denied.inbox]
+title = "Denied: {action}"
+body = "With the credential {credential}. Nothing is left to do here."
+
+[coffer.todo.expired.inbox]
+title = "Expired: {action}"
+body = "With the credential {credential}. Nobody decided in time, and the request is void."
+
+[coffer.todo.superseded.inbox]
+title = "Asked again: {action}"
+body = "With the credential {credential}. A newer request takes the place of this one."
+
+[coffer.todo.canceled.inbox]
+title = "Canceled: {action}"
+body = "With the credential {credential}. The request is gone, and nothing is left to do here."
+
+[coffer.todo.withdrawn.inbox]
+title = "No longer yours to decide: {action}"
+body = "With the credential {credential}. You no longer manage the credentials of this organization."
+
+# coffer's approvals, to whom the request is for.
+
+[coffer.approval.approved.email]
+subject = "Approved: {action}"
+text = "The request to run {action} with the credential {credential} was approved. It runs when your agent repeats the call, which it can until {expires}.\n\n{url}"
+
+[coffer.approval.approved.push]
+title = "Request approved"
+body = "{action} with {credential}, until {expires}"
+
+[coffer.approval.approved.inbox]
+title = "Approved: {action}"
+body = "With the credential {credential}. It runs when your agent repeats the call, which it can until {expires}."
+
+[coffer.approval.denied.email]
+subject = "Denied: {action}"
+text = "The request to run {action} with the credential {credential} was denied. It will not run.\n\n{url}"
+
+[coffer.approval.denied.push]
+title = "Request denied"
+body = "{action} with {credential}"
+
+[coffer.approval.denied.inbox]
+title = "Denied: {action}"
+body = "With the credential {credential}. It will not run."
+
+[coffer.approval.expired.email]
+subject = "Not approved in time: {action}"
+text = "Nobody decided about the request to run {action} with the credential {credential} by {expires}. It did not run. When your agent repeats the call, it is asked for again.\n\n{url}"
+
+[coffer.approval.expired.push]
+title = "Request expired"
+body = "Nobody decided about {action} in time."
+
+[coffer.approval.expired.inbox]
+title = "Not approved in time: {action}"
+body = "With the credential {credential}. Nobody decided by {expires}. When your agent repeats the call, it is asked for again."
+
+[coffer.approval.unused.email]
+subject = "Approval ran out: {action}"
+text = "The request to run {action} with the credential {credential} was approved, but your agent did not repeat the call by {expires}. It did not run. When your agent repeats the call, it is asked for again.\n\n{url}"
+
+[coffer.approval.unused.push]
+title = "Approval ran out"
+body = "{action} was approved but not run in time."
+
+[coffer.approval.unused.inbox]
+title = "Approval ran out: {action}"
+body = "With the credential {credential}. It was approved, but your agent did not repeat the call by {expires}."

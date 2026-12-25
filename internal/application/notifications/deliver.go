@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
 	"slices"
 
 	"github.com/luminyra/bell/internal/application/templates"
 	"github.com/luminyra/bell/internal/domain/notify"
+	"github.com/luminyra/writ"
 )
 
 // DeliverNotification is the relay's job of making one attempt at the
@@ -16,13 +18,26 @@ import (
 // runs the command that records the outcome: [FinishDelivery],
 // [AddToInbox], [QueueWebhook], or [RecordAttempt] for a failure that may
 // pass, whose error it returns for the relay to try again. A delivery
-// that is gone or ended already is left alone.
+// that is gone or ended already is left alone. When ward does not answer, the
+// delivery of a notification that expires is put off with [Postpone], and
+// counts no attempt.
 type DeliverNotification struct{ ID string }
 
 type deliverNotification struct{ s *Service }
 
 func (h deliverNotification) Handle(ctx context.Context, c DeliverNotification) (struct{}, error) {
-	return struct{}{}, h.deliver(ctx, c.ID)
+	err := h.deliver(ctx, c.ID)
+	if !errors.Is(err, writ.ErrConflict) && !errors.Is(err, notify.ErrNotFound) {
+		return struct{}{}, err
+	}
+	// Someone else ended the delivery while it was made, which the relay's
+	// next look finds; or it was deleted, with its user, and there is
+	// nothing left to record it in.
+	if _, gone := h.s.Store.Delivery(ctx, c.ID); errors.Is(gone, notify.ErrNotFound) {
+		h.s.logger().InfoContext(ctx, "a delivery was deleted while it was made; it may have been sent", slog.String("delivery", c.ID))
+		return struct{}{}, nil
+	}
+	return struct{}{}, err
 }
 
 func (h deliverNotification) deliver(ctx context.Context, id string) error {
@@ -38,16 +53,38 @@ func (h deliverNotification) deliver(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
+	put := d // as it is before this attempt.
+	err = h.attempt(ctx, n, &d)
+	if put.Attempts == 0 && d.Attempts > 0 {
+		put.Attempts = 1 // the limit let it pass, and is not asked twice.
+	}
+	return s.putOff(ctx, n, &put, err)
+}
+
+// attempt makes an attempt at the pending delivery d of n.
+func (h deliverNotification) attempt(ctx context.Context, n notify.Notification, d *notify.Delivery) error {
+	s := h.s
 	finish := func(state notify.DeliveryState, reason, cause string) error {
 		who, err := s.fallbackRecipient(ctx, n, d.Channel, state)
 		if err != nil {
 			return err
 		}
-		_, err = s.useCases().finish.Handle(ctx, FinishDelivery{Notification: n, Delivery: d, State: state, Reason: reason, Cause: cause, who: who})
+		_, err = s.useCases().finish.Handle(ctx, FinishDelivery{Notification: n, Delivery: *d, State: state, Reason: reason, Cause: cause, who: who})
 		return err
 	}
 	if n.Expired(s.now()) {
 		return finish(notify.Expired, notify.ReasonExpired, "")
+	}
+	if n.Organization != "" {
+		// Quiet hours, or attempts that failed, may have held it back while
+		// its recipient lost the right to see it.
+		may, err := s.Directory.ManagesCredentials(ctx, n.App, n.Organization, n.Recipient.UserID)
+		if err != nil {
+			return err
+		}
+		if !may {
+			return finish(notify.Skipped, notify.ReasonNotAllowed, "")
+		}
 	}
 	recipientKey := d.Address
 	if d.Channel.NeedsUser() || recipientKey == "" {
@@ -70,13 +107,13 @@ func (h deliverNotification) deliver(ctx context.Context, id string) error {
 	d.Attempts++
 	switch d.Channel {
 	case notify.Inbox:
-		_, err := s.useCases().addToInbox.Handle(ctx, AddToInbox{Notification: n, Delivery: d, Content: content})
+		_, err := s.useCases().addToInbox.Handle(ctx, AddToInbox{Notification: n, Delivery: *d, Content: content})
 		return err
 	case notify.Webhook:
-		_, err := s.useCases().queueWebhook.Handle(ctx, QueueWebhook{Notification: n, Delivery: d, Content: content})
+		_, err := s.useCases().queueWebhook.Handle(ctx, QueueWebhook{Notification: n, Delivery: *d, Content: content})
 		return err
 	}
-	err = h.send(ctx, n, t.Template, &d, content)
+	err = h.send(ctx, n, t.Template, d, content)
 	switch {
 	case err == nil:
 		return finish(notify.Sent, "", "")
@@ -84,12 +121,26 @@ func (h deliverNotification) deliver(ctx context.Context, id string) error {
 		return finish(notify.Skipped, notify.ReasonNoDevices, "")
 	case errors.Is(err, ErrRefused):
 		return finish(notify.Failed, notify.ReasonRefused, err.Error())
+	case errors.Is(err, ErrUnanswered) && !n.ExpireTime.IsZero():
+		return err // no attempt: ward did not say to which devices.
 	}
-	if _, saveErr := s.useCases().recordAttempt.Handle(ctx, RecordAttempt{Delivery: d, Cause: err.Error()}); saveErr != nil {
-		return errors.Join(err, saveErr)
+	if _, saveErr := s.useCases().recordAttempt.Handle(ctx, RecordAttempt{Delivery: *d, Cause: err.Error()}); saveErr != nil {
+		return errors.Join(notSent{d.Channel, err}, saveErr)
 	}
-	return err
+	return notSent{d.Channel, err}
 }
+
+// notSent is a failure to send on a channel that may pass, whose delivery has
+// the error Err. Its own text leaves that out: the relay writes it to its
+// outbox and to the log, and a provider's words may repeat the address, or
+// the token of a device.
+type notSent struct {
+	Channel notify.Channel
+	Err     error
+}
+
+func (e notSent) Error() string { return string(e.Channel) + ": not sent; the delivery has the error" }
+func (e notSent) Unwrap() error { return e.Err }
 
 // send sends d on its channel and sets its provider ID.
 func (h deliverNotification) send(ctx context.Context, n notify.Notification, t templates.Template, d *notify.Delivery, c templates.Content) error {

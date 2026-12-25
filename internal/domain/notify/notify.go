@@ -96,6 +96,9 @@ const (
 	ReasonRateLimited   = "rate_limited"
 	ReasonExpired       = "expired"
 	ReasonCountry       = "country_not_allowed"
+	// ReasonNotAllowed is a notification whose recipient may no longer see
+	// what it says: see Notification.Organization.
+	ReasonNotAllowed = "not_allowed"
 	// ReasonUndelivered is a text the provider took but could not deliver.
 	ReasonUndelivered = "undelivered"
 )
@@ -160,8 +163,46 @@ type Notification struct {
 	CreateTime     time.Time
 	// ExpireTime, when not zero, is when nothing more of it is sent.
 	ExpireTime time.Time
-	Deliveries []Delivery
+	// Thread is what the notification asks for, when that is settled at some
+	// time; zero for one that only tells something.
+	Thread Thread
+	// Organization, when set, says that only those who manage the credentials
+	// of this organization may see it, which is checked before each delivery.
+	Organization string
+	Deliveries   []Delivery
 }
+
+// Thread is something that is asked for, perhaps in several rounds and of
+// several people, until it is settled: an approval, say. Closing it at a
+// time closes the notifications of that round and of those before.
+type Thread struct {
+	// Key names it within its app. Empty is none.
+	Key string
+	// Time is when the round began.
+	Time time.Time
+}
+
+// Round returns t with its time as a store keeps it, in microseconds, so
+// that the times of one round compare equal.
+func (t Thread) Round() Thread {
+	t.Time = t.Time.UTC().Truncate(time.Microsecond)
+	return t
+}
+
+// Outcome is what came of what an inbox item asked for.
+type Outcome string
+
+// The outcomes.
+const (
+	Approved   Outcome = "approved"
+	Denied     Outcome = "denied"
+	Lapsed     Outcome = "expired"
+	Superseded Outcome = "superseded"
+	// Canceled is a request that went before anybody decided.
+	Canceled Outcome = "canceled"
+	// Withdrawn is what a user may no longer decide, while others may.
+	Withdrawn Outcome = "withdrawn"
+)
 
 // Expired reports whether n can no longer be sent at now.
 func (n Notification) Expired(now time.Time) bool {
@@ -214,6 +255,24 @@ type InboxItem struct {
 	Data           map[string]string
 	CreateTime     time.Time
 	ReadTime       time.Time
+	// ExpireTime, when not zero, is until when the item asks for something.
+	ExpireTime time.Time
+	// CloseTime is when that was settled, and Outcome how. Both are empty
+	// while the item is open.
+	CloseTime time.Time
+	Outcome   Outcome
+}
+
+// Close closes the item at at with outcome o, and reports whether that
+// changed it: what closed it first stands, but that an approval may still be
+// taken back, and that a decision made in time may become known after it.
+func (i *InboxItem) Close(o Outcome, at time.Time) bool {
+	late := i.Outcome == Approved && o == Denied || i.Outcome == Lapsed && (o == Approved || o == Denied)
+	if !i.CloseTime.IsZero() && !late {
+		return false
+	}
+	i.Outcome, i.CloseTime = o, at
+	return true
 }
 
 // Mask hides most of an address, for responses and logs: a***@example.com,

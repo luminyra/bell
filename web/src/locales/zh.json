@@ -102,6 +102,7 @@
     "rate_limited": "超出频率限制",
     "expired": "发送前已过期",
     "country_not_allowed": "不允许发送到该国家或地区",
+    "not_allowed": "接收者已无权查看",
     "undelivered": "服务商报告未送达"
   },
   "recipient": {
@@ -196,6 +197,7 @@
     "timelineHint": "从收到请求到每个渠道的投递结果。",
     "received": "收到请求",
     "fromTill": "till 触发：{{event}}。",
+    "fromCoffer": "coffer 触发：{{event}}。",
     "fromWard": "ward 触发：{{event}}。",
     "fromApp": "由 {{name}} 的后端请求发送。",
     "sentTo": "发往 {{address}}",
@@ -469,6 +471,17 @@
     "till_invoice_payment_failed": "订阅扣款失败",
     "till_subscription_trial_ending": "试用即将结束",
     "till_subscription_canceled": "订阅已取消",
+    "coffer_approval_requested": "请求批准",
+    "coffer_approval_approved": "请求已批准",
+    "coffer_approval_denied": "请求被拒绝",
+    "coffer_approval_expired": "请求已过期",
+    "coffer_approval_unused": "批准后未使用",
+    "coffer_todo_approved": "站内待办：已批准",
+    "coffer_todo_denied": "站内待办：已拒绝",
+    "coffer_todo_expired": "站内待办：已过期",
+    "coffer_todo_superseded": "站内待办：已重新请求",
+    "coffer_todo_canceled": "站内待办：已取消",
+    "coffer_todo_withdrawn": "站内待办：不再由此人审批",
     "ward_sms_code": "短信验证码",
     "ward_sms_notice": "安全提醒"
   },
@@ -529,6 +542,7 @@
     "rate_limited": "请等限制解除后重新发送。",
     "not_configured": "请先配置渠道。",
     "unknown_user": "请核对后端传来的用户 ID。",
+    "not_allowed": "无需处理：此人已离开组织，或不再管理其凭据。",
     "country_not_allowed": "如需发送，请把它加入 sms_countries。",
     "undelivered": "请确认号码可用，再重新发送。",
     "expired": "内容已过时，不再发送。"

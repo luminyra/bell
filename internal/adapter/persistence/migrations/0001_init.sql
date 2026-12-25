@@ -22,7 +22,13 @@ CREATE TABLE notifications (
 	idempotency_key TEXT        NULL,
 	state           TEXT        NOT NULL,
 	created_at      TIMESTAMPTZ NOT NULL,
-	expires_at      TIMESTAMPTZ NULL
+	expires_at      TIMESTAMPTZ NULL,
+	-- What it asks for, when that is settled at some time, and when that round
+	-- of asking began.
+	thread          TEXT        NOT NULL DEFAULT '',
+	thread_at       TIMESTAMPTZ NULL,
+	-- Whose credential managers alone may see it; empty for no such limit.
+	organization_id TEXT        NOT NULL DEFAULT ''
 );
 
 CREATE UNIQUE INDEX notifications_idempotency ON notifications (app_id, idempotency_key) WHERE idempotency_key IS NOT NULL;
@@ -33,6 +39,21 @@ CREATE INDEX notifications_app ON notifications (app_id, created_at, id);
 CREATE INDEX notifications_user ON notifications (user_id) WHERE user_id <> '';
 CREATE INDEX notifications_email ON notifications (lower(email)) WHERE email <> '';
 CREATE INDEX notifications_phone ON notifications (phone) WHERE phone <> '';
+CREATE INDEX notifications_thread ON notifications (app_id, thread) WHERE thread <> '';
+-- Those that wait for a decision, of people who may stop being allowed to.
+CREATE INDEX notifications_restricted ON notifications (expires_at) WHERE organization_id <> '';
+
+-- Up to when each thread was closed: a notification of an earlier round that
+-- comes late is not sent. Kept as long as notifications are.
+CREATE TABLE closed_threads (
+	app_id    TEXT        NOT NULL,
+	thread    TEXT        NOT NULL,
+	through   TIMESTAMPTZ NOT NULL,
+	closed_at TIMESTAMPTZ NOT NULL,
+	PRIMARY KEY (app_id, thread)
+);
+
+CREATE INDEX closed_threads_closed ON closed_threads (closed_at);
 
 -- A notification on one channel. version guards each update: the relay, a
 -- provider's report and a webhook's outcome may race to end a delivery.
@@ -77,14 +98,23 @@ CREATE TABLE inbox_items (
 	body            TEXT        NOT NULL DEFAULT '',
 	data            JSONB       NOT NULL DEFAULT '{}',
 	created_at      TIMESTAMPTZ NOT NULL,
-	read_at         TIMESTAMPTZ NULL
+	read_at         TIMESTAMPTZ NULL,
+	-- Until when it asks for something, when that was settled, and how.
+	expires_at      TIMESTAMPTZ NULL,
+	closed_at       TIMESTAMPTZ NULL,
+	outcome         TEXT        NOT NULL DEFAULT ''
 );
+
+CREATE INDEX inbox_items_notification ON inbox_items (notification_id);
 
 CREATE INDEX inbox_items_user ON inbox_items (app_id, user_id, created_at DESC, id DESC);
 
 CREATE INDEX inbox_items_unread ON inbox_items (app_id, user_id, created_at) WHERE read_at IS NULL;
 
 CREATE INDEX inbox_items_read ON inbox_items (read_at) WHERE read_at IS NOT NULL;
+
+-- What still asks for something, by when it stops.
+CREATE INDEX inbox_items_open ON inbox_items (expires_at) WHERE expires_at IS NOT NULL AND closed_at IS NULL;
 
 -- Users' preferences. opt_outs is a JSON array of {category, channel}.
 CREATE TABLE preferences (
@@ -97,6 +127,14 @@ CREATE TABLE preferences (
 	opt_outs    JSONB       NOT NULL DEFAULT '[]',
 	updated_at  TIMESTAMPTZ NOT NULL,
 	PRIMARY KEY (app_id, user_id)
+);
+
+-- The users that ward deleted, for good, so that nothing is made for them
+-- again. digest is the SHA-256 of the app and the user ID, in hex, which
+-- tells of nobody who does not know the ID already.
+CREATE TABLE deleted_users (
+	digest     TEXT        PRIMARY KEY,
+	deleted_at TIMESTAMPTZ NOT NULL
 );
 
 -- An app's templates, which come before those of the configuration once a

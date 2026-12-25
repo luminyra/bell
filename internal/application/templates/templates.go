@@ -84,8 +84,8 @@ var parts = map[notify.Channel][]string{
 
 var keyword = regexp.MustCompile(`^[a-z][a-z_]*[0-9]*$`)
 
-// The built-in templates, which word ward's texts and till's billing
-// notices, and their texts in English and Simplified Chinese.
+// The built-in templates, which word ward's texts, till's billing notices
+// and coffer's approvals, and their texts in English and Simplified Chinese.
 var (
 	//go:embed builtin
 	builtin embed.FS
@@ -117,7 +117,43 @@ var (
 	TillCanceled = billing("till.subscription.canceled")
 	// Billing is the category of the till templates. Users may opt out.
 	Billing = Category{Name: "billing"}
+
+	// The notices of coffer's events, in the approvals category, by mail,
+	// push and the inbox: data action, effect (read or write), credential,
+	// the credential's name, expires, a time in UTC, url, the page in
+	// coffer's console, which may be empty, and invocation, its ID.
+	//
+	// CofferRequested asks someone who may decide for an approval.
+	CofferRequested = approvals("coffer.approval.requested")
+	// CofferApproved tells whom it is for that it was approved, and until
+	// when that holds.
+	CofferApproved = approvals("coffer.approval.approved")
+	// CofferDenied tells them that it was denied.
+	CofferDenied = approvals("coffer.approval.denied")
+	// CofferExpired tells them that nobody decided in time.
+	CofferExpired = approvals("coffer.approval.expired")
+	// CofferUnused tells them that it was approved, and not used in time.
+	CofferUnused = approvals("coffer.approval.unused")
+	// Approvals is the category of the coffer templates. Users may opt out.
+	Approvals = Category{Name: "approvals"}
+
+	// The words that an inbox item of CofferRequested takes once it is
+	// settled, with the same data, so that nobody takes it for open.
+	CofferTodoApproved   = settled("coffer.todo.approved")
+	CofferTodoDenied     = settled("coffer.todo.denied")
+	CofferTodoExpired    = settled("coffer.todo.expired")
+	CofferTodoSuperseded = settled("coffer.todo.superseded")
+	CofferTodoCanceled   = settled("coffer.todo.canceled")
+	CofferTodoWithdrawn  = settled("coffer.todo.withdrawn")
 )
+
+func approvals(name string) Template {
+	return Template{Name: name, Category: Approvals.Name, Channels: []notify.Channel{notify.Email, notify.Push, notify.Inbox}}
+}
+
+func settled(name string) Template {
+	return Template{Name: name, Category: Approvals.Name, Channels: []notify.Channel{notify.Inbox}}
+}
 
 func billing(name string) Template {
 	return Template{Name: name, Category: Billing.Name, Channels: []notify.Channel{notify.Email, notify.Push, notify.Inbox}}
@@ -126,7 +162,11 @@ func billing(name string) Template {
 // builtins are the built-in templates by name.
 func builtins() map[string]Template {
 	out := map[string]Template{}
-	for _, t := range []Template{WardCode, WardNotice, TillReceipt, TillRefund, TillPaymentFailed, TillTrialEnding, TillCanceled} {
+	for _, t := range []Template{
+		WardCode, WardNotice, TillReceipt, TillRefund, TillPaymentFailed, TillTrialEnding, TillCanceled,
+		CofferRequested, CofferApproved, CofferDenied, CofferExpired, CofferUnused,
+		CofferTodoApproved, CofferTodoDenied, CofferTodoExpired, CofferTodoSuperseded, CofferTodoCanceled, CofferTodoWithdrawn,
+	} {
 		out[t.Name] = t
 	}
 	return out
@@ -179,7 +219,7 @@ func Load(opts Options, sources ...fs.FS) (*Set, error) {
 		bundle:     bundle,
 		keys:       index,
 		templates:  builtins(),
-		categories: map[string]Category{Security.Name: Security, Billing.Name: Billing},
+		categories: map[string]Category{Security.Name: Security, Billing.Name: Billing, Approvals.Name: Approvals},
 	}
 	for _, c := range opts.Categories {
 		s.categories[c.Name] = c
