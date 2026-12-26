@@ -266,7 +266,7 @@ const json = (res: ServerResponse, v: unknown, status = 200) => {
 };
 
 // api is bell's admin API alone. A state other than the usual is in the
-// address, as /look-error/v1/admin/apps. bridge's preview has it too.
+// address, as /look-error/v1/admin/apps. deck's preview has it too.
 export const api: Connect.NextHandleFunction = async (req, res, next) => {
   const url = new URL(req.url ?? "/", "http://look");
   const [, state, rest] = /^(?:\/look-(\w+))?(\/v1\/.*)$/.exec(url.pathname) ?? [];

@@ -24,9 +24,9 @@ The console has the [look](https://github.com/luminyra/theme#console-look) of [w
 
 `src/features` holds a folder per page, `src/components` the parts pages share, and `src/lib` the API client, signing in, the queries and the logic that `pnpm test` covers.
 
-## In bridge
+## In deck
 
-[bridge](https://github.com/luminyra/bridge), the console of all services, shows these pages too. It installs this directory from git as `bell-console` and imports `bell-console/embed` (`src/embed.tsx`): the whole console without its frame, a card for its first page, and what bell sent one user last and what they chose (`src/features/embed`). bridge signs the operator in and picks the app. [Embedding a console](https://github.com/luminyra/theme/blob/main/console/README.md#embedding-a-console) says how the two fit together. `src/app.tsx` and `src/main.tsx` are of the console that stands alone. An app that bell does not serve yet is added where bridge says so, or on the overview, as the switcher that has it is not there.
+[deck](https://github.com/luminyra/deck), the console of all services, shows these pages too. It installs this directory from git as `bell-console` and imports `bell-console/embed` (`src/embed.tsx`): the whole console without its frame, a card for its first page, and what bell sent one user last and what they chose (`src/features/embed`). deck signs the operator in and picks the app. [Embedding a console](https://github.com/luminyra/theme/blob/main/console/README.md#embedding-a-console) says how the two fit together. `src/app.tsx` and `src/main.tsx` are of the console that stands alone. An app that bell does not serve yet is added where deck says so, or on the overview, as the switcher that has it is not there.
 
 ## Configure
 
