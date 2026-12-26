@@ -171,6 +171,23 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - **Breaking:** `telemetry.otlp_endpoint` must be `host:port` or a gRPC target such as `dns:///collector:4317`; one with `http://`, `https://` or a password is refused at the start, without quoting it. A `nats.url` needs a scheme or a port, as in `nats://nats` or `nats:4222`: a password in its place was looked up as the name of a server, and the log told it.
 - `bell check` finds a malformed `nats.url`, such as a host name alone, and so does the start, before it connects to anything. Until now only the attempt to connect did.
 
+## [event 0.2.0, api 0.3.0] - 2026-12-27
+
+Released as `event/v0.2.0`, `api/v0.3.0`.
+
+### Added
+
+- event: `InboxUpdated`, and `expireTime`, `closeTime` and `outcome` of an inbox item.
+- api: `bell.admin.v1.AdminService` sets up apps, their keys and channels, lists the built-in templates, and has the to-dos and notices of the operator who asks.
+
+### Changed
+
+- event: requires dove/envelope v0.2.0.
+
+### Removed
+
+- **Breaking:** api: `AdminService.ListConfiguredTemplates` and `ConfiguredTemplate`.
+
 ## [0.11.0] - 2026-12-23
 
 Released as `v0.11.0`. The schema is unchanged. Deploy the console again.
