@@ -3,6 +3,7 @@
 package e2e
 
 import (
+	"encoding/base64"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -20,6 +21,7 @@ import (
 	bellsdk "github.com/luminyra/bell/sdk"
 	"github.com/luminyra/hail"
 	"github.com/luminyra/seal"
+	"github.com/luminyra/seal/pass"
 )
 
 const (
@@ -709,10 +711,51 @@ func TestAppsWithoutWard(t *testing.T) {
 	if got := inbox("shop"); !strings.HasPrefix(got, "403 ") || !strings.Contains(got, "BELL_UNKNOWN_APP") {
 		t.Errorf("a user of an app that is off: %s", got)
 	}
+	if !strings.Contains(e.log.String(), `"level":"INFO","msg":"refused a user of an app that is not served","app":"shop"`) {
+		t.Error("the log does not tell of it")
+	}
 	// Nor are operators users of an app, whatever is on.
 	if got := inbox(console); !strings.HasPrefix(got, "401 ") {
 		t.Errorf("an operator: %s", got)
 	}
 	turn("shop", true)
 	in("shop")
+}
+
+// TestBehindGateway has a gateway pass on who a user is, without their token.
+func TestBehindGateway(t *testing.T) {
+	e := start(t)
+	inbox := func(secret, app string) int {
+		t.Helper()
+		key, err := base64.StdEncoding.DecodeString(secret)
+		if err != nil {
+			t.Fatal(err)
+		}
+		gateway, err := pass.NewSigner(pass.SignerConfig{Secret: key})
+		if err != nil {
+			t.Fatal(err)
+		}
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+e.addrs["http"].String()+"/v1/inbox", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := gateway.Write(pass.HeaderCarrier(req.Header), pass.Identity{Issuer: issuer, Subject: "alice", App: app}); err != nil {
+			t.Fatal(err)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_ = resp.Body.Close()
+		return resp.StatusCode
+	}
+	if code := inbox(gatewaySecret, appID); code != http.StatusOK {
+		t.Errorf("a user whom the gateway knows: %d", code)
+	}
+	if code := inbox(base64.StdEncoding.EncodeToString(make([]byte, 32)), appID); code != http.StatusUnauthorized {
+		t.Errorf("signed with another secret: %d", code)
+	}
+	if code := inbox(gatewaySecret, console); code != http.StatusUnauthorized {
+		t.Errorf("an operator: %d", code)
+	}
 }

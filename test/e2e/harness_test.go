@@ -511,6 +511,7 @@ allow_networks = ["127.0.0.0/8"]
 [auth]
 issuer = "%[2]s"
 jwks_url = "%[3]s"
+gateway_secrets = ["`+gatewaySecret+`"]
 
 [ward]
 address = "%[4]s"
@@ -579,6 +580,9 @@ shutdown_timeout = "10s"
 	t.Cleanup(e.nc.Close)
 	return e
 }
+
+// gatewaySecret is what a gateway in front of bell signs identities with.
+const gatewaySecret = "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
 
 func noEnv(string) (string, bool) { return "", false }
 

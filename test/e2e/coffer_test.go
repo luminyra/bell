@@ -119,7 +119,8 @@ check_every = "100ms"
 		t.Errorf("withdrawn: %+v", it)
 	}
 	e.titled("ann", "Approval needed: x.y", "Canceled: x.y")
-	if n := e.count("deliveries d JOIN notifications n ON n.id = d.notification_id WHERE n.user_id = 'liu' AND n.thread = 'coffer:inv-2' AND d.channel = 'push' AND d.state = 'pending' AND n.expires_at <= now()"); n != 1 {
+	// Its time is what bell's clock said, which the database's may be behind.
+	if n := e.count("deliveries d JOIN notifications n ON n.id = d.notification_id WHERE n.user_id = 'liu' AND n.thread = 'coffer:inv-2' AND d.channel = 'push' AND d.state = 'pending' AND n.expires_at <= $1", time.Now()); n != 1 {
 		t.Errorf("%d pushes wait for the end of the quiet hours without being void", n)
 	}
 	e.push.none(t)

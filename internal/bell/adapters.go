@@ -141,7 +141,7 @@ func registerAdapters(c *ioc.Container) {
 	c.Provide(func(c *ioc.Container) (*apps.Verifier, error) {
 		cfg := verifierConfig(c)
 		cfg.GatewaySecrets = c.Need[Config]().Auth.GatewaySecrets
-		return &apps.Verifier{Apps: c.Need[*live.Settings]().UserApps, Config: cfg}, nil
+		return &apps.Verifier{Apps: c.Need[*live.Settings]().UserApps, Config: cfg, Logger: c.Need[*slog.Logger]()}, nil
 	})
 	c.Provide(func(c *ioc.Container) (consoleVerifier, error) {
 		cfg := verifierConfig(c)
