@@ -29,7 +29,7 @@ export function AddApp({ appId = "", onClose }: { appId?: string; onClose: () =>
       onOpenChange={(open) => !open && onClose()}
       title={t("appSettings.add")}
       description={t("appSettings.addHint")}
-      submitLabel={t("common.add")}
+      submitLabel={t("appSettings.add")}
       onSubmit={async (v) => {
         const made = await api.post<AppSettings>("apps", v);
         // The page of the app needs the list that it is in.

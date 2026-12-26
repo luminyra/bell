@@ -90,9 +90,11 @@ function Shown({ settings: s }: { settings: AppSettings }) {
         <Edited key={`limits ${JSON.stringify(s.limits)}`} title={t("appSettings.limits")} description={t("appSettings.limitsHint")} value={s.limits ?? []} check={(l: AppLimit[]) => !l.some(badLimit)} onSave={(limits) => save({ limits })}>
           {(value, set) => <Limits value={value} onChange={set} readOnly={!me.admin} />}
         </Edited>
-        <WardKey settings={s} />
       </Settings>
       {s.app.operators ? <NoKeys /> : <Keys app={id} />}
+      <Settings>
+        <WardKey settings={s} />
+      </Settings>
       {me.admin && (
         <Settings>
           <Row title={t("appSettings.delete")} description={t("appSettings.deleteHint")}>
