@@ -34,6 +34,7 @@ import (
 	"github.com/luminyra/obs/oteltrans"
 	"github.com/luminyra/obs/telemetry"
 	"github.com/luminyra/resil"
+	"github.com/luminyra/seal/safe"
 	"github.com/luminyra/seal/workload"
 	"github.com/luminyra/srv"
 	"github.com/luminyra/wake"
@@ -222,7 +223,16 @@ func registerAdapters(c *ioc.Container) {
 		if cfg.Events.Enabled {
 			events = c.Need[eventOutbox]().Outbox
 		}
+		var volume *notifications.WardVolume
+		if a := cfg.Ward.Mail.Alert; a.Limit > 0 {
+			counter, err := resil.NewSharedLimiter(c.Need[*resil.SQLCounterStore](), "bell.ward.mail", resil.SharedLimiterConfig{Limit: a.Limit, Window: a.Window})
+			if err != nil {
+				return nil, err
+			}
+			volume = &notifications.WardVolume{Counter: counter, Limit: a.Limit, Window: a.Window}
+		}
 		return &notifications.Service{
+			Sealer: c.Need[*safe.Keyring](), WardVolume: volume,
 			Store:     c.Need[*persistence.Store](),
 			Directory: c.Need[*ward.Client](),
 			Senders:   c.Need[*channels.Senders](),

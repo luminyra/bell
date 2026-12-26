@@ -16,6 +16,20 @@ text = "【{app}】验证码 {code}，{minutes} 分钟内有效，请勿告诉�
 [ward.sms.notice.sms]
 text = "【{app}】您的账号已不再使用此手机号。如非本人操作，请联系我们。"
 
+# ward 的邮件，由 ward 自己撰写。
+
+[ward.mail.link.email]
+subject = "{subject}"
+text = "{text}"
+
+[ward.mail.code.email]
+subject = "{subject}"
+text = "{text}"
+
+[ward.mail.notice.email]
+subject = "{subject}"
+text = "{text}"
+
 # till 的账单通知。
 
 [till.payment.receipt.email]

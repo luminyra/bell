@@ -18,6 +18,9 @@ func lookup(env map[string]string) func(string) (string, bool) {
 	return func(k string) (string, bool) { v, ok := env[k]; return v, ok }
 }
 
+// mailSecret signs what ward posts.
+var mailSecret = hail.NewSecret().Encode()
+
 const minimal = `
 secrets = { key = "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=" }
 auth = { issuer = "https://ward.test" }
@@ -90,6 +93,12 @@ events = { enabled = true }
 	}
 
 	for name, c := range map[string]struct{ config, field string }{
+		"ward mail path":        {minimal + `ward = { mail = { path = "/hooks/ward/sms", app = "shop", secrets = ["` + mailSecret + `"] }, texts = { secrets = ["` + mailSecret + `"] } }` + "\n", "ward.mail.path"},
+		"ward mail secret":      {minimal + `ward = { mail = { app = "shop", secrets = ["x"] } }` + "\n", "ward.mail.secrets[0]"},
+		"ward mail app":         {minimal + `ward = { mail = { secrets = ["` + mailSecret + `"] } }` + "\n", "ward.mail.app"},
+		"ward mail console":     {minimal + `console = { app = "ops" }` + "\n" + `ward = { mail = { app = "ops", secrets = ["` + mailSecret + `"] } }` + "\n", "ward.mail.app"},
+		"ward mail alert":       {minimal + `ward = { mail = { alert = { limit = 5, window = "0s" } } }` + "\n", "ward.mail.alert"},
+		"ward retention":        {minimal + `retention = { ward_mail = "0s" }` + "\n", "retention"},
 		"ward undiscovered":     {minimal + `ward = { address = "disc:///ward" }` + "\n", "ward.address"},
 		"ward service":          {minimal + `ward = { address = "disc:///" }` + "\ndiscovery = { enabled = true }\n", "ward.address"},
 		"discovery":             {minimal + `discovery = { enabled = true, address = "0.0.0.0:9090" }` + "\n", "discovery.address"},

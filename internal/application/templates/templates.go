@@ -94,7 +94,12 @@ var (
 	WardCode = Template{Name: "ward.sms.code", Category: "security", Channels: []notify.Channel{notify.SMS}, SMS: SMSTemplate{Params: []string{"code"}}}
 	// WardNotice words ward's notice to a number that an account left.
 	WardNotice = Template{Name: "ward.sms.notice", Category: "security", Channels: []notify.Channel{notify.SMS}}
-	// Security is the category of WardCode and WardNotice.
+	// WardMailLink, WardMailCode and WardMailNotice carry the mail that ward
+	// words itself: data subject and text.
+	WardMailLink   = wardMail(notify.WardMailLink)
+	WardMailCode   = wardMail(notify.WardMailCode)
+	WardMailNotice = wardMail(notify.WardMailNotice)
+	// Security is the category of ward's templates.
 	Security = Category{Name: "security", Required: true}
 
 	// ChannelTest words the message with which an operator tests a channel.
@@ -197,11 +202,15 @@ func billing(name string) Template {
 	return Template{Name: name, Category: Billing.Name, Channels: []notify.Channel{notify.Email, notify.Push, notify.Inbox}}
 }
 
+func wardMail(name string) Template {
+	return Template{Name: name, Category: Security.Name, Channels: []notify.Channel{notify.Email}}
+}
+
 // builtins are the built-in templates by name.
 func builtins() map[string]Template {
 	out := map[string]Template{}
 	for _, t := range []Template{
-		ChannelTest, WardCode, WardNotice, TillReceipt, TillRefund, TillPaymentFailed, TillTrialEnding, TillCanceled,
+		ChannelTest, WardCode, WardNotice, WardMailLink, WardMailCode, WardMailNotice, TillReceipt, TillRefund, TillPaymentFailed, TillTrialEnding, TillCanceled,
 		CofferRequested, CofferApproved, CofferDenied, CofferExpired, CofferUnused,
 		CofferTodoApproved, CofferTodoDenied, CofferTodoExpired, CofferTodoSuperseded, CofferTodoCanceled, CofferTodoWithdrawn,
 		LarkReport, LarkTodoDismissed, LarkTodoUpheld, LarkTodoWithdrawn,
@@ -297,6 +306,12 @@ func Load(opts Options, sources ...fs.FS) (*Set, error) {
 	}
 	var problems []error
 	for _, t := range opts.Templates {
+		if notify.WardMail(t.Name) {
+			// A fallback or another channel would carry a sign-in link where
+			// ward did not send it.
+			problems = append(problems, fmt.Errorf("template %q: names with ward.mail. are those of ward's own mail and cannot be configured", t.Name))
+			continue
+		}
 		if base, ok := s.templates[t.Name]; ok && t.SMS.Params == nil {
 			t.SMS.Params = base.SMS.Params
 		}

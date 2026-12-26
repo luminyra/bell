@@ -43,7 +43,9 @@ func (directory) Contact(context.Context, string, string) (notifications.Contact
 
 type senders struct{}
 
-func (senders) Email(context.Context, string, string, templates.Content, string) error { return nil }
+func (senders) Email(context.Context, string, string, templates.Content, string) (string, error) {
+	return "", nil
+}
 func (senders) Chat(context.Context, string, notify.Channel, notifications.ChatMessage) (string, error) {
 	return "", nil
 }

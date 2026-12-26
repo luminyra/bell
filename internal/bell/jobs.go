@@ -39,7 +39,7 @@ func newJobs(c *ioc.Container) jobs {
 	s.Add(oteltick.Job(ins, tick.Job{
 		Name: "bell.housekeeping", Schedule: interval(cfg.Retention.Every),
 		Run: func(ctx context.Context) error {
-			if _, err := service.Housekeep(ctx, cfg.Retention.Notifications, cfg.Retention.ReadInbox); err != nil {
+			if _, err := service.Housekeep(ctx, notifications.Keep{Notifications: cfg.Retention.Notifications, WardMail: cfg.Retention.WardMail, ReadInbox: cfg.Retention.ReadInbox}); err != nil {
 				return err
 			}
 			if _, err := audit.Retain(ctx, func(string) time.Duration { return cfg.Retention.Audit }); err != nil {

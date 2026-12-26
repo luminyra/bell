@@ -103,7 +103,7 @@ func (s *Service) through(ctx context.Context, senders notifications.Senders, r 
 	id := uuid.NewV7().String()
 	switch r.Channel {
 	case notify.Email:
-		return "", senders.Email(ctx, r.App, r.Address, words, id)
+		return senders.Email(ctx, r.App, r.Address, words, id)
 	case notify.SMS:
 		return senders.SMS(ctx, r.App, notifications.SMSMessage{To: r.Address, Text: words.Text, Template: r.Template, Params: r.Params})
 	case notify.Push:

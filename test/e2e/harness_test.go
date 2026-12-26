@@ -36,7 +36,6 @@ import (
 	"github.com/luminyra/bell/internal/domain/notify"
 	bellsdk "github.com/luminyra/bell/sdk"
 	"github.com/luminyra/cask/casktest"
-	"github.com/luminyra/dove"
 	"github.com/luminyra/dove/smtp"
 	"github.com/luminyra/hail"
 	"github.com/luminyra/resil"
@@ -194,17 +193,11 @@ func (r *recorder[T]) none(t testing.TB) {
 // mailer is the app's fake mail server.
 type mailer struct{ *recorder[smtp.Mail] }
 
-func (m mailer) Publish(_ context.Context, msgs ...dove.Message) error {
-	for _, msg := range msgs {
-		var mail smtp.Mail
-		if err := json.Unmarshal(msg.Payload, &mail); err != nil {
-			return err
-		}
-		if err := m.record(mail.To, mail); err != nil {
-			return err
-		}
+func (m mailer) Send(_ context.Context, id string, mail smtp.Mail) (string, error) {
+	if err := m.record(mail.To, mail); err != nil {
+		return "", err
 	}
-	return nil
+	return "<" + id + "@mail.test>", nil
 }
 
 // texter is the app's fake SMS provider.

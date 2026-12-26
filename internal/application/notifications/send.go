@@ -51,6 +51,9 @@ type SendNotification struct {
 	Draft
 	// now is when the call was made, for the expire time; zero is now.
 	now time.Time
+	// ward says that ward handed the mail over, which alone may use the
+	// templates of its mail and has bounds of its own for the data.
+	ward bool
 }
 
 // Sent is the accepted notification, or the earlier one of the same
@@ -96,8 +99,10 @@ func (c SendNotification) Validate() error {
 			return notify.Invalid(chatFields[ch], "The ID may have up to 128 letters, digits and the characters _ - . @, and does not start with . or @.")
 		}
 	}
-	if err := CheckData(d.Data); err != nil {
-		return err
+	if !c.ward {
+		if err := cmp.Or(checkWardTemplate(d.Template), CheckData(d.Data)); err != nil {
+			return err
+		}
 	}
 	for _, c := range d.Channels {
 		if !c.Valid() {

@@ -44,6 +44,18 @@ insecure = true
 path = "/hooks/ward/sms"
 secrets = []
 
+# ward's mail.bell.url, on the internal listener, for a ward whose mail goes
+# through bell: set ward's mail.transport to "bell", mail.bell.url to
+# http://<bell>:9100/hooks/ward/mail, and list ward's mail.bell.secret here.
+[ward.mail]
+path = "/hooks/ward/mail"
+secrets = []
+# The app whose email, set up in the console, sends the mail of every ward app.
+app = ""
+# Logs an error when ward hands over more than limit mails within window. They
+# are sent all the same. 0 raises none.
+alert = { limit = 0, window = "1h" }
+
 # The users that ward deletes, of whom bell then deletes what it has: over
 # bell's NATS, or by a webhook of ward to http://<bell>:9100/hooks/ward with
 # user.deleted and machine.deleted. Turn one of them on in production.
@@ -136,6 +148,7 @@ url = ""
 # How long records are kept:
 #   [retention]
 #   notifications = "720h"
+#   ward_mail = "168h"
 #   read_inbox = "2160h"
 #   audit = "8760h"
 

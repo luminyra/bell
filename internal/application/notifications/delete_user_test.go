@@ -31,11 +31,11 @@ func (d during) Allow(context.Context, string, notify.Channel, string) bool {
 	return true
 }
 
-func (d during) Email(context.Context, string, string, templates.Content, string) error {
+func (d during) Email(context.Context, string, string, templates.Content, string) (string, error) {
 	if d.mail != nil {
 		d.mail()
 	}
-	return d.err
+	return "", d.err
 }
 
 // contactHook runs do while ward is asked about a user.
@@ -356,7 +356,7 @@ func TestCloseThread(t *testing.T) {
 			t.Fatal(err)
 		}
 		s.Now = func() time.Time { return time.Now().Add(2 * time.Hour) }
-		if n, err := s.Housekeep(ctx, time.Hour, time.Hour); err != nil || n != 1 {
+		if n, err := s.Housekeep(ctx, notifications.Keep{Notifications: time.Hour, WardMail: time.Hour, ReadInbox: time.Hour}); err != nil || n != 1 {
 			t.Errorf("housekeeping: %d %v", n, err)
 		}
 		if err := s.CloseThread(ctx, notifications.CloseThread{App: "a"}); !errors.Is(err, notify.ErrInvalid) {

@@ -49,6 +49,9 @@ func (h resendDelivery) Handle(ctx context.Context, c ResendDelivery) (Resent, e
 	if again, ok := resentAs(n, old); ok {
 		return again, nil
 	}
+	if n.Confidential() {
+		return Resent{}, unresendable("bell deletes a sign-in link or code once its mail ends; have ward send a new one")
+	}
 	if !old.Resendable(n, s.now()) {
 		return Resent{}, notify.ErrNotResendable
 	}

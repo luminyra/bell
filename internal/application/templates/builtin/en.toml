@@ -19,6 +19,20 @@ text = "{app}: your code is {code}. It expires in {minutes} minutes. Do not shar
 [ward.sms.notice.sms]
 text = "{app}: your account no longer uses this phone number. If you did not change it, contact us."
 
+# ward's mail, which ward words itself.
+
+[ward.mail.link.email]
+subject = "{subject}"
+text = "{text}"
+
+[ward.mail.code.email]
+subject = "{subject}"
+text = "{text}"
+
+[ward.mail.notice.email]
+subject = "{subject}"
+text = "{text}"
+
 # till's billing notices.
 
 [till.payment.receipt.email]

@@ -66,6 +66,9 @@ func (a App) Takes(c notify.Channel, address string) error {
 // notify.ErrInvalid: an address that is none of the channel, a channel that
 // the template does not go to, or one that the app cannot send to the address.
 func (s *Service) CheckTest(t Test) error {
+	if err := checkWardTemplate(t.Template.Template.Name); err != nil {
+		return err
+	}
 	if t.Channel != notify.Email && t.Channel != notify.SMS && !t.Channel.Chat() {
 		return notify.Invalid("channel", "Tests of a template go by email, SMS and the chat channels.")
 	}

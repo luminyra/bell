@@ -77,6 +77,14 @@ type Store interface {
 	// the locale it is worded in, or returns writ.ErrConflict when it is no
 	// longer in from.
 	SetState(ctx context.Context, id string, from, to notify.State, locale string) error
+	// ClearData deletes the data of a notification.
+	ClearData(ctx context.Context, id string) error
+	// ClearExpired deletes the data of the notifications of templates that
+	// expired before before, and returns how many had any.
+	ClearExpired(ctx context.Context, templates []string, before time.Time) (int64, error)
+	// DeleteNotifications deletes the notifications of templates made before
+	// before, with their deliveries, and returns how many there were.
+	DeleteNotifications(ctx context.Context, templates []string, before time.Time) (int64, error)
 	// AddDeliveries stores new deliveries and tracks them with writ.Track.
 	AddDeliveries(ctx context.Context, ds ...*notify.Delivery) error
 	// AddResend stores a delivery that sends another again and tracks it, or
@@ -189,7 +197,9 @@ type Directory interface {
 // user without a device to push to, and ErrUnanswered and ErrWardKey as those of Directory do;
 // any other error is tried again.
 type Senders interface {
-	Email(ctx context.Context, app, to string, c templates.Content, id string) error
+	// Email returns the Message-ID that the mail server gave the mail, or ""
+	// when it named none.
+	Email(ctx context.Context, app, to string, c templates.Content, id string) (string, error)
 	SMS(ctx context.Context, app string, m SMSMessage) (string, error)
 	Push(ctx context.Context, app, user string, c templates.Content, n notify.Notification) error
 	// Chat sends on one of the chat channels.

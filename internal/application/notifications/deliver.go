@@ -7,6 +7,8 @@ import (
 	"log/slog"
 	"maps"
 	"slices"
+	"strings"
+	"unicode"
 
 	"github.com/luminyra/bell/internal/application/templates"
 	"github.com/luminyra/bell/internal/domain/notify"
@@ -99,7 +101,8 @@ func (h deliverNotification) attempt(ctx context.Context, n notify.Notification,
 	if d.Channel.NeedsUser() || recipientKey == "" {
 		recipientKey = n.Recipient.UserID
 	}
-	if d.Attempts == 0 && s.Limits != nil && !s.Limits.Allow(ctx, n.App, d.Channel, recipientKey) {
+	// ward limits its own mail, and its owner waits for this one.
+	if !notify.WardMail(n.Template) && d.Attempts == 0 && s.Limits != nil && !s.Limits.Allow(ctx, n.App, d.Channel, recipientKey) {
 		return finish(notify.Throttled, notify.ReasonRateLimited, "")
 	}
 	t, ok, err := s.template(ctx, n)
@@ -109,7 +112,20 @@ func (h deliverNotification) attempt(ctx context.Context, n notify.Notification,
 	if !ok {
 		return finish(notify.Failed, notify.ReasonRefused, "the template is no longer configured")
 	}
-	content, err := t.Render(n.Locale, t.Template, d.Channel, cloneData(n))
+	retry := func(err error) error {
+		err = notSent{d.Channel, err}
+		if _, saveErr := s.useCases().recordAttempt.Handle(ctx, RecordAttempt{Delivery: *d, Cause: errors.Unwrap(err).Error()}); saveErr != nil {
+			return errors.Join(err, saveErr)
+		}
+		return err
+	}
+	data, err := s.dataOf(n, d.Address)
+	if err != nil {
+		// The key may come back with the configuration.
+		d.Attempts++
+		return retry(err)
+	}
+	content, err := t.Render(n.Locale, t.Template, d.Channel, data)
 	if err != nil {
 		return finish(notify.Failed, notify.ReasonRefused, err.Error())
 	}
@@ -123,6 +139,10 @@ func (h deliverNotification) attempt(ctx context.Context, n notify.Notification,
 		return err
 	}
 	err = h.send(ctx, n, t.Template, d, content)
+	if n.Confidential() {
+		err = withoutReply(err)
+	}
+	err = printable(err)
 	switch {
 	case err == nil:
 		return finish(notify.Sent, "", "")
@@ -133,10 +153,7 @@ func (h deliverNotification) attempt(ctx context.Context, n notify.Notification,
 	case s.waits(n, d, err):
 		return err // no attempt: ward did not say to which devices, or there is nothing to send with.
 	}
-	if _, saveErr := s.useCases().recordAttempt.Handle(ctx, RecordAttempt{Delivery: *d, Cause: err.Error()}); saveErr != nil {
-		return errors.Join(notSent{d.Channel, err}, saveErr)
-	}
-	return notSent{d.Channel, err}
+	return retry(err)
 }
 
 // notSent is a failure to send on a channel that may pass, whose delivery has
@@ -151,19 +168,61 @@ type notSent struct {
 func (e notSent) Error() string { return string(e.Channel) + ": not sent; the delivery has the error" }
 func (e notSent) Unwrap() error { return e.Err }
 
+// printable returns err, with a space for each control character of its text
+// and without what is not UTF-8. It may quote a server, and PostgreSQL would
+// refuse to record a NUL.
+func printable(err error) error {
+	if err == nil {
+		return nil
+	}
+	text := strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, strings.ToValidUTF8(err.Error(), ""))
+	if text == err.Error() {
+		return err
+	}
+	return printableError{text, err}
+}
+
+type printableError struct {
+	text string
+	err  error
+}
+
+func (e printableError) Error() string { return e.text }
+func (e printableError) Unwrap() error { return e.err }
+
+// maxProviderID bounds the bytes of a provider's ID of a message.
+const maxProviderID = 255
+
+// providerID returns id, or nothing when it is too long or not printable
+// ASCII. The message is out: an odd ID must not keep it from being recorded
+// as sent, or it would go out again.
+func providerID(id string) string {
+	if len(id) > maxProviderID || strings.ContainsFunc(id, func(r rune) bool { return r < ' ' || r > '~' }) {
+		return ""
+	}
+	return id
+}
+
 // send sends d on its channel and sets its provider ID.
 func (h deliverNotification) send(ctx context.Context, n notify.Notification, t templates.Template, d *notify.Delivery, c templates.Content) error {
 	s := h.s
 	switch d.Channel {
 	case notify.Email:
-		return s.Senders.Email(ctx, n.App, d.Address, c, d.ID())
+		id, err := s.Senders.Email(ctx, n.App, d.Address, c, d.ID())
+		d.ProviderID = providerID(id)
+		return err
 	case notify.SMS:
 		m := SMSMessage{To: d.Address, Text: c.Text, Template: t.SMS.Template}
 		for _, name := range t.SMS.Params {
 			m.Params = append(m.Params, Param{Name: name, Value: n.Data[name]})
 		}
 		id, err := s.Senders.SMS(ctx, n.App, m)
-		d.ProviderID = id
+		d.ProviderID = providerID(id)
 		return err
 	}
 	if d.Channel.Chat() {
@@ -180,7 +239,7 @@ func (h deliverNotification) send(ctx context.Context, n notify.Notification, t 
 			}
 		}
 		id, err := s.Senders.Chat(ctx, n.App, d.Channel, m)
-		d.ProviderID = id
+		d.ProviderID = providerID(id)
 		return err
 	}
 	return s.Senders.Push(ctx, n.App, n.Recipient.UserID, c, n)

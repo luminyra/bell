@@ -193,7 +193,7 @@ func (s *Admin) notification(ctx context.Context, n notify.Notification) *adminv
 		}
 		out.DataHidden = len(n.Data) > 0
 	}
-	if c := s.Catalog.Category(n.App, n.Category); (c.Required || c.Name == "") && len(n.Data) > 0 {
+	if c := s.Catalog.Category(n.App, n.Category); (c.Required || c.Name == "" || n.Confidential()) && len(n.Data) > 0 {
 		// A sign-in code lets whoever reads it in, for as long as it lasts.
 		// A category that the app has no more may have been
 		// required.

@@ -126,10 +126,26 @@ func (s *Service) Preferences(ctx context.Context, u User) (notify.Preferences, 
 	return s.useCases().preferences.Handle(ctx, GetPreferences{u})
 }
 
-// Housekeep deletes notifications older than keep and read inbox items read
-// longer than keepRead ago. It is a chore of the housekeeping worker, not a
+// Keep is how long Housekeep leaves records.
+type Keep struct {
+	// Notifications is counted from when they were made, WardMail likewise
+	// for those of ward's mail, and ReadInbox from when an item was read.
+	Notifications, WardMail, ReadInbox time.Duration
+}
+
+// Housekeep deletes the records older than keep says, and the data of
+// confidential notifications that expired before the relay ended them. It is a chore of the housekeeping worker, not a
 // use case: it raises nothing and needs no transaction of its own.
-func (s *Service) Housekeep(ctx context.Context, keep, keepRead time.Duration) (int64, error) {
+func (s *Service) Housekeep(ctx context.Context, keep Keep) (int64, error) {
 	now := s.now()
-	return s.Store.Housekeep(ctx, now.Add(-keep), now.Add(-keepRead))
+	cleared, err := s.Store.ClearExpired(ctx, notify.ConfidentialTemplates, now)
+	if err != nil {
+		return 0, err
+	}
+	deleted, err := s.Store.Housekeep(ctx, now.Add(-keep.Notifications), now.Add(-keep.ReadInbox))
+	if err != nil {
+		return cleared + deleted, err
+	}
+	ward, err := s.Store.DeleteNotifications(ctx, notify.WardMailTemplates, now.Add(-keep.WardMail))
+	return cleared + deleted + ward, err
 }

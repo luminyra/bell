@@ -239,7 +239,7 @@ func TestAsksOfReviewers(t *testing.T) {
 		}
 	}
 	s.Now = func() time.Time { return at.Add(1000 * time.Hour) }
-	if n, err := s.Housekeep(ctx, time.Hour, time.Hour); err != nil || n != 2 {
+	if n, err := s.Housekeep(ctx, notifications.Keep{Notifications: time.Hour, WardMail: time.Hour, ReadInbox: time.Hour}); err != nil || n != 2 {
 		t.Errorf("deleted %d: %v", n, err)
 	}
 	want("u", "Do X ")
@@ -267,7 +267,7 @@ func TestAsksOfReviewers(t *testing.T) {
 	if _, _, err := s.Send(ctx, "a", notifications.Draft{Recipient: notify.Recipient{UserID: "x"}, Template: "i", Data: map[string]string{"x": "X"}, Thread: round}); !errors.Is(err, notify.ErrThreadClosed) {
 		t.Errorf("late: %v", err)
 	}
-	if n, err := s.Housekeep(ctx, time.Hour, time.Hour); err != nil || n == 0 {
+	if n, err := s.Housekeep(ctx, notifications.Keep{Notifications: time.Hour, WardMail: time.Hour, ReadInbox: time.Hour}); err != nil || n == 0 {
 		t.Errorf("deleted %d: %v", n, err)
 	}
 	want("u")

@@ -87,7 +87,7 @@ func TestDefinitions(t *testing.T) {
 		t.Fatal(err)
 	}
 	all := s.Definitions()
-	if len(all) != 30 {
+	if len(all) != 33 {
 		t.Errorf("%d templates", len(all))
 	}
 	d := all["order.shipped"]
@@ -106,7 +106,7 @@ func TestDefinitions(t *testing.T) {
 		}
 		configured, _ := s.Template(name)
 		data := map[string]string{}
-		for _, k := range []string{"order", "app", "code", "minutes", "amount", "currency", "description", "payment", "plan", "url", "next_attempt", "trial_end", "action", "credential", "expires", "kind"} {
+		for _, k := range []string{"order", "app", "code", "minutes", "amount", "currency", "description", "payment", "plan", "url", "next_attempt", "trial_end", "action", "credential", "expires", "kind", "subject", "text"} {
 			data[k] = "<" + k + ">"
 		}
 		for _, c := range r.Reachable(r.Template) {

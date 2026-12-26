@@ -3,6 +3,7 @@ package notifications
 import (
 	"context"
 	"log/slog"
+	"slices"
 
 	"github.com/luminyra/bell/internal/domain/notify"
 )
@@ -36,7 +37,7 @@ func (h recordPlan) Handle(ctx context.Context, c RecordPlan) (struct{}, error) 
 	}
 	if !ok {
 		s.logger().WarnContext(ctx, "notification of a template no longer configured", slog.String("notification", n.ID), slog.String("template", n.Template))
-		return struct{}{}, s.Store.SetState(ctx, n.ID, notify.NotificationAccepted, notify.NotificationFailed, n.Locale)
+		return struct{}{}, s.failPlan(ctx, n)
 	}
 	who := recipient{contact: c.Contact, prefs: c.Preferences}
 	n.Locale = t.Locale(n.Locale, who.prefs.Locale, s.app(n.App).DefaultLocale)
@@ -52,5 +53,18 @@ func (h recordPlan) Handle(ctx context.Context, c RecordPlan) (struct{}, error) 
 	if err := s.Store.SetState(ctx, n.ID, notify.NotificationAccepted, notify.NotificationPlanned, n.Locale); err != nil {
 		return struct{}{}, err
 	}
+	if !slices.ContainsFunc(planned, func(d *notify.Delivery) bool { return d.State == notify.Pending }) {
+		if err := s.wipe(ctx, n); err != nil {
+			return struct{}{}, err
+		}
+	}
 	return struct{}{}, s.Store.AddDeliveries(ctx, planned...)
+}
+
+// failPlan ends n, an accepted notification that cannot be planned.
+func (s *Service) failPlan(ctx context.Context, n notify.Notification) error {
+	if err := s.Store.SetState(ctx, n.ID, notify.NotificationAccepted, notify.NotificationFailed, n.Locale); err != nil {
+		return err
+	}
+	return s.wipe(ctx, n)
 }

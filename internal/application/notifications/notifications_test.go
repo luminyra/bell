@@ -101,8 +101,8 @@ func (d directory) Contact(ctx context.Context, _, _ string) (notifications.Cont
 
 type senders struct{ err error }
 
-func (s senders) Email(context.Context, string, string, templates.Content, string) error {
-	return s.err
+func (s senders) Email(context.Context, string, string, templates.Content, string) (string, error) {
+	return "", s.err
 }
 func (senders) Chat(context.Context, string, notify.Channel, notifications.ChatMessage) (string, error) {
 	return "", nil
@@ -289,7 +289,7 @@ func TestExpiredAndFailures(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	if n, err := s.Housekeep(ctx, -2*time.Hour, time.Hour); err != nil || n == 0 {
+	if n, err := s.Housekeep(ctx, notifications.Keep{Notifications: -2 * time.Hour, WardMail: time.Hour, ReadInbox: time.Hour}); err != nil || n == 0 {
 		t.Errorf("housekeep: %d %v", n, err)
 	}
 }

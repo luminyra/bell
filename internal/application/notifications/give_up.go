@@ -36,7 +36,7 @@ func (h giveUp) Handle(ctx context.Context, c GiveUp) (struct{}, error) {
 			return struct{}{}, err
 		}
 		s.logger().WarnContext(ctx, "notification not planned", slog.String("notification", c.ID), slog.String("error", c.Cause))
-		return struct{}{}, s.Store.SetState(ctx, c.ID, notify.NotificationAccepted, notify.NotificationFailed, n.Locale)
+		return struct{}{}, s.failPlan(ctx, n)
 	case TopicDeliver:
 		d, err := s.Store.Delivery(ctx, c.ID)
 		if errors.Is(err, notify.ErrNotFound) {

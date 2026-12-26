@@ -20,15 +20,15 @@ import (
 	"github.com/luminyra/bell/internal/application/notifications"
 	"github.com/luminyra/bell/internal/application/templates"
 	"github.com/luminyra/bell/internal/domain/notify"
-	"github.com/luminyra/dove"
 	"github.com/luminyra/dove/smtp"
 	"github.com/luminyra/hail"
 	"github.com/luminyra/resil"
 )
 
-// Mailer sends a mail message, as *smtp.Publisher does.
+// Mailer sends a mail and returns the Message-ID that the server gave it, as
+// *smtp.Publisher does.
 type Mailer interface {
-	Publish(ctx context.Context, msgs ...dove.Message) error
+	Send(ctx context.Context, id string, m smtp.Mail) (string, error)
 }
 
 // PushSender sends to devices, as *beam.Router does.
@@ -95,26 +95,23 @@ func (a App) missing(c notify.Channel) error {
 	return errNotConfigured
 }
 
-// Email sends c as a plain-text mail to to. A mail the server refuses for
-// good is refused.
-func (s *Senders) Email(ctx context.Context, app, to string, c templates.Content, id string) error {
+// Email sends c as a mail to to, and returns the Message-ID that the server
+// gave it. A mail the server refuses for good is refused.
+func (s *Senders) Email(ctx context.Context, app, to string, c templates.Content, id string) (string, error) {
 	a := s.Apps.Senders(app)
 	mailer := a.Mailer
 	if mailer == nil {
-		return a.missing(notify.Email)
+		return "", a.missing(notify.Email)
 	}
-	msg, err := smtp.Message("bell.email", smtp.Mail{To: to, Subject: c.Subject, Text: c.Text, HTML: c.HTML})
-	if err != nil {
-		return fmt.Errorf("%w: %w", notifications.ErrRefused, err)
+	m := smtp.Mail{To: to, Subject: c.Subject, Text: c.Text, HTML: c.HTML}
+	if err := m.Validate(); err != nil {
+		return "", fmt.Errorf("%w: %w", notifications.ErrRefused, err)
 	}
-	msg.ID = id
-	if err := mailer.Publish(ctx, msg); err != nil {
-		if resil.IsStop(err) {
-			return fmt.Errorf("%w: %w", notifications.ErrRefused, err)
-		}
-		return err
+	assigned, err := mailer.Send(ctx, id, m)
+	if resil.IsStop(err) {
+		return "", fmt.Errorf("%w: %w", notifications.ErrRefused, err)
 	}
-	return nil
+	return assigned, err
 }
 
 // SMS sends m through the app's provider.

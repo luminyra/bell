@@ -31,6 +31,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The console says where email has no channel, on the overview and the channel's page, with the steps to set it up.
 - A notification has a timeline, from which a failed delivery is sent again. Preferences show the quiet hours on a day, with the time it is for the user, and every category by channel. The notifications are a press away from those that failed or wait.
 - The console can be embedded in [deck](https://github.com/luminyra/deck), one console for all services: `web/` is a package that exports its pages, a card for deck's first page, and what bell sent one user last and what they chose. By itself it works as before.
+- `ward.mail` receives the mail of a ward whose `mail.transport` is `bell`, on the internal listener, and sends it through the email of one app, which is set up in the console. Links and codes are sealed with the key of `[secrets]`, appear in no log, event or API, are deleted when the mail ends, and cannot be sent again. The built-in templates `ward.mail.link`, `ward.mail.code` and `ward.mail.notice` carry them; names with `ward.mail.` can be neither sent by backends nor used for templates.
+- `ward.mail.alert` logs an error when ward hands over more mail within a window than expected. The mail is sent all the same.
+- `retention.ward_mail`, a week by default: how long the records of ward's mail are kept.
+- A sent mail's `providerId` is the Message-ID that the mail server gave it, when its answer names one.
 
 ### Changed
 
@@ -159,6 +163,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The console takes over a language and a scheme from its address only when they come with the answer to its own sign-in.
 - What the console says about a sign-in at ward that failed is in the language of the page.
 - After a restart of PostgreSQL the first requests no longer fail with an internal error: bell does not use a pooled connection that the server has closed, with the driver of `cask/postgres`, and begins a transaction again when its connection is lost meanwhile.
+- A message that a provider took is recorded as sent whatever ID the provider names: one that is too long or not printable ASCII is left out. An answer of a server that is not UTF-8 or has control characters no longer keeps a failure from being recorded.
 
 ### Security
 

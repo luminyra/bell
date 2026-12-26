@@ -123,6 +123,9 @@ type Ward struct {
 	// Texts receives what ward posts to its sms.url, on the internal
 	// listener.
 	Texts WardTexts `toml:"texts" env:"TEXTS"`
+	// Mail receives what ward posts to its mail.bell.url, on the internal
+	// listener.
+	Mail WardMail `toml:"mail" env:"MAIL"`
 	// Events are ward's events over NATS JetStream, and Webhook receives its
 	// webhooks. By either one bell hears of the users and machines that ward
 	// deleted, and deletes what it keeps of them.
@@ -179,6 +182,32 @@ type WardTexts struct {
 	// Secrets are ward's sms.secret, a whsec_ secret; the old and the new
 	// one while it rotates. Empty turns the endpoint off.
 	Secrets []string `toml:"secrets" env:"SECRETS" secret:"true"`
+}
+
+// WardMail receives ward's mail, which ward words, and sends it through the
+// mail server of one of the apps. The text of a mail with a link or a code is
+// sealed with the key of Config.Secrets while it waits.
+type WardMail struct {
+	// Path is where ward posts: set ward's mail.bell.url to
+	// http://<bell>:<internal port><path>.
+	Path string `toml:"path" env:"PATH" default:"/hooks/ward/mail"`
+	// Secrets are ward's mail.bell.secret, a whsec_ secret; the old and the
+	// new one while it rotates. Empty turns the endpoint off.
+	Secrets []string `toml:"secrets" env:"SECRETS" secret:"true"`
+	// App is the ID of the app whose email, set up in the console, sends the
+	// mail of every ward app, and under which it is recorded. While that
+	// cannot be used, bell takes no mail and ward keeps it.
+	App string `toml:"app" env:"APP"`
+	// Alert says how much mail ward usually hands over at most.
+	Alert WardMailAlert `toml:"alert" env:"ALERT"`
+}
+
+// WardMailAlert has bell log an error when ward hands over more than Limit
+// mails within Window. They are sent all the same.
+type WardMailAlert struct {
+	// Limit of zero raises no alert.
+	Limit  int           `toml:"limit" env:"LIMIT"`
+	Window time.Duration `toml:"window" env:"WINDOW" default:"1h"`
 }
 
 // Console says who may use bell's web console, a static site of its own that
@@ -305,6 +334,9 @@ type Retention struct {
 	// Notifications are deleted with their deliveries after this long, and
 	// the marks of the threads that were closed.
 	Notifications time.Duration `toml:"notifications" env:"NOTIFICATIONS" default:"720h"`
+	// WardMail is how long the records of ward's mail are kept, which tell
+	// who changed a password or an address, and when.
+	WardMail time.Duration `toml:"ward_mail" env:"WARD_MAIL" default:"168h"`
 	// ReadInbox items are deleted this long after they were read. Unread
 	// items stay.
 	ReadInbox time.Duration `toml:"read_inbox" env:"READ_INBOX" default:"2160h"`

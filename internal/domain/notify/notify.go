@@ -246,9 +246,10 @@ type Delivery struct {
 
 // Resendable reports whether d, a delivery of n, may be sent again at now:
 // it failed, or a rate limit held it back, it was not sent again before,
-// and n has not expired.
+// and n has not expired and still has its data, which a confidential one
+// loses when it ends.
 func (d Delivery) Resendable(n Notification, now time.Time) bool {
-	return (d.State == Failed || d.State == Throttled) && n.State == NotificationPlanned && !n.Expired(now) &&
+	return (d.State == Failed || d.State == Throttled) && n.State == NotificationPlanned && !n.Expired(now) && !n.Confidential() &&
 		!slices.ContainsFunc(n.Deliveries, func(x Delivery) bool { return x.ResendOf == d.ID() })
 }
 

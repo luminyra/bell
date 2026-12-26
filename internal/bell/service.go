@@ -102,6 +102,9 @@ func registerService(c *ioc.Container) {
 			if len(cfg.Ward.Texts.Secrets) > 0 {
 				routes["POST "+cfg.Ward.Texts.Path] = loaded(use, wardTexts(cfg, service, use, logger))
 			}
+			if m := cfg.Ward.Mail; len(m.Secrets) > 0 {
+				routes["POST "+m.Path] = loaded(use, &hook.WardMail{Mailer: service, Secrets: secretsOf(m.Secrets), App: m.App, Logger: logger})
+			}
 			if w := cfg.Ward.Webhook; w.Configured() {
 				h, err := wardsdk.Webhook{
 					Events: wardport.Deletions(service), Secrets: w.Secrets, AppSecrets: w.AppSecrets,
@@ -213,13 +216,19 @@ func loaded(use *live.Settings, next http.Handler) http.Handler {
 }
 
 func wardTexts(cfg Config, service *notifications.Service, use *live.Settings, logger *slog.Logger) http.Handler {
-	h := &hook.WardTexts{Sender: service, Serves: use.Serves, Logger: logger}
-	for _, s := range cfg.Ward.Texts.Secrets {
+	h := &hook.WardTexts{Sender: service, Secrets: secretsOf(cfg.Ward.Texts.Secrets), Serves: use.Serves, Logger: logger}
+	return h.Handler()
+}
+
+// secretsOf parses webhook secrets that Validate has checked.
+func secretsOf(list []string) []hail.Secret {
+	var out []hail.Secret
+	for _, s := range list {
 		if secret, err := hail.ParseSecret(s); err == nil {
-			h.Secrets = append(h.Secrets, secret)
+			out = append(out, secret)
 		}
 	}
-	return h.Handler()
+	return out
 }
 
 // newServer serves bell's API over gRPC and HTTP/JSON.

@@ -29,9 +29,9 @@ type sender struct {
 	sent int
 }
 
-func (s *sender) Email(ctx context.Context, _, _ string, _ templates.Content, _ string) error {
+func (s *sender) Email(ctx context.Context, _, _ string, _ templates.Content, _ string) (string, error) {
 	s.sent++
-	return s.send(ctx)
+	return "", s.send(ctx)
 }
 
 func (*sender) SMS(context.Context, string, notifications.SMSMessage) (string, error) { return "", nil }

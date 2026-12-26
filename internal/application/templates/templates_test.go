@@ -133,6 +133,8 @@ func TestLoadRejects(t *testing.T) {
 		opts  templates.Options
 		wants string
 	}{
+		"ward's mail": {templates.Options{Templates: []templates.Template{
+			{Name: "ward.mail.link", Channels: []notify.Channel{notify.Email, notify.SMS}}}}, "ward's own mail"},
 		"category": {templates.Options{Templates: []templates.Template{shipped}}, `category "orders"`},
 		"name": {templates.Options{Categories: []templates.Category{{Name: "c"}}, Templates: []templates.Template{
 			{Name: "a b", Category: "c", Channels: []notify.Channel{notify.Inbox}}}}, "without spaces"},

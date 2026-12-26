@@ -9,6 +9,7 @@ import (
 	"maps"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 	"uuid"
 
@@ -34,7 +35,12 @@ type Service struct {
 	Senders   Senders
 	Templates Templates
 	Limits    Limiter
-	Apps      Apps
+	// Sealer encrypts the text of confidential notifications. Nil accepts
+	// and sends none.
+	Sealer Sealer
+	// WardVolume watches how much mail ward hands over. Nil does not.
+	WardVolume *WardVolume
+	Apps       Apps
 	// Layers are the outermost layers of every use case, such as
 	// otelwrit's middleware and writ.Log; nil adds none.
 	Layers []writ.Layer
@@ -57,6 +63,9 @@ type Service struct {
 	// command. Nil records nothing, which suits tests only.
 	Audit  audit.Recorder
 	Logger *slog.Logger
+
+	// wardAlert is when WardVolume was last found exceeded.
+	wardAlert atomic.Pointer[time.Time]
 
 	once sync.Once
 	uc   useCases
@@ -334,6 +343,10 @@ func (s *Service) plan(n notify.Notification, t templates.Resolved, who recipien
 func (s *Service) finish(ctx context.Context, n notify.Notification, d *notify.Delivery, state notify.DeliveryState, reason, cause string, who *recipient) error {
 	d.Finish(n, state, reason, cause, s.now())
 	if err := s.Store.SaveDelivery(ctx, d); err != nil {
+		return err
+	}
+	// A confidential notification has one channel and no fallback.
+	if err := s.wipe(ctx, n); err != nil {
 		return err
 	}
 	if !state.Failing() {

@@ -2,6 +2,7 @@ package notify_test
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -158,5 +159,18 @@ func TestQuietUntil(t *testing.T) {
 		if got := c.p.QuietUntil(c.now.UTC()); !got.Equal(c.want) {
 			t.Errorf("%s: %v, want %v", c.name, got, c.want)
 		}
+	}
+}
+
+func TestConfidential(t *testing.T) {
+	d := notify.Delivery{State: notify.Failed}
+	for template, want := range map[string]bool{notify.WardMailLink: true, notify.WardMailCode: true, notify.WardMailNotice: false, "ward.sms.code": false, "order.shipped": false} {
+		n := notify.Notification{Template: template, State: notify.NotificationPlanned}
+		if n.Confidential() != want || slices.Contains(notify.ConfidentialTemplates, template) != want || d.Resendable(n, time.Now()) == want {
+			t.Errorf("%s: confidential %v, resendable %v", template, n.Confidential(), d.Resendable(n, time.Now()))
+		}
+	}
+	if !notify.WardMail(notify.WardMailNotice) || !notify.WardMail("ward.mail.other") || notify.WardMail("ward.sms.code") {
+		t.Error("WardMail")
 	}
 }

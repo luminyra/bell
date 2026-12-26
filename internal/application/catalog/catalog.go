@@ -305,6 +305,9 @@ func checkName(name string) error {
 	if !validName.MatchString(name) {
 		return notify.Invalid("name", "The name must be 1 to 100 lower-case letters, digits, dots, hyphens and underscores, and start with a letter or digit.")
 	}
+	if notify.WardMail(name) {
+		return notify.Invalid("name", "Names with ward.mail. are those of ward's own mail.")
+	}
 	return nil
 }
 

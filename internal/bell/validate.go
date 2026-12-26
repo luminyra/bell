@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/luminyra/bell/internal/port/reports"
 	tillport "github.com/luminyra/bell/internal/port/till"
@@ -72,6 +73,23 @@ func (c *Config) Validate() error {
 	if len(c.Ward.Texts.Secrets) > 0 && c.Internal.Disabled {
 		p.Addf("ward.texts", "is served on the internal listener, which is disabled")
 	}
+	if len(c.Ward.Mail.Secrets) > 0 {
+		if c.Internal.Disabled {
+			p.Addf("ward.mail", "is served on the internal listener, which is disabled")
+		}
+		switch {
+		case !appID(c.Ward.Mail.App):
+			p.Addf("ward.mail.app", "must be the ID of the app whose email sends ward's mail")
+		case c.Ward.Mail.App == c.Console.App:
+			p.Addf("ward.mail.app", "must not be console.app, for which bell sends nothing but the notices of reports")
+		}
+		if len(c.Ward.Texts.Secrets) > 0 && c.Ward.Mail.Path == c.Ward.Texts.Path {
+			p.Addf("ward.mail.path", "must differ from ward.texts.path")
+		}
+		if c.Ward.Webhook.Configured() && c.Ward.Mail.Path == c.Ward.Webhook.Path {
+			p.Addf("ward.mail.path", "must differ from ward.webhook.path")
+		}
+	}
 	if c.Ward.Webhook.Configured() {
 		if c.Internal.Disabled {
 			p.Addf("ward.webhook", "is served on the internal listener, which is disabled")
@@ -111,8 +129,8 @@ func (c *Config) Validate() error {
 	if c.Events.Enabled || c.Till.Enabled || c.Coffer.Enabled || c.Lark.Enabled || c.Murmur.Enabled || c.Ward.Events.Enabled {
 		p.Check("", veto.Field("nats.url", c.NATS.URL, veto.Required, dovenats.CheckURL))
 	}
-	if r := c.Retention; r.Notifications <= 0 || r.ReadInbox <= 0 || r.Audit <= 0 || r.Every <= 0 {
-		p.Addf("retention", "notifications, read_inbox, audit and every must be positive")
+	if r := c.Retention; r.Notifications <= 0 || r.WardMail <= 0 || r.ReadInbox <= 0 || r.Audit <= 0 || r.Every <= 0 {
+		p.Addf("retention", "notifications, ward_mail, read_inbox, audit and every must be positive")
 	}
 	if c.Reports.Every <= 0 || c.Reports.Window <= 0 || c.Reports.Batch <= 0 {
 		p.Addf("reports", "every, window and batch must be positive")
@@ -129,6 +147,13 @@ func (w Ward) validate() error {
 		p.Addf("texts.path", "must start with /")
 	}
 	webhookSecrets(&p, "texts.secrets", w.Texts.Secrets)
+	if !strings.HasPrefix(w.Mail.Path, "/") {
+		p.Addf("mail.path", "must start with /")
+	}
+	webhookSecrets(&p, "mail.secrets", w.Mail.Secrets)
+	if a := w.Mail.Alert; a.Limit < 0 || a.Limit > 0 && a.Window < time.Second {
+		p.Addf("mail.alert", "limit must not be negative, and window at least a second")
+	}
 	if e := w.Events; e.Enabled {
 		consumer(&p, "events.", e.SubjectPrefix, e.Stream, e.Group)
 	}

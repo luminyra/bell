@@ -146,6 +146,33 @@ func (s *Store) SetState(ctx context.Context, id string, from, to notify.State, 
 	return nil
 }
 
+// ClearData deletes the data of a notification.
+func (s *Store) ClearData(ctx context.Context, id string) error {
+	_, err := s.db.Exec(ctx, "UPDATE notifications SET data = '{}' WHERE id = @id", cask.Args{"id": id})
+	return err
+}
+
+// ClearExpired deletes the data of the notifications of templates that
+// expired before before, and returns how many had any.
+func (s *Store) ClearExpired(ctx context.Context, templates []string, before time.Time) (int64, error) {
+	result, err := s.db.Exec(ctx, "UPDATE notifications SET data = '{}' WHERE template IN (@templates) AND expires_at < @before AND data <> '{}'",
+		cask.Args{"templates": templates, "before": before})
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+// DeleteNotifications deletes the notifications of templates made before
+// before, with their deliveries, and returns how many there were.
+func (s *Store) DeleteNotifications(ctx context.Context, templates []string, before time.Time) (int64, error) {
+	result, err := s.db.Exec(ctx, "DELETE FROM notifications WHERE template IN (@templates) AND created_at < @before", cask.Args{"templates": templates, "before": before})
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 // orConflict returns err, or conflict when err is nil.
 func orConflict(err, conflict error) error {
 	if err != nil {
@@ -485,9 +512,11 @@ func nonNil[M ~map[K]V, K comparable, V any](m M) M {
 	return m
 }
 
+// truncate returns at most n bytes of s, without what PostgreSQL does not
+// store as text: a server's odd answer must not fail the record of it.
 func truncate(s string, n int) string {
-	if len(s) <= n {
-		return s
+	if len(s) > n {
+		s = s[:n]
 	}
-	return strings.ToValidUTF8(s[:n], "")
+	return strings.ReplaceAll(strings.ToValidUTF8(s, ""), "\x00", "")
 }

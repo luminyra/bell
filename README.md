@@ -25,7 +25,7 @@ bell is the notification service of the Luminyra platform. Your backends ask it 
 ## Contents
 
 - [Status](#status) · [Quick start](#quick-start) · [Sending](#sending) · [Apps](#apps) · [Channels](#channels) · [Chat channels](#chat-channels) · [Templates](#templates) · [Preferences](#preferences) · [Delivery](#delivery)
-- [The inbox](#the-inbox) · [Texts for ward](#texts-for-ward) · [Billing notices from till](#billing-notices-from-till) · [Approval notices from coffer](#approval-notices-from-coffer) · [Reports from lark and murmur](#reports-from-lark-and-murmur) · [When ward deletes a user](#when-ward-deletes-a-user) · [Events](#events) · [Without NATS](#without-nats) · [The console](#the-console) · [Control plane and data plane](#control-plane-and-data-plane) · [Secrets](#secrets) · [API](#api) · [Go SDK](#go-sdk) · [Configuration](#configuration) · [Limitations](#limitations) · [Development](#development)
+- [The inbox](#the-inbox) · [Texts for ward](#texts-for-ward) · [Mail for ward](#mail-for-ward) · [Billing notices from till](#billing-notices-from-till) · [Approval notices from coffer](#approval-notices-from-coffer) · [Reports from lark and murmur](#reports-from-lark-and-murmur) · [When ward deletes a user](#when-ward-deletes-a-user) · [Events](#events) · [Without NATS](#without-nats) · [The console](#the-console) · [Control plane and data plane](#control-plane-and-data-plane) · [Secrets](#secrets) · [API](#api) · [Go SDK](#go-sdk) · [Configuration](#configuration) · [Limitations](#limitations) · [Development](#development)
 
 ## Status
 
@@ -236,7 +236,7 @@ Notifications are planned and delivered from a transactional outbox in PostgreSQ
 
 Each delivery carries a version, so that when the relay, a provider's report and a webhook's outcome race to end it, only the first is recorded and only one fallback is planned; a duplicate report is ignored.
 
-A delivery over a limit is `throttled` and not retried. Webhooks go through hail's queue with its own retries for `webhooks.lifetime`. Notifications are kept for `retention.notifications` and read inbox items for `retention.read_inbox`.
+A delivery over a limit is `throttled` and not retried. Webhooks go through hail's queue with its own retries for `webhooks.lifetime`. Notifications are kept for `retention.notifications` read inbox items for `retention.read_inbox`, and the records of [ward's mail](#mail-for-ward) for `retention.ward_mail`.
 
 ## The inbox
 
@@ -271,6 +271,37 @@ secrets = ["whsec_…"]
 ```
 
 bell verifies each post, then sends `sms.code` with the `ward.sms.code` template and `sms.notice` with `ward.sms.notice`, in the language of ward's request, through the SMS provider of the app named in the post, until the code expires. ward's retries carry the same webhook ID and send nothing twice. Posts for apps that bell does not serve are acknowledged and dropped.
+
+## Mail for ward
+
+ward can send its own mail through an SMTP server, or hand it to bell. With bell, one place holds the mail server's credentials and shows what became of each mail:
+
+```toml
+# ward.toml
+[mail]
+transport = "bell"
+
+[mail.bell]
+url = "http://bell.internal:9100/hooks/ward/mail"
+secret = "whsec_…"
+```
+
+```toml
+# bell.toml
+[ward.mail]
+secrets = ["whsec_…"]
+app = "platform"         # the app whose email, set up in the console, sends it
+```
+
+ward words the mail, with its own templates and languages; bell sends it as it is, from the address of `app`, under which it is recorded for every ward app. Set up the app and its email in the console before you turn ward over. `app` cannot be `console.app`.
+
+- **What bell answers.** `204` for a mail it has stored, now or before, and for one that expired; `401` for a request that ward did not sign within the last five minutes, `500` when it cannot store the mail or `app` has no email that can be used, and `503` while it starts, after all of which ward tries again; `413` over 128 KiB and `422` for a mail that can never be sent, which ward gives up. A request repeated with the same webhook ID sends nothing twice.
+- **Links and codes.** A mail with a link or a code (`ward.mail.link`, `ward.mail.code`) lets whoever reads it into the account. Its subject and text are sealed with [the key of `secrets`](#secrets), appear in no log, event or API, and are deleted in the transaction that ends the mail, whether it was sent, failed or expired. So it cannot be sent again: have ward send a new one. The stored text opens only for the address that ward named. Notices (`ward.mail.notice`) hold no secret and are kept as they are.
+- **How long.** What tells who changed a password or an address, and when, is deleted after `retention.ward_mail`, a week by default, sooner than other notifications.
+- **Expiry.** A link or code that expires while it waits is not sent. To carry mail over a longer outage of the mail server than the few minutes of the default, raise `delivery.max_attempts`: each try waits at most `delivery.max_retry_delay`.
+- **Only ward sends them.** Backends cannot name these templates, no template replaces them, and the app's limits do not hold them back: ward limits its own mail, per address. For the total there is `ward.mail.alert`, such as `{ limit = 100, window = "1h" }`: above it bell logs an error, once per window, and sends the mail all the same.
+
+The mail server gets a mail twice only if bell stops between the server's answer and recording it.
 
 ## Billing notices from till
 
@@ -404,7 +435,7 @@ In one transaction bell deletes what is in the first rows of the table and marks
 
 | Where | What it has of a user | When ward deletes them |
 |---|---|---|
-| `notifications`, `deliveries` | User ID, addresses, the data of the text, provider errors | Deleted, whatever their state, when they name the user. Those to a bare address name nobody, and are kept for `retention.notifications` |
+| `notifications`, `deliveries` | User ID, addresses, the data of the text, provider errors | Deleted, whatever their state, when they name the user. Those to a bare address name nobody, and are kept for `retention.notifications`, or those of [ward's mail](#mail-for-ward) for `retention.ward_mail` |
 | `inbox_items` | User ID, title, body, data | Deleted |
 | `preferences` | User ID, language, time zone, opt-outs | Deleted |
 | `bell_webhooks` | Events and messages that wait for the app's endpoint | Deleted |
@@ -522,7 +553,7 @@ key_id = "1"
 ```
 
 - **Keep a copy of it**, apart from the database's backups: together they open every secret. Without it, channels and ward keys must be entered again; nothing else is lost.
-- **To replace it**, make a new one with `bell keygen`, set it as `key` with another `key_id`, move the old one to `previous = { "1" = "…" }`, and restart every replica. At its start bell seals everything with the new key. A replica that still ran with the old key may have saved something meanwhile, so once all have the new one, restart one more time: when its log says `every stored secret is sealed with the current key`, the old one can go.
+- **To replace it**, make a new one with `bell keygen`, set it as `key` with another `key_id`, move the old one to `previous = { "1" = "…" }`, and restart every replica. At its start bell seals everything with the new key. A replica that still ran with the old key may have saved something meanwhile, so once all have the new one, restart one more time: when its log says `every stored secret is sealed with the current key`, the old one can go. Links and codes of [ward's mail](#mail-for-ward) that wait are not sealed again: keep the old key until they have expired, a day at most.
 
 ## API
 
@@ -569,9 +600,9 @@ The configuration has what bell needs to start: the database, its listeners, war
 | `till` | Notices of till's events: `enabled`, till's `stream` and `subject_prefix`, the consumer `group`, `events`, `concurrency` |
 | `lark`, `murmur` | [Reports](#reports-from-lark-and-murmur): `enabled`, `roles`, `url`, the service's `stream` and `subject_prefix`, the consumer `group`, `concurrency` |
 | `coffer` | [Notices of coffer's approvals](#approval-notices-from-coffer): `enabled`, coffer's `stream` and `subject_prefix`, the consumer `group`, `concurrency`, `check_every` |
-| `ward` | ward's gRPC `address` (`host:port`, or `disc:///ward` with `discovery`), its `timeout`, `texts` for its `sms.url`, and `events` and `webhook` for [the users it deletes](#when-ward-deletes-a-user) |
+| `ward` | ward's gRPC `address` (`host:port`, or `disc:///ward` with `discovery`), its `timeout`, `texts` for its `sms.url`, `mail` for its `mail.bell.url` (`secrets`, `app`, `alert`), and `events` and `webhook` for [the users it deletes](#when-ward-deletes-a-user) |
 | `database`, `nats`, `events` | Storage and events |
-| `delivery`, `webhooks`, `retention` | Relays, retries and cleanup; `retention` has `notifications`, `read_inbox` and `audit` |
+| `delivery`, `webhooks`, `retention` | Relays, retries and cleanup; `retention` has `notifications`, `ward_mail`, `read_inbox` and `audit` |
 | `reports` | How often, how far back and how many SMS delivery reports are polled |
 | `http`, `grpc`, `internal`, `log`, `telemetry` | Listeners and observability through [obs](https://github.com/luminyra/obs) |
 | `discovery` | Registers bell's gRPC `address` in Consul while it is ready, and resolves `ward.address = "disc:///ward"`, through [disc](https://github.com/luminyra/disc) |
