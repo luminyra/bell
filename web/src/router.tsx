@@ -1,7 +1,8 @@
 import { NotFound } from "@luminyra/console/not-found";
 import type { RouterPlace } from "@luminyra/console/embed";
+import { record, scrolls, withRecords } from "@luminyra/console/records";
 import type { QueryClient } from "@tanstack/react-query";
-import { createRootRouteWithContext, createRoute, createRouter, lazyRouteComponent, redirect } from "@tanstack/react-router";
+import { type AnyRouter, createRootRouteWithContext, createRoute, createRouter, lazyRouteComponent, redirect } from "@tanstack/react-router";
 import { z } from "zod";
 
 import { AuthenticatedLayout } from "@/components/layout/authenticated-layout";
@@ -24,6 +25,24 @@ const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().catch(undefined);
 const root = createRootRouteWithContext<RouterContext>()({ component: AuthenticatedLayout, notFoundComponent: NotFound });
 const getParentRoute = () => root;
 
+const notifications = createRoute({
+  getParentRoute,
+  path: "/apps/$app/notifications",
+  validateSearch: z.object({
+    template: text,
+    state: z.enum(notificationStates).optional().catch(undefined),
+    channel: z.enum(channels).optional().catch(undefined),
+    delivery: z.enum(deliveryStates).optional().catch(undefined),
+    from: day,
+    to: day,
+  }),
+  component: withRecords(lazyRouteComponent(() => import("@/features/notifications"), "Notifications")),
+});
+
+const templates = createRoute({ getParentRoute, path: "/apps/$app/templates", component: withRecords(lazyRouteComponent(() => import("@/features/templates"), "Templates")) });
+
+const channelsRoute = createRoute({ getParentRoute, path: "/apps/$app/channels", component: withRecords(lazyRouteComponent(() => import("@/features/channels"), "Channels")) });
+
 const routeTree = root.addChildren([
   createRoute({
     getParentRoute,
@@ -45,29 +64,20 @@ const routeTree = root.addChildren([
       throw redirect({ to: "/apps/$app/notifications", params, replace: true });
     },
   }),
-  createRoute({
-    getParentRoute,
-    path: "/apps/$app/notifications",
-    validateSearch: z.object({
-      template: text,
-      state: z.enum(notificationStates).optional().catch(undefined),
-      channel: z.enum(channels).optional().catch(undefined),
-      delivery: z.enum(deliveryStates).optional().catch(undefined),
-      from: day,
-      to: day,
+  notifications.addChildren([
+    createRoute({ getParentRoute: () => notifications, path: "$id", ...record(lazyRouteComponent(() => import("@/features/notifications/notification-detail"), "NotificationDetail")) }),
+  ]),
+  templates.addChildren([
+    createRoute({
+      getParentRoute: () => templates,
+      path: "$name",
+      validateSearch: z.object({ tab: z.literal("versions").optional().catch(undefined) }),
+      ...record(lazyRouteComponent(() => import("@/features/templates/template-detail"), "TemplateDetail")),
     }),
-    component: lazyRouteComponent(() => import("@/features/notifications"), "Notifications"),
-  }),
-  createRoute({ getParentRoute, path: "/apps/$app/notifications/$id", component: lazyRouteComponent(() => import("@/features/notifications/notification-detail"), "NotificationDetail") }),
-  createRoute({ getParentRoute, path: "/apps/$app/templates", component: lazyRouteComponent(() => import("@/features/templates"), "Templates") }),
-  createRoute({
-    getParentRoute,
-    path: "/apps/$app/templates/$name",
-    validateSearch: z.object({ tab: z.literal("versions").optional().catch(undefined) }),
-    component: lazyRouteComponent(() => import("@/features/templates/template-detail"), "TemplateDetail"),
-  }),
-  createRoute({ getParentRoute, path: "/apps/$app/channels", component: lazyRouteComponent(() => import("@/features/channels"), "Channels") }),
-  createRoute({ getParentRoute, path: "/apps/$app/channels/$channel", component: lazyRouteComponent(() => import("@/features/channels/channel-detail"), "ChannelDetail") }),
+  ]),
+  channelsRoute.addChildren([
+    createRoute({ getParentRoute: () => channelsRoute, path: "$channel", ...record(lazyRouteComponent(() => import("@/features/channels/channel-detail"), "ChannelDetail")) }),
+  ]),
   createRoute({ getParentRoute, path: "/apps/$app/settings", component: lazyRouteComponent(() => import("@/features/app-settings"), "AppSettingsPage") }),
   createRoute({
     getParentRoute,
@@ -79,14 +89,17 @@ const routeTree = root.addChildren([
 
 // makeRouter makes the router of these pages, for a history and the part of the
 // address before them.
-export const makeRouter = (at: RouterPlace) => createRouter({
-  routeTree,
-  ...at,
-  // Whoever renders the router passes the session and query client.
-  context: { session: undefined!, queryClient: undefined! },
-  defaultPreload: "intent",
-  scrollRestoration: true,
-});
+export const makeRouter = (at: RouterPlace) => {
+  const router = createRouter({
+    routeTree,
+    ...at,
+    // Whoever renders the router passes the session and query client.
+    context: { session: undefined!, queryClient: undefined! },
+    defaultPreload: "intent",
+    scrollRestoration: scrolls((): AnyRouter => router),
+  });
+  return router;
+};
 
 export type Router = ReturnType<typeof makeRouter>;
 

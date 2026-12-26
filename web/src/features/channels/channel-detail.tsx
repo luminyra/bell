@@ -6,10 +6,11 @@ import { Section } from "@luminyra/console/section";
 import { Button } from "@luminyra/console/ui/button";
 import { Skeleton } from "@luminyra/console/ui/skeleton";
 import { When } from "@luminyra/console/when";
+import { Unsaved } from "@luminyra/console/unsaved";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { FlaskConical, Power, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -70,6 +71,7 @@ function Shown({ app, channel, saved, status }: { app: App; channel: Channel; sa
   const [testing, setTesting] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const gone = useRef(false);
   const turn = (on: boolean) => api.post(channelPath(app.appId, channel, on ? ":enable" : ":disable"));
   const start = useMutation({ mutationFn: () => turn(true), onSuccess: () => toast.success(t("channels.turnedOn", { channel: name })) });
   const [sent, failed] = [int(status.sent), int(status.failed)];
@@ -107,6 +109,7 @@ function Shown({ app, channel, saved, status }: { app: App; channel: Channel; sa
                   confirm: t("channels.deleteConfirm"),
                   onSelect: async () => {
                     await api.del(channelPath(app.appId, channel));
+                    gone.current = true;
                     void navigate({ to: "/apps/$app/channels", params: { app: app.appId } });
                   },
                 }}
@@ -115,6 +118,7 @@ function Shown({ app, channel, saved, status }: { app: App; channel: Channel; sa
           ) : undefined
         }
       />
+      <Unsaved dirty={dirty} saved={gone} />
       <div className="mb-5 flex flex-col gap-5 empty:hidden">
         {(!app.enabled || app.problem) && <AppOff app={app} />}
         {saved?.problem && <Broken problem={saved.problem} version={saved.version} inUse={status.versionInUse} />}

@@ -71,11 +71,16 @@ async function audit(page: Page): Promise<string[]> {
       runOnly: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa", "best-practice"],
       rules: { "target-size": { enabled: false }, region: { enabled: !document.querySelector("[role=menu],[role=listbox],[data-sonner-toast]") } },
     });
-    return violations.flatMap((v: { id: string; nodes: { target: string[]; failureSummary: string }[] }) => v.nodes.map((n) => `${v.id} ${n.target}: ${n.failureSummary.split("\n")[1]}`));
+    // Scrolled out of sight in a dialog, a link to a page, whose address begins
+    // with a hash, is taken for a skip link.
+    const route = (v: { id: string }, n: { html: string }) => v.id === "skip-link" && /href="[^"]*#\//.test(n.html);
+    return violations.flatMap((v: { id: string; nodes: { target: string[]; html: string; failureSummary: string }[] }) => v.nodes.filter((n) => !route(v, n)).map((n) => `${v.id} ${n.target}: ${n.failureSummary.split("\n")[1]}`));
   });
 }
 
 async function sound({ page, problems }: { page: Page; problems: string[] }) {
+  // An address of a record opens it over its list.
+  if (/#\/(?:apps\/[^/]+\/)?(notifications|templates|channels)\/[^/?]/.test(page.url())) await page.locator("[data-slot=record]").waitFor();
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "nothing runs off the side");
   assert.equal(await page.locator("h1").count(), 1, "one h1");
   assert.deepEqual(await audit(page), []);
@@ -228,11 +233,11 @@ describe("an address of what is not there", { concurrency: 3 }, () => {
   ]) {
     test(`/${address} says so${link && ", and leads to the others"}`, async () => {
       const { page, problems, close } = await open(address);
-      await page.getByRole("heading", { level: 1, name: title }).waitFor();
-      assert.equal(await page.locator("main [data-slot=skeleton]").count(), 0);
+      await page.getByRole("heading", { name: title }).waitFor();
+      assert.equal(await page.locator("main [data-slot=skeleton], [data-slot=record] [data-slot=skeleton]").count(), 0);
       if (link) {
         await page.getByText(why).waitFor();
-        await page.getByRole("main").getByRole("link", { name: link }).click();
+        await page.locator("main, [data-slot=record]").getByRole("link", { name: link }).click();
         await page.waitForURL(`${base}/#/${to}`);
       }
       assert.deepEqual(problems, []);
@@ -251,7 +256,7 @@ describe("an address of what is not there", { concurrency: 3 }, () => {
     });
     await page.goto(`${base}/#/${shop}/channels/email`);
     await page.reload();
-    await page.getByRole("heading", { level: 1, name: "Email" }).waitFor();
+    await page.locator("[data-slot=record]").getByRole("heading", { name: "Email", exact: true }).waitFor();
     assert.ok(asked >= 2);
     await close();
   });
@@ -354,7 +359,7 @@ describe("by the keyboard", { concurrency: 3 }, () => {
     const resend = page.getByRole("button", { name: "Send again" }).first();
     await resend.focus();
     await page.keyboard.press("Enter");
-    const dialog = page.getByRole("alertdialog").or(page.getByRole("dialog"));
+    const dialog = page.locator("[data-nested]:is([role=alertdialog], [role=dialog])");
     await dialog.waitFor();
     assert.deepEqual(await audit(page), []);
     await page.keyboard.press("Escape");
