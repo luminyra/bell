@@ -6,6 +6,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-27
+
+Released as `v0.12.0`.
+
 ### Added
 
 - **Reports from lark and murmur**, with `[lark]` and `[murmur]` (off by default): the users of `console.app` who hold `lark.admin` or `murmur.admin` are told of messages, posts and comments that users report, by email, push and the inbox, in the `reports` category. Each may turn off the email and the push for themselves under *To-dos*, or by `AdminService.GetMyNotices` and `SetMyNotices`, but not the to-do. A notice has the app, the kind of report, its ID and a link, and nothing else. The to-do has no deadline and closes once the report is settled, with the outcome `dismissed`, `upheld` or `canceled`.
