@@ -61,80 +61,14 @@ Released as `v0.12.0`.
 - A user whom ward has disabled holds no role and manages no credentials: what waits for them closes as `withdrawn`, and nothing more of it is sent.
 - What asks for something without a deadline is kept past `retention` until it is settled.
 - **Breaking**, for a database of a bell from between 2026-12-26 02:30 and this change: `channel_versions` has a new column `revision`, and what was sealed no longer opens. Make the database anew and import again.
-- **Breaking:** `[[apps]]`, `[templates]`, `limits` and `webhooks.allow_private_networks` are gone from the configuration, and bell does not start with them. `[secrets]` is new and required. What an app is called comes from ward's public endpoint `/oauth2/apps`: replace ward first, as bell shows the ID, and adds no app, with a ward that does not have it. To upgrade, stop bell, back up the database and the configuration, run the SQL below in one transaction, write the new configuration, and run `bell import old.toml -config bell.toml`, first as it is, then with `-yes`. Going back takes the backup of both.
+- **Breaking:** `0001_init.sql` changes in place. To upgrade from v0.11.0 (checksum `89e5b082…`), stop bell, back up the database and the configuration, and run both SQL blocks below in order. Complete both before importing settings or starting bell. To go back, restore both backups.
+
+  **1. Add notification threads, inbox expiry and deleted users.** This block ends at the intermediate checksum `c41eb61e…`.
 
   ```sql
-  CREATE TABLE apps (
-  	app_id        TEXT        PRIMARY KEY,
-  	enabled       BOOLEAN     NOT NULL DEFAULT true,
-  	settings      JSONB       NOT NULL DEFAULT '{}',
-  	ward_key      TEXT        NOT NULL DEFAULT '',
-  	ward_key_hint TEXT        NOT NULL DEFAULT '',
-  	revision      BIGINT      NOT NULL DEFAULT 1,
-  	created_at    TIMESTAMPTZ NOT NULL,
-  	updated_at    TIMESTAMPTZ NOT NULL
-  );
-
-  CREATE TABLE app_keys (
-  	id         TEXT        PRIMARY KEY,
-  	app_id     TEXT        NOT NULL REFERENCES apps (app_id) ON DELETE CASCADE,
-  	name       TEXT        NOT NULL,
-  	digest     TEXT        NOT NULL UNIQUE,
-  	hint       TEXT        NOT NULL,
-  	admin      BOOLEAN     NOT NULL DEFAULT false,
-  	created_at TIMESTAMPTZ NOT NULL,
-  	created_by TEXT        NOT NULL DEFAULT ''
-  );
-
-  CREATE INDEX app_keys_app ON app_keys (app_id, created_at, id);
-
-  CREATE TABLE channels (
-  	app_id     TEXT        NOT NULL REFERENCES apps (app_id) ON DELETE CASCADE,
-  	channel    TEXT        NOT NULL,
-  	enabled    BOOLEAN     NOT NULL,
-  	live       INTEGER     NOT NULL,
-  	latest     INTEGER     NOT NULL,
-  	revision   BIGINT      NOT NULL DEFAULT 1,
-  	created_at TIMESTAMPTZ NOT NULL,
-  	updated_at TIMESTAMPTZ NOT NULL,
-  	PRIMARY KEY (app_id, channel)
-  );
-
-  CREATE TABLE channel_versions (
-  	app_id     TEXT        NOT NULL,
-  	channel    TEXT        NOT NULL,
-  	version    INTEGER     NOT NULL,
-  	settings   JSONB       NOT NULL DEFAULT '{}',
-  	secrets    TEXT        NOT NULL DEFAULT '',
-  	hints      JSONB       NOT NULL DEFAULT '{}',
-  	revision   BIGINT      NOT NULL,
-  	created_at TIMESTAMPTZ NOT NULL,
-  	created_by TEXT        NOT NULL DEFAULT '',
-  	PRIMARY KEY (app_id, channel, version),
-  	FOREIGN KEY (app_id, channel) REFERENCES channels (app_id, channel) ON DELETE CASCADE
-  );
-
-  CREATE TABLE settings_revision (
-  	id       BOOLEAN PRIMARY KEY DEFAULT true CHECK (id),
-  	revision BIGINT  NOT NULL
-  );
-
-  INSERT INTO settings_revision (revision) VALUES (1);
-
-  ALTER TABLE template_versions ADD COLUMN locale TEXT NOT NULL DEFAULT 'en';
-
-  UPDATE cask_migrations SET checksum = 'a136c16d6c98a6abfcebb30dc262f3251772983948a0818950f6af72e382c625' WHERE version = 1;
-  ```
-- **Breaking:** channels connect only to public addresses, email, SMS, push and chat too, not webhooks alone. List the network of a mail server of your own in `channels.allow_networks`. The `endpoint` of an SMS provider must be https, as that of a chat platform.
-- **Breaking:** templates of an app's own are in the database alone. Those that came from the configuration are imported as version 1. The ones that come with bell stay in the program; `ListConfiguredTemplates` is `ListBuiltinTemplates` now, at `/v1/admin/builtinTemplates`.
-- A template version keeps the default language that its app had when it was published.
-- A webhook has one signing secret and one before it, in place of a list.
-- `AdminService` takes a few calls at a time, so that the console cannot use up the database connections that sending needs.
-- **Breaking:** `0001_init.sql` changes in place: `notifications` gains `thread`, `thread_at` and `organization_id`, `inbox_items` gains `expires_at`, `closed_at` and `outcome`, and `closed_threads` and `deleted_users` are new. A database made by an earlier version fails cask's checksum check. Use a new one, or stop bell, back the database up and run this in one transaction:
-
-  ```sql
+  BEGIN;
   ALTER TABLE notifications ADD COLUMN thread TEXT NOT NULL DEFAULT '', ADD COLUMN thread_at TIMESTAMPTZ NULL,
-  	ADD COLUMN organization_id TEXT NOT NULL DEFAULT '';
+      ADD COLUMN organization_id TEXT NOT NULL DEFAULT '';
   CREATE INDEX notifications_thread ON notifications (app_id, thread) WHERE thread <> '';
   CREATE INDEX notifications_restricted ON notifications (expires_at) WHERE organization_id <> '';
 
@@ -143,23 +77,97 @@ Released as `v0.12.0`.
   CREATE INDEX inbox_items_open ON inbox_items (expires_at) WHERE expires_at IS NOT NULL AND closed_at IS NULL;
 
   CREATE TABLE closed_threads (
-  	app_id    TEXT        NOT NULL,
-  	thread    TEXT        NOT NULL,
-  	through   TIMESTAMPTZ NOT NULL,
-  	closed_at TIMESTAMPTZ NOT NULL,
-  	PRIMARY KEY (app_id, thread)
+      app_id    TEXT        NOT NULL,
+      thread    TEXT        NOT NULL,
+      through   TIMESTAMPTZ NOT NULL,
+      closed_at TIMESTAMPTZ NOT NULL,
+      PRIMARY KEY (app_id, thread)
   );
   CREATE INDEX closed_threads_closed ON closed_threads (closed_at);
 
   CREATE TABLE deleted_users (
-  	digest     TEXT        PRIMARY KEY,
-  	deleted_at TIMESTAMPTZ NOT NULL
+      digest     TEXT        PRIMARY KEY,
+      deleted_at TIMESTAMPTZ NOT NULL
   );
 
   UPDATE cask_migrations SET checksum = 'c41eb61e602b461ea56a45cce215e4356a74f06046bf92dba605f00bc4d30796' WHERE version = 1;
+  COMMIT;
   ```
 
-  An older bell does not start on it: go back with the backup.
+  **2. Add the app and channel settings and the template locale.** Start here only if step 1 is complete and the settings tables are still absent. The release checksum is `a136c16d…`.
+
+  ```sql
+  BEGIN;
+  CREATE TABLE apps (
+      app_id        TEXT        PRIMARY KEY,
+      enabled       BOOLEAN     NOT NULL DEFAULT true,
+      settings      JSONB       NOT NULL DEFAULT '{}',
+      ward_key      TEXT        NOT NULL DEFAULT '',
+      ward_key_hint TEXT        NOT NULL DEFAULT '',
+      revision      BIGINT      NOT NULL DEFAULT 1,
+      created_at    TIMESTAMPTZ NOT NULL,
+      updated_at    TIMESTAMPTZ NOT NULL
+  );
+
+  CREATE TABLE app_keys (
+      id         TEXT        PRIMARY KEY,
+      app_id     TEXT        NOT NULL REFERENCES apps (app_id) ON DELETE CASCADE,
+      name       TEXT        NOT NULL,
+      digest     TEXT        NOT NULL UNIQUE,
+      hint       TEXT        NOT NULL,
+      admin      BOOLEAN     NOT NULL DEFAULT false,
+      created_at TIMESTAMPTZ NOT NULL,
+      created_by TEXT        NOT NULL DEFAULT ''
+  );
+
+  CREATE INDEX app_keys_app ON app_keys (app_id, created_at, id);
+
+  CREATE TABLE channels (
+      app_id     TEXT        NOT NULL REFERENCES apps (app_id) ON DELETE CASCADE,
+      channel    TEXT        NOT NULL,
+      enabled    BOOLEAN     NOT NULL,
+      live       INTEGER     NOT NULL,
+      latest     INTEGER     NOT NULL,
+      revision   BIGINT      NOT NULL DEFAULT 1,
+      created_at TIMESTAMPTZ NOT NULL,
+      updated_at TIMESTAMPTZ NOT NULL,
+      PRIMARY KEY (app_id, channel)
+  );
+
+  CREATE TABLE channel_versions (
+      app_id     TEXT        NOT NULL,
+      channel    TEXT        NOT NULL,
+      version    INTEGER     NOT NULL,
+      settings   JSONB       NOT NULL DEFAULT '{}',
+      secrets    TEXT        NOT NULL DEFAULT '',
+      hints      JSONB       NOT NULL DEFAULT '{}',
+      revision   BIGINT      NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL,
+      created_by TEXT        NOT NULL DEFAULT '',
+      PRIMARY KEY (app_id, channel, version),
+      FOREIGN KEY (app_id, channel) REFERENCES channels (app_id, channel) ON DELETE CASCADE
+  );
+
+  CREATE TABLE settings_revision (
+      id       BOOLEAN PRIMARY KEY DEFAULT true CHECK (id),
+      revision BIGINT  NOT NULL
+  );
+
+  INSERT INTO settings_revision (revision) VALUES (1);
+
+  ALTER TABLE template_versions ADD COLUMN locale TEXT NOT NULL DEFAULT 'en';
+
+  UPDATE cask_migrations SET checksum = 'a136c16d6c98a6abfcebb30dc262f3251772983948a0818950f6af72e382c625' WHERE version = 1;
+  COMMIT;
+  ```
+
+  **After step 2**, move the apps and templates into the database. Replace ward first so bell can read app names from `/oauth2/apps` and set up apps. Keep the old configuration as `old.toml`. In `bell.toml`, remove `[[apps]]`, `[templates]`, `limits` and `webhooks.allow_private_networks`, and add the required `[secrets]`. Run `bell import old.toml -config bell.toml` to preview the import, then repeat with `-yes`.
+
+- **Breaking:** channels connect only to public addresses, email, SMS, push and chat too, not webhooks alone. List the network of a mail server of your own in `channels.allow_networks`. The `endpoint` of an SMS provider must be https, as that of a chat platform.
+- **Breaking:** templates of an app's own are in the database alone. Those that came from the configuration are imported as version 1. The ones that come with bell stay in the program; `ListConfiguredTemplates` is `ListBuiltinTemplates` now, at `/v1/admin/builtinTemplates`.
+- A template version keeps the default language that its app had when it was published.
+- A webhook has one signing secret and one before it, in place of a list.
+- `AdminService` takes a few calls at a time, so that the console cannot use up the database connections that sending needs.
 - bell no longer needs NATS to start or to be ready. While NATS is away it stays in Consul and serves, and events wait in the outbox; it catches up by itself. A wrong address or wrong credentials no longer stop the start: the log and `messaging.client.connected` say so.
 - `approvals` is a built-in category now, as `billing` is; one of that name in the configuration takes its place.
 - The keys of the chat platforms' rate limits in `bell_limits` are digests, too.
