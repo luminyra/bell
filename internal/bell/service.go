@@ -107,7 +107,7 @@ func registerService(c *ioc.Container) {
 			}
 			if w := cfg.Ward.Webhook; w.Configured() {
 				h, err := wardsdk.Webhook{
-					Events: wardport.Deletions(service), Secrets: w.Secrets, AppSecrets: w.AppSecrets,
+					Events: wardport.Deletions(service, newAppGone(c)), Secrets: w.Secrets, AppSecrets: w.AppSecrets,
 					Logger: logger.With(slog.String("source", "ward webhook")),
 				}.Handler()
 				if err != nil {
@@ -389,7 +389,17 @@ func newWardConsumer(c *ioc.Container) (*dove.Consumer, error) {
 	return wardport.NewConsumer(c.Need[jetstream.JetStream](), wardport.Config{
 		Stream: e.Stream, SubjectPrefix: e.SubjectPrefix, Group: e.Group,
 		Middleware: []dove.Middleware{oteldove.Middleware(c.Need[*telemetry.Instruments]())},
-	}, c.Need[*notifications.Service](), c.Need[*slog.Logger]())
+	}, c.Need[*notifications.Service](), newAppGone(c), c.Need[*slog.Logger]())
+}
+
+// emptyBatch is how many notifications, or other rows, of a deleted app go at a
+// time.
+const emptyBatch = 200
+
+// newAppGone deletes an app, once ward says itself that it is gone.
+func newAppGone(c *ioc.Container) wardport.AppGone {
+	set := c.Need[*settings.Service]()
+	return c.Need[*ward.Profiles]().WhenDeleted(func(ctx context.Context, app string) error { return set.AppGone(ctx, app, emptyBatch) }, c.Need[*slog.Logger]())
 }
 
 // newDispatcher posts the queued webhooks to the apps' endpoints and records

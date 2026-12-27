@@ -110,7 +110,7 @@ An app has these settings, on its settings page in the console:
 | ward key | One of the app's `sk_` keys at ward, with which bell looks up users' addresses and devices, and who may approve. ward is asked whether it is the app's before it is saved. It needs `ward.address` |
 | Backend keys | `bk_` keys, up to 20. bell shows a key once, when it is made, and keeps its SHA-256. An admin key may also edit the app's templates |
 
-An app that was used can be turned off but not deleted: its users still have their inboxes, which must go when ward deletes them.
+Here, an app that was used can be turned off but not deleted: its users still have their inboxes, which must go when ward deletes them, or [with the app](#when-ward-deletes-a-user) when ward deletes that.
 
 ## Channels
 
@@ -451,6 +451,8 @@ In one transaction bell deletes what is in the first rows of the table and marks
 | The log | IDs; a provider's error may repeat an address | Kept as long as you keep logs |
 
 Push tokens are ward's; bell reads them for each delivery and stores none. ward's event has the user's ID and no address, so what bell cannot tell to be about the user stays: a notification sent to their email address or number without their user ID, until `retention.notifications` ends, 30 days by default; their name in the data of a notification to somebody else, or in a template. So do backups of the database, for as long as you keep them.
+
+**When ward deletes an app**, with `app.deleted`, bell asks ward whether the app is gone, and then deletes everything of it: first the app with its keys, channels and templates, so that from then on nothing is taken or sent for it, and then its notifications, deliveries, inboxes, preferences and waiting webhooks. What the table says is kept for a time is kept here too: `bell_audit`, which has it as `app.delete` by `ward`, `bell_outbox`, `bell_events`, `bell_limits`, `deleted_users` and the stream. The event comes over NATS, and to a webhook of ward's own configuration, whose secret goes in `ward.webhook.secrets`; the app's own webhook at ward cannot hear of it. An app whose templates word ward's mail for others (`ward.mail.app`) takes that along.
 
 **Deletions that bell never heard of**, from before you turned either on or during an outage longer than ward keeps its events, leave what bell has. Find them with
 

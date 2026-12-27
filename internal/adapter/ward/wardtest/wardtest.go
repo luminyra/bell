@@ -60,6 +60,24 @@ type Server struct {
 	unregistered []string
 	broken       bool
 	revoked      map[string]bool // by secret key
+	gone         map[string]bool // by app
+}
+
+// DeleteApp has Gone report app from now on.
+func (s *Server) DeleteApp(app string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.gone == nil {
+		s.gone = map[string]bool{}
+	}
+	s.gone[app] = true
+}
+
+// Gone reports whether DeleteApp deleted app.
+func (s *Server) Gone(app string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.gone[app]
 }
 
 // Start serves until the test ends, to callers with keys, by secret key the

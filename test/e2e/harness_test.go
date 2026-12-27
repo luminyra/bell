@@ -649,7 +649,7 @@ func startWardHTTP(t testing.TB, keys http.Handler, fake *wardtest.Server) *http
 	mux.HandleFunc("GET /oauth2/apps", func(w http.ResponseWriter, r *http.Request) {
 		apps := []map[string]string{}
 		for _, id := range r.URL.Query()["app_id"] {
-			if name := names[id]; name != "" {
+			if name := names[id]; name != "" && !fake.Gone(id) {
 				apps = append(apps, map[string]string{"app_id": id, "name": name})
 			}
 		}

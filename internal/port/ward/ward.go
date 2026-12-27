@@ -22,11 +22,15 @@ type Eraser interface {
 	DeleteUser(ctx context.Context, u notifications.DeletedUser) error
 }
 
-// Deletions act on the users and machines that ward deleted. One that is gone
-// never comes back, so neither a repeated event nor the order matters. Ward
-// sends one for each app.
-func Deletions(e Eraser) wardsdk.Events {
+// AppGone handles ward's event of a deleted app.
+type AppGone func(ctx context.Context, m event.Message[event.AppData]) error
+
+// Deletions act on the users, machines and apps that ward deleted. One that is
+// gone never comes back, so neither a repeated event nor the order matters. Ward
+// sends one of a user for each app.
+func Deletions(e Eraser, gone AppGone) wardsdk.Events {
 	return wardsdk.Events{
+		App: gone,
 		User: func(ctx context.Context, m event.Message[event.UserData]) error {
 			if m.Type != event.UserDeleted {
 				return nil
@@ -57,10 +61,10 @@ type Config struct {
 // and a stream. An event is never given up while its handling fails, such as
 // through an outage of the database: a lost one would leave what bell keeps
 // of a deleted user. One that is no event is dropped.
-func NewConsumer(js jetstream.JetStream, cfg Config, e Eraser, log *slog.Logger) (*dove.Consumer, error) {
+func NewConsumer(js jetstream.JetStream, cfg Config, e Eraser, gone AppGone, log *slog.Logger) (*dove.Consumer, error) {
 	c, err := dovenats.NewConsumer(dovenats.Config{JS: js, Stream: cfg.Stream},
 		dovenats.Subscription{Topic: event.Filter(cfg.SubjectPrefix, "", "*.deleted"), Group: cfg.Group},
-		Deletions(e).Dove(), dove.ConsumerConfig{
+		Deletions(e, gone).Dove(), dove.ConsumerConfig{
 			Concurrency: 2, HandlerTimeout: 5 * time.Minute, Middleware: cfg.Middleware, Logger: log.With(slog.String("source", "ward events")),
 		})
 	if err != nil {

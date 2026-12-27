@@ -315,3 +315,67 @@ app_secrets = { blog = ["`+blog.Encode()+`"] }
 	e.publishWard(js, "evt_2", wardevent.MachineDeleted, wardevent.MachineData{AppID: appID, UserID: "machine_1"})
 	e.deleted("machine_1")
 }
+
+// TestDeletedApp has ward delete an app: nothing of it is left but the log of
+// who changed it, and what is kept for a time, and another app stays as it is.
+func TestDeletedApp(t *testing.T) {
+	secret := hail.NewSecret()
+	e := startWith(t, `[ward.webhook]
+secrets = ["`+secret.Encode()+`"]
+`)
+	ctx := t.Context()
+	of := func(app string) map[string]int {
+		t.Helper()
+		out := map[string]int{}
+		for _, table := range []string{
+			"apps", "app_keys", "channels", "channel_versions", "notifications", "closed_threads", "inbox_items", "preferences", "templates", "template_versions", "test_sends",
+		} {
+			if n := e.count(table+" WHERE app_id = $1", app); n > 0 {
+				out[table] = n
+			}
+		}
+		return out
+	}
+	if n := e.count("information_schema.columns WHERE table_schema = current_schema() AND column_name = 'app_id'"); n != 11 {
+		t.Errorf("%d tables are of an app; this test knows 11", n)
+	}
+	e.user("ada", wardtest.User{Email: "ada@example.com", EmailVerified: true})
+	if _, err := e.client.SetPreferences(ctx, "ada", &bellv1.Preferences{Locale: "en"}); err != nil {
+		t.Fatal(err)
+	}
+	for _, order := range []string{"A", "B", "C"} {
+		n, _, err := e.client.Send(ctx, bellsdk.Message{UserID: "ada", Template: "order.shipped", Data: map[string]string{"order": order}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		e.settled(n.GetId())
+	}
+	before, other := of(appID), of("blog")
+	if before["notifications"] != 3 || before["inbox_items"] == 0 || before["preferences"] != 1 || before["channels"] == 0 {
+		t.Fatalf("before: %v", before)
+	}
+	tell := func() int {
+		return e.postHook("/hooks/ward", "evt_app", map[string]any{"type": "app.deleted", "timestamp": time.Now(), "data": wardevent.AppData{AppID: appID}}, secret)
+	}
+	if code := tell(); code != http.StatusInternalServerError || !maps.Equal(of(appID), before) {
+		t.Fatalf("an app that ward still has: %d, %v", code, of(appID))
+	}
+	e.ward.DeleteApp(appID)
+	for range 2 { // told again, there is nothing to do.
+		if code := tell(); code != http.StatusNoContent {
+			t.Fatalf("deleted: %d", code)
+		}
+	}
+	if left := of(appID); len(left) != 0 || e.count("deliveries") != 0 || e.count("bell_webhooks WHERE tenant = $1", appID) != 0 {
+		t.Errorf("left of the app: %v, and %d deliveries", left, e.count("deliveries"))
+	}
+	if after := of("blog"); !maps.Equal(after, other) {
+		t.Errorf("another app has %v, had %v", after, other)
+	}
+	if _, _, err := e.client.Send(ctx, bellsdk.Message{UserID: "ada", Template: "order.shipped", Data: map[string]string{"order": "D"}}); err == nil {
+		t.Error("the key of a deleted app works")
+	}
+	if n := e.count("bell_audit WHERE stream = $1 AND action = 'app.delete' AND actor_id = 'ward'", appID); n != 1 {
+		t.Errorf("%d records of it", n)
+	}
+}

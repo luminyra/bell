@@ -179,6 +179,45 @@ func (s *Store) DeleteApp(ctx context.Context, id string) error {
 	return nil
 }
 
+// EmptyApp implements settings.Store. It locks the deliveries before the
+// notifications, as those who end a delivery do.
+func (s *Store) EmptyApp(ctx context.Context, id string, limit int) (int, error) {
+	var out int64
+	err := s.db.Tx(ctx, func(ctx context.Context) error {
+		out = 0
+		ids, err := s.db.List[string](ctx, "SELECT id FROM notifications WHERE app_id = @app ORDER BY id LIMIT @limit", cask.Args{"app": id, "limit": limit})
+		if err != nil {
+			return err
+		}
+		if len(ids) > 0 {
+			args := cask.Args{"ids": ids}
+			if _, err := s.db.Exec(ctx, "SELECT id FROM deliveries WHERE notification_id IN (@ids) ORDER BY id FOR UPDATE", args); err != nil {
+				return err
+			}
+			if _, err := s.db.Exec(ctx, "DELETE FROM notifications WHERE id IN (@ids)", args); err != nil {
+				return err
+			}
+			out = int64(len(ids))
+			return nil
+		}
+		for _, x := range [][2]string{
+			{"inbox_items", "app_id"}, {"preferences", "app_id"}, {"closed_threads", "app_id"}, {"test_sends", "app_id"},
+			{"template_versions", "app_id"}, {"templates", "app_id"}, {"bell_webhooks", "tenant"},
+		} {
+			//nolint:gosec // the table and the column are constants
+			r, err := s.db.Exec(ctx, "DELETE FROM "+x[0]+" WHERE ctid IN (SELECT ctid FROM "+x[0]+" WHERE "+x[1]+" = @app LIMIT @limit)", cask.Args{"app": id, "limit": limit})
+			if err != nil {
+				return err
+			}
+			if out, err = r.RowsAffected(); err != nil || out > 0 {
+				return err
+			}
+		}
+		return nil
+	})
+	return int(out), err
+}
+
 // AppUsed reports whether anything of the app's users is kept.
 func (s *Store) AppUsed(ctx context.Context, id string) (bool, error) {
 	return s.db.Get[bool](ctx, `

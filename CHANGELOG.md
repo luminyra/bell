@@ -6,6 +6,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- **When ward deletes an app, bell deletes everything of it**: its keys, channels and templates at once, and then its notifications, inboxes and preferences. It hears of it over NATS with `ward.events`, or by a webhook of ward's configuration, and needs a ward that sends `app.deleted`. There is nothing to configure and no database change; apps deleted before are not found by it.
+
 ## [0.13.0] - 2026-12-27
 
 Released as `v0.13.0`.
