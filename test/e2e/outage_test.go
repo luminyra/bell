@@ -72,6 +72,8 @@ enabled = true
 	e.user("bob", wardtest.User{}, "tok-bob")
 
 	// Without NATS.
+	// It listens a moment before it is ready; from then on it has to stay so.
+	eventually(t, "bell to be ready", func() bool { code, _ := e.internal("/readyz"); return code == http.StatusOK })
 	e.connected("0")
 	send("alice", "A-1")
 	eventually(t, "the missing connection in the log", func() bool { return strings.Contains(e.log.String(), "not connected to NATS yet") })
