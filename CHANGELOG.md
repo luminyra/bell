@@ -6,9 +6,17 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-28
+
+Released as `v0.14.0`.
+
 ### Added
 
 - **When ward deletes an app, bell deletes everything of it**: its keys, channels and templates at once, and then its notifications, inboxes and preferences. It hears of it over NATS with `ward.events`, or by a webhook of ward's configuration, and needs a ward that sends `app.deleted`. There is nothing to configure and no database change; apps deleted before are not found by it.
+
+### Changed
+
+- The standalone `web/` directory has been removed. Use the [bell management pages in Deck](https://github.com/luminyra/deck/tree/main/modules/bell).
 
 ## [0.13.0] - 2026-12-27
 
