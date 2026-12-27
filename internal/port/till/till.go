@@ -180,8 +180,7 @@ var (
 // its special cases, which say that 5 UGX is an amount of 500. The special
 // case holds: https://docs.stripe.com/currencies#special-cases
 //
-// till's console has the same lists, in till's web/src/lib/money.ts. Change
-// both.
+// Keep these lists in sync with Deck's modules/till/src/lib/money.ts.
 func unit(currency string) coin.Currency {
 	switch currency {
 	case "BIF", "CLP", "DJF", "GNF", "JPY", "KMF", "KRW", "MGA", "PYG", "RWF", "VND", "VUV", "XAF", "XOF", "XPF":

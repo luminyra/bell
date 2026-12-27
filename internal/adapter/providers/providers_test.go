@@ -278,10 +278,14 @@ func TestFlatten(t *testing.T) {
 	}
 }
 
-// The console's forms are made from a table of its own. It has to have every
-// setting, with the secrets and what says where they go marked as here.
+// Keep the field contract in bell so it can be tested on its own. Point
+// BELL_CONSOLE_FORMS at Deck's form definitions to check them directly.
 func TestConsoleForms(t *testing.T) {
-	raw, err := os.ReadFile("../../../web/src/lib/channel-settings.json")
+	path := os.Getenv("BELL_CONSOLE_FORMS")
+	if path == "" {
+		path = "testdata/channel-settings.json"
+	}
+	raw, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}

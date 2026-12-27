@@ -52,7 +52,7 @@ $EDITOR deploy/bell.local.toml  # console.app and console.cors_origins
 make dev                        # bell on :8080 (HTTP), :9090 (gRPC) and :9100 (metrics, probes, ward's texts)
 ```
 
-Run [the console](web/README.md), sign in with the role `bell.admin`, add an app, create a key for its backend, and publish a template. Then send, with the app's key:
+Open [Deck](#the-console), sign in with the role `bell.admin`, add an app, create a key for its backend, and publish a template. Then send, with the app's key:
 
 ```sh
 curl -s localhost:8080/v1/notifications -H "Authorization: Bearer $BELL_KEY" -H "Content-Type: application/json" -d '{
@@ -492,7 +492,7 @@ The log says `not connected to NATS yet`, `connected to NATS`, `disconnected fro
 
 ## The console
 
-[web](web) is a console for the people who operate bell: a static single-page site, in English and Simplified Chinese, built and deployed apart from bell. Its pages:
+[Deck](https://github.com/luminyra/deck) includes bell's console in English and Simplified Chinese. Set `BELL_SERVER` in Deck to bell's HTTP service root.
 
 | Page | What it shows and does |
 |---|---|
@@ -504,14 +504,14 @@ The log says `not connected to NATS yet`, `connected to NATS`, `disconnected fro
 | App settings | The app's language, categories, limits, ward key and backend keys, and turning it off |
 | Audit log | Who changed what, and when |
 
-Register a public client app for it in ward, with the console's address, such as `https://bell-console.example.com/`, as redirect URI and post-logout redirect URI and its origin among the allowed origins; grant operators the roles below in that app; and turn on its API ([web](web/README.md) says how to deploy the site):
+Use [Deck's ward app](https://github.com/luminyra/deck#the-app-at-ward) for `console.app`, grant operators the roles below in that app and turn on the API.
 
 ```toml
 [console]
-app = "01J9ZQ4M3V6B7N8P9R0S1T2U3W"            # the console's ward app, which bell cannot serve
+app = "01J9ZQ4M3V6B7N8P9R0S1T2U3W"            # Deck's ward app
 admin_roles = ["bell.admin"]                  # the default
 viewer_roles = ["bell.viewer"]                # the default
-cors_origins = ["https://bell-console.example.com"]
+cors_origins = ["https://console.example.com"]
 ```
 
 - **Who may do what.** Operators sign in with OpenID Connect (code and PKCE), and the browser calls `AdminService` with ward's access token of `console.app`. bell checks the token and its roles in that app at each call. A viewer may read; every call that changes something, a channel or a key above all, or sends a test, needs an admin role. Neither an app's keys nor its users' tokens work here, nor does an operator's token anywhere else in bell. An operator sees all of bell's apps, and may add one. Whoever signs in, with or without a role, sees [their own to-dos](#the-app-of-the-console). Without `console.app` there is no such API.
@@ -519,8 +519,6 @@ cors_origins = ["https://bell-console.example.com"]
 - **Sending again** plans a new delivery on the same channel, with the address and preferences that the user has now, and marks it `resendOf`. A delivery is sent again once, however often it is asked for; the new one can be sent again if it fails. It is refused for a notification that expired, or a user who cannot be reached or has opted out meanwhile.
 - **A test** sends the saved draft, or a version, to one address by email, SMS or a chat channel. It counts towards `limits`, keeps to the allowed countries, is sent at most once per request, and leaves no notification.
 - **The audit log** records each change with the operator's ward user ID, or the app whose admin key made it, in the same transaction, in a table whose rows cannot be updated ([wake](https://github.com/luminyra/wake)). A change of settings names the fields that changed, never their values. It holds no message content, and addresses only masked. Events are kept for `retention.audit`.
-
-[web/README.md](web/README.md) says how to build and deploy it.
 
 ## Control plane and data plane
 
@@ -650,11 +648,15 @@ make lint         # golangci-lint with .golangci.yml
 make generate     # Regenerate the API bindings with buf
 make run          # Run bell with deploy/bell.local.toml, or CONFIG=<file>
 make image        # The bell:dev image, built from the workspace root
-make web          # Build the console into web/dist
-make web-check    # The console's lint, type checks, tests and build
 ```
 
 The use cases in `internal/application/notifications`, those of apps and channels in `internal/application/settings`, those of the templates in `internal/application/catalog`, and the console's own in `internal/application/console`, are [writ](https://github.com/luminyra/writ) commands and queries, one command per file, traced by otelwrit and logged by `writ.Log`. Each command runs in one transaction in which `writsql.CommitTo` hands its domain events to three sinks: an outbox for the work of the relay (`bell.plan`, `bell.deliver`) in `bell_outbox`, an outbox for the events above in `bell_events`, staged without writ's headers, and hail's queue for an app's webhook endpoint. The relay's jobs call ward and the providers outside any transaction, then run the command that records the outcome.
+
+The provider tests check channel fields, secret flags and destinations against a local contract. To check the live form definitions from a sibling Deck checkout, run the following in bell.
+
+```sh
+BELL_CONSOLE_FORMS="$PWD/../deck/modules/bell/src/lib/channel-settings.json" go test ./internal/adapter/providers -run TestConsoleForms
+```
 
 The end-to-end tests run bell in process against PostgreSQL, an embedded NATS server and a fake ward, with fake mail, SMS and push providers. A backend uses the SDK, users call HTTP with ward tokens, ward posts its texts, and the app's webhook is the SDK's receiver.
 

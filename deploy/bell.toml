@@ -70,16 +70,15 @@ path = "/hooks/ward"
 secrets = []        # of a webhook with the events of every app
 # app_secrets = { "<app>" = ["whsec_..."] }   # of the apps' own webhooks
 
-# The API of bell's web console, for the people who operate bell; see
-# web/README.md. Off until app names the ward app that they sign in to,
-# which cannot be one of those that bell serves. Give operators one of these
-# roles in it.
+# The operator API is off until app names Deck's ward app.
+# Give operators one of these roles in it.
+# See https://github.com/luminyra/deck#the-app-at-ward.
 [console]
 app = ""
 admin_roles = ["bell.admin"]    # may read everything and make changes
 viewer_roles = ["bell.viewer"]  # may read, with addresses masked
 # The origins that the console is served from, such as
-# "https://bell-console.example.com".
+# "https://console.example.com".
 cors_origins = []
 
 [database]

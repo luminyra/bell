@@ -210,8 +210,7 @@ type WardMailAlert struct {
 	Window time.Duration `toml:"window" env:"WINDOW" default:"1h"`
 }
 
-// Console says who may use bell's web console, a static site of its own that
-// calls AdminService from the browser.
+// Console says who may call AdminService through Deck.
 type Console struct {
 	// App is the ward app that operators sign in to, whose access tokens
 	// AdminService takes. Empty, bell does not serve AdminService.
@@ -222,7 +221,7 @@ type Console struct {
 	AdminRoles  []string `toml:"admin_roles" env:"ADMIN_ROLES" default:"bell.admin"`
 	ViewerRoles []string `toml:"viewer_roles" env:"VIEWER_ROLES" default:"bell.viewer"`
 	// CORSOrigins are the origins that the console is served from, such as
-	// https://bell-console.example.com. Pages of others cannot call
+	// https://console.example.com. Pages of others cannot call
 	// AdminService.
 	CORSOrigins []string `toml:"cors_origins" env:"CORS_ORIGINS"`
 }

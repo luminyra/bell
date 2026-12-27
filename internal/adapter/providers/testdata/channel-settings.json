@@ -1,0 +1,100 @@
+{
+  "CHANNEL_EMAIL": {"settings": [
+    {"name": "addr", "to": true},
+    {"name": "security", "to": true},
+    {"name": "from"},
+    {"name": "username"},
+    {"name": "password", "secret": true},
+    {"name": "timeout"},
+    {"name": "local_name"}
+  ]},
+  "CHANNEL_SMS": {"settings": [
+    {"name": "aliyun.access_key_id"},
+    {"name": "aliyun.access_key_secret", "secret": true},
+    {"name": "aliyun.sign_name"},
+    {"name": "aliyun.region_id"},
+    {"name": "aliyun.endpoint", "to": true},
+    {"name": "tencent.secret_id"},
+    {"name": "tencent.secret_key", "secret": true},
+    {"name": "tencent.sdk_app_id"},
+    {"name": "tencent.sign_name"},
+    {"name": "tencent.region"},
+    {"name": "tencent.endpoint", "to": true},
+    {"name": "twilio.account_sid"},
+    {"name": "twilio.username"},
+    {"name": "twilio.password", "secret": true},
+    {"name": "twilio.from"},
+    {"name": "twilio.messaging_service_sid"},
+    {"name": "twilio.status_callback"},
+    {"name": "twilio.auth_token", "secret": true},
+    {"name": "twilio.endpoint", "to": true},
+    {"name": "countries"}
+  ]},
+  "CHANNEL_PUSH": {"settings": [
+    {"name": "apns.team_id"},
+    {"name": "apns.key_id"},
+    {"name": "apns.topic"},
+    {"name": "apns.key", "secret": true},
+    {"name": "apns.push_type"},
+    {"name": "apns.token_refresh"},
+    {"name": "apns.endpoint", "to": true},
+    {"name": "apns.development"},
+    {"name": "fcm.credentials", "secret": true},
+    {"name": "fcm.project_id"},
+    {"name": "fcm.channel"},
+    {"name": "fcm.validate_only"},
+    {"name": "fcm.endpoint", "to": true},
+    {"name": "wns.tenant_id"},
+    {"name": "wns.client_id"},
+    {"name": "wns.client_secret", "secret": true},
+    {"name": "wns.token_url", "to": true},
+    {"name": "wns.scope"},
+    {"name": "apns_sandbox.team_id"},
+    {"name": "apns_sandbox.key_id"},
+    {"name": "apns_sandbox.topic"},
+    {"name": "apns_sandbox.key", "secret": true},
+    {"name": "apns_sandbox.push_type"},
+    {"name": "apns_sandbox.token_refresh"},
+    {"name": "apns_sandbox.endpoint", "to": true},
+    {"name": "apns_sandbox.development"},
+    {"name": "ttl"}
+  ]},
+  "CHANNEL_INBOX": {"settings": [
+
+  ]},
+  "CHANNEL_WEBHOOK": {"settings": [
+    {"name": "url", "secret": true},
+    {"name": "secret", "secret": true},
+    {"name": "previous_secret", "secret": true},
+    {"name": "events"}
+  ]},
+  "CHANNEL_WECOM": {"settings": [
+    {"name": "corp_id"},
+    {"name": "agent_id"},
+    {"name": "secret", "secret": true},
+    {"name": "groups.*.url", "secret": true},
+    {"name": "groups.*.secret", "secret": true},
+    {"name": "endpoint", "to": true}
+  ]},
+  "CHANNEL_DINGTALK": {"settings": [
+    {"name": "client_id"},
+    {"name": "client_secret", "secret": true},
+    {"name": "robot_code"},
+    {"name": "groups.*.url", "secret": true},
+    {"name": "groups.*.secret", "secret": true},
+    {"name": "endpoint", "to": true}
+  ]},
+  "CHANNEL_FEISHU": {"settings": [
+    {"name": "app_id"},
+    {"name": "app_secret", "secret": true},
+    {"name": "groups.*.url", "secret": true},
+    {"name": "groups.*.secret", "secret": true},
+    {"name": "endpoint", "to": true},
+    {"name": "accounts_endpoint", "to": true}
+  ]},
+  "CHANNEL_WECHAT": {"settings": [
+    {"name": "app_id"},
+    {"name": "app_secret", "secret": true},
+    {"name": "endpoint", "to": true}
+  ]}
+}

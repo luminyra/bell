@@ -12,9 +12,9 @@ import (
 )
 
 // written is what an amount reads, worked out without coin. Its lists are
-// those of Stripe's page, less UGX, and the same as in till's console, in
-// till's web/src/lib/money.ts: a customer's mail and an operator's screen
-// must not differ by a hundred.
+// those of Stripe's page, less UGX, and the same as in Deck's
+// modules/till/src/lib/money.ts. A customer's mail and an operator's
+// screen must not differ by a hundred.
 func written(minor int64, currency string) string {
 	digits := 2
 	switch strings.ToUpper(currency) {
