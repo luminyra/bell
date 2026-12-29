@@ -79,8 +79,9 @@ func TestProfiles(t *testing.T) {
 
 // Ward says what a key is, whatever it begins with.
 func TestCheckKeyThatOnlyReads(t *testing.T) {
-	answer, code := "", http.StatusOK
+	answer, code, calls := "", http.StatusOK, 0
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
 		if r.URL.Path != "/v1/access/key" || r.Header.Get("Authorization") != "Bearer rk_mine" {
 			t.Errorf("%s %s", r.Method, r.URL.Path)
 		}
@@ -101,9 +102,12 @@ func TestCheckKeyThatOnlyReads(t *testing.T) {
 		{`{}`, 401, false, false, false},
 		{`{}`, 404, false, false, true}, // a ward without such keys.
 	} {
-		answer, code = x.answer, x.code
+		answer, code, calls = x.answer, x.code, 0
 		if ok, readOnly, err := p.CheckKey(t.Context(), "shop", "rk_mine"); ok != x.ok || readOnly != x.readOnly || (err != nil) != x.fails {
 			t.Errorf("%s: %v %v %v", x.answer, ok, readOnly, err)
+		}
+		if calls != 1 {
+			t.Errorf("asked ward %d times, want 1", calls)
 		}
 	}
 }

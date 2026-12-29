@@ -1,14 +1,8 @@
 package ward
 
 import (
-	"cmp"
 	"context"
-	"encoding/json"
 	"errors"
-	"fmt"
-	"io"
-	"net/http"
-	"strings"
 	"sync"
 	"time"
 
@@ -58,15 +52,7 @@ func (p *Profiles) Names(ctx context.Context, apps ...string) map[string]string 
 // CheckKey reports whether key is one of the secret keys of app, and whether
 // ward says that it only reads.
 func (p *Profiles) CheckKey(ctx context.Context, app, key string) (ok, readOnly bool, err error) {
-	ctx, cancel := context.WithTimeout(ctx, 2*cmp.Or(p.Timeout, 5*time.Second))
-	defer cancel()
-	ok, err = p.Directory.CheckKey(ctx, app, key)
-	if !ok || err != nil || !strings.HasPrefix(key, "rk_") {
-		// Any other key is a full one: ward tells them apart by the prefix.
-		return ok, false, err
-	}
-	readOnly, err = p.readsOnly(ctx, key)
-	return err == nil, readOnly, err
+	return p.Directory.KeyAccess(ctx, app, key)
 }
 
 // Refuses reports whether ward takes key no longer for one of app's. It asks
@@ -92,30 +78,4 @@ func (p *Profiles) Refuses(ctx context.Context, app, key string) bool {
 	}
 	p.keys[app] = v
 	return v.refused
-}
-
-// readsOnly asks ward what key is.
-func (p *Profiles) readsOnly(ctx context.Context, key string) (bool, error) {
-	r, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimSuffix(p.URL, "/")+"/v1/access/key", nil)
-	if err != nil {
-		return false, err
-	}
-	r.Header.Set("Authorization", "Bearer "+key)
-	client := http.Client{}
-	if p.Client != nil {
-		client = *p.Client
-	}
-	// Where a redirect leads is not ward, and must not see the key.
-	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	resp, err := client.Do(r)
-	if err != nil {
-		return false, err
-	}
-	defer func() { _ = resp.Body.Close() }()
-	if resp.StatusCode != http.StatusOK {
-		return false, fmt.Errorf("ward did not say what the key is: HTTP %d", resp.StatusCode)
-	}
-	var is struct{ ReadOnly bool }
-	err = json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&is)
-	return is.ReadOnly, err
 }
