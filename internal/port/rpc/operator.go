@@ -3,10 +3,10 @@ package rpc
 import (
 	"context"
 	"log/slog"
-	"slices"
 	"strings"
 	"time"
 
+	"github.com/luminyra/resil"
 	"github.com/luminyra/trans"
 	"github.com/luminyra/trans/rpc/mw"
 	"github.com/luminyra/wake"
@@ -75,14 +75,11 @@ func operatorOf(ctx context.Context) Operator {
 // authorize lets an operator through to a method that their roles allow, and
 // names them in the audit log. A machine is no operator.
 func (o *Operators) authorize(ctx context.Context, method string) (context.Context, error) {
-	id, ok := ward.FromContext(ctx)
-	if !ok || id.UserID == "" || id.IsMachine() {
+	id, ok := ward.UserFromContext(ctx)
+	if !ok {
 		return ctx, errNotOperator
 	}
-	op := Operator{ID: id.UserID, Name: id.Username, Admin: id.HasRole(o.AdminRoles...)}
-	if op.Name == "" {
-		op.Name = id.Email
-	}
+	op := Operator{ID: id.UserID, Name: id.DisplayName(), Admin: id.HasRole(o.AdminRoles...)}
 	switch {
 	case op.Admin, ownMethods[strings.TrimPrefix(method, adminPrefix)]:
 	case !id.HasRole(o.ViewerRoles...):
@@ -104,49 +101,22 @@ func (o *Operators) middleware(logger *slog.Logger) []mw.Server {
 		}
 		return next(ctx, req)
 	}}
-	// The console shares the process and the database with what sends. It gets
-	// few of the connections, and none for long.
-	slots := make(chan struct{}, adminCalls)
-	load := mw.Server{Unary: func(ctx context.Context, req any, _ *grpc.UnaryServerInfo, next grpc.UnaryHandler) (any, error) {
-		ctx, cancel := context.WithTimeout(ctx, adminTimeout)
-		defer cancel()
-		select {
-		case slots <- struct{}{}:
-			defer func() { <-slots }()
-		case <-ctx.Done():
-			return nil, errBusy
-		}
-		return next(ctx, req)
-	}}
-	return []mw.Server{mw.Authenticate(o.Verifier.Authenticate), mw.Log(logger, mw.LogConfig{}), roles, load, mw.MapErrors(ToPublic)}
+	deadline, load := adminCapacity()
+	return []mw.Server{
+		mw.Authenticate(o.Verifier.Authenticate),
+		mw.Log(logger, mw.LogConfig{}),
+		roles,
+		deadline, load,
+		mw.MapErrors(ToPublic),
+	}
 }
 
-// split sends the calls of AdminService through admin, and the others
-// through apps.
-func split(admin, apps []mw.Server) mw.Server {
-	adminUnary, _ := mw.ServerChain(admin...)
-	unary, stream := mw.ServerChain(apps...)
-	return mw.Server{
-		Unary: func(ctx context.Context, req any, info *grpc.UnaryServerInfo, next grpc.UnaryHandler) (any, error) {
-			chain := unary
-			if strings.HasPrefix(info.FullMethod, adminPrefix) {
-				chain = adminUnary
-			}
-			for _, step := range slices.Backward(chain) {
-				after := next
-				next = func(ctx context.Context, req any) (any, error) { return step(ctx, req, info, after) }
-			}
-			return next(ctx, req)
-		},
-		Stream: func(impl any, ss grpc.ServerStream, info *grpc.StreamServerInfo, next grpc.StreamHandler) error {
-			if strings.HasPrefix(info.FullMethod, adminPrefix) {
-				return errNotOperator
-			}
-			for _, step := range slices.Backward(stream) {
-				after := next
-				next = func(impl any, ss grpc.ServerStream) error { return step(impl, ss, info, after) }
-			}
-			return next(impl, ss)
-		},
+// The console shares the process and the database with what sends. It gets
+// few of the connections, and none for long.
+func adminCapacity() (deadline, load mw.Server) {
+	limit, err := resil.NewBulkhead(resil.BulkheadConfig{MaxConcurrent: adminCalls, MaxWait: adminTimeout})
+	if err != nil {
+		panic(err)
 	}
+	return mw.Deadline(mw.DeadlineConfig{Default: adminTimeout, Max: adminTimeout}), mw.BulkheadWithRejection(limit, errBusy)
 }
