@@ -6,6 +6,14 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.14.2] - 2026-12-30
+
+Released as `v0.14.2`.
+
+### Fixed
+
+- Check key ownership and read access in a single Ward lookup. Share operator authentication, admin concurrency limits, CORS and Consul configuration.
+
 ## [0.14.1, api 0.3.1, sdk 0.5.1] - 2026-12-29
 
 Released as `v0.14.1`, `api/v0.3.1`, `sdk/v0.5.1`.
