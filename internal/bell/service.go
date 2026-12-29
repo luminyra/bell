@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"strings"
 	"time"
 
 	adminv1 "github.com/luminyra/bell/api/gen/go/bell/admin/v1"
@@ -286,21 +285,11 @@ func newServer(c *ioc.Container, lifecycle *srv.App) (*rest.Server, error) {
 
 // consoleCORS lets pages of origins call AdminService, and nothing else of
 // bell's.
-func consoleCORS(origins []string) func(http.Handler) http.Handler {
-	cors := trans.CORS(trans.CORSConfig{
+func consoleCORS(origins []string) trans.Middleware {
+	return trans.PathPrefix("/v1/admin/", trans.CORS(trans.CORSConfig{
 		AllowedOrigins: origins, AllowedMethods: []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodDelete},
 		AllowedHeaders: []string{"Authorization", "Content-Type"}, MaxAge: time.Hour,
-	})
-	return func(next http.Handler) http.Handler {
-		admin := cors(next)
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if strings.HasPrefix(r.URL.Path, "/v1/admin/") {
-				admin.ServeHTTP(w, r)
-				return
-			}
-			next.ServeHTTP(w, r)
-		})
-	}
+	}))
 }
 
 // newRelay plans and delivers what the work outbox holds, and ends what it
