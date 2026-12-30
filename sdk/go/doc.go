@@ -13,5 +13,5 @@
 //
 // The package is named bell and its path ends in sdk, so import it by name:
 //
-//	import bell "github.com/luminyra/bell/sdk"
+//	import bell "github.com/luminyra/bell/sdk/go"
 package bell

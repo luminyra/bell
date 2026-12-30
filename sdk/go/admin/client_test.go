@@ -11,7 +11,7 @@ import (
 	"time"
 
 	adminv1 "github.com/luminyra/bell/api/gen/go/bell/admin/v1"
-	"github.com/luminyra/bell/sdk/admin"
+	"github.com/luminyra/bell/sdk/go/admin"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/metadata"

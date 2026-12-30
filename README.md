@@ -44,7 +44,7 @@ go install github.com/luminyra/bell/cmd/bell@latest
 | `github.com/luminyra/bell` | The service |
 | [`github.com/luminyra/bell/api`](api) | The protobuf API and its Go bindings |
 | [`github.com/luminyra/bell/event`](event) | The events bell sends, for services that decode them without the SDK or gRPC |
-| [`github.com/luminyra/bell/sdk`](sdk/go) | The Go client and event receivers, package `bell` |
+| [`github.com/luminyra/bell/sdk/go`](sdk/go) | The Go client and event receivers, package `bell` |
 
 ## Quick start
 
@@ -575,7 +575,7 @@ Errors carry the domain `bell.luminyra.dev` and a reason: `BELL_INVALID_ARGUMENT
 ## Go SDK
 
 ```go
-import bell "github.com/luminyra/bell/sdk"
+import bell "github.com/luminyra/bell/sdk/go"
 
 client, err := bell.Dial(bell.ClientConfig{Address: "bell.internal:9090", Key: os.Getenv("BELL_KEY")})
 n, duplicate, err := client.Send(ctx, bell.Message{

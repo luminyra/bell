@@ -3,13 +3,13 @@
 What a Go backend uses [bell](https://github.com/luminyra/bell) with, without bell's server.
 
 ```sh
-go get github.com/luminyra/bell/sdk
+go get github.com/luminyra/bell/sdk/go
 ```
 
 The package is named `bell`:
 
 ```go
-import bell "github.com/luminyra/bell/sdk"
+import bell "github.com/luminyra/bell/sdk/go"
 ```
 
 | To | Use |
@@ -75,7 +75,7 @@ interceptors. TLS is on by default.
 import (
     "context"
     adminv1 "github.com/luminyra/bell/api/gen/go/bell/admin/v1"
-    "github.com/luminyra/bell/sdk/admin"
+    "github.com/luminyra/bell/sdk/go/admin"
 )
 
 func listApps(ctx context.Context, c *admin.Client, token string) (*adminv1.ListAppsResponse, error) {

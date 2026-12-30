@@ -1,4 +1,4 @@
-module github.com/luminyra/bell/sdk
+module github.com/luminyra/bell/sdk/go
 
 go 1.27
 

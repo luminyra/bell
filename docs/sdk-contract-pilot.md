@@ -35,8 +35,8 @@ rpc ListInbox(ListInboxRequest) returns (ListInboxResponse) {
 Bell 还保留面向消费者的手写 facade。
 
 - `sdk/` 是 Go 后端的业务友好封装，负责凭据、连接和领域参数，不应被低级生成代码覆盖。
-- `sdk/typescript/tool/generate.mjs` 读取同一组 Protobuf 和 `clients/rpc.json`，生成浏览器 TypeScript、Swift 和 Kotlin 的用户端 API。
-- `clients/rpc.json` 是当前三端用户方法的筛选清单。它限制了客户端公开面，不能被默认为完整的服务描述。
+- `sdk/typescript/tool/generate.mjs` 读取同一组 Protobuf 和 `sdk/contract/rpc.json`，生成浏览器 TypeScript、Swift 和 Kotlin 的用户端 API。
+- `sdk/contract/rpc.json` 是当前三端用户方法的筛选清单。它限制了客户端公开面，不能被默认为完整的服务描述。
 
 ## 试点 Buf 模板
 
@@ -92,7 +92,7 @@ Buffers 的 Java/Kotlin codegen，不能把一个未经验证的 `protoc-gen-kot
 
 TypeScript、Swift 和 Kotlin target 目前保持 dry-run。仓库现有的
 `sdk/typescript/tool/generate.mjs` 仍负责三端用户 API 的实际生成，并处理
-`clients/rpc.json` 方法筛选、HTTP runtime、ProtoJSON 兼容、令牌校验和收件箱状态。
+`sdk/contract/rpc.json` 方法筛选、HTTP runtime、ProtoJSON 兼容、令牌校验和收件箱状态。
 `sdk/swift` 与 `sdk/kotlin` 也继续使用现有的手写/共享生成器产物。
 manifest 中登记的 runtime 依赖不表示这些客户端已经切换到对应运行时。
 
@@ -108,7 +108,7 @@ Bell 的 SDK 分成三个层次。
 
 1. 低级契约层由 Protobuf 消息、gRPC client 和 Connect client 组成。它应当保持方法名、字段编号和错误状态与服务一致。
 2. HTTP 层由 `google.api.http` 绑定和 `trans/rest` 生成结果组成。TypeScript、Swift 和 Kotlin 目前通过共享生成器读取这些绑定，不能手写第二份路由表。
-3. 业务 facade 负责用户体验和安全边界。`sdk/`、`clients/*` 以及 `clients/rpc.json` 属于这一层。它们可以隐藏低级请求对象，但不得改变服务语义。
+3. 业务 facade 负责用户体验和安全边界。`sdk/`、`clients/*` 以及 `sdk/contract/rpc.json` 属于这一层。它们可以隐藏低级请求对象，但不得改变服务语义。
 
 普通用户 API 与管理 API 必须分开发布。
 
@@ -135,7 +135,7 @@ Bell 的 SDK 分成三个层次。
 ### 阶段三，接入统一 Generator
 
 - 为 TypeScript、Swift 和 Kotlin 固定插件及运行时版本。
-- 把生成器的输入固定为 Buf image 或同一份 Protobuf 目录，并继续读取 `clients/rpc.json` 的用户端筛选规则。
+- 把生成器的输入固定为 Buf image 或同一份 Protobuf 目录，并继续读取 `sdk/contract/rpc.json` 的用户端筛选规则。
 - 明确每个语言的包名、发布仓库和生成文件所有权。
 - 先生成一个只读用户 API，管理 API 单独建立目标和权限测试。
 

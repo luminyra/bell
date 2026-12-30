@@ -15,7 +15,7 @@ import (
 
 	bellv1 "github.com/luminyra/bell/api/gen/go/bell/v1"
 	"github.com/luminyra/bell/event"
-	bell "github.com/luminyra/bell/sdk"
+	bell "github.com/luminyra/bell/sdk/go"
 	"github.com/luminyra/disc"
 	"github.com/luminyra/dove"
 	"github.com/luminyra/hail"

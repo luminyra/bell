@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/luminyra/bell/event"
-	bell "github.com/luminyra/bell/sdk"
+	bell "github.com/luminyra/bell/sdk/go"
 )
 
 func ExampleDial() {

@@ -1,5 +1,5 @@
 // Package admin calls bell's operator API from a trusted Go backend.
-// For app-scoped operations use github.com/luminyra/bell/sdk.
+// For app-scoped operations use github.com/luminyra/bell/sdk/go.
 package admin
 
 import (

@@ -6,7 +6,7 @@ status: pilot
 # after its plugin versions, runtime packages and package names are pinned.
 source:
   proto: api/proto
-  rpc_methods: clients/rpc.json
+  rpc_methods: sdk/contract/rpc.json
   buf_template: api/buf.gen.sdk.yaml
 
 targets:
@@ -47,7 +47,7 @@ targets:
       - Buf remote plugin support
       - Node.js and npm
       - package and module names frozen
-      - clients/rpc.json method filtering decision
+      - sdk/contract/rpc.json method filtering decision
     current_implementation: sdk/typescript/tool/generate.mjs
 
   swift:
