@@ -34,7 +34,7 @@ import (
 	"github.com/luminyra/bell/internal/application/notifications"
 	"github.com/luminyra/bell/internal/bell"
 	"github.com/luminyra/bell/internal/domain/notify"
-	bellsdk "github.com/luminyra/bell/sdk"
+	bellsdk "github.com/luminyra/bell/sdk/go"
 	"github.com/luminyra/cask/casktest"
 	"github.com/luminyra/dove/smtp"
 	"github.com/luminyra/hail"

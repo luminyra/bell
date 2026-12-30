@@ -10,7 +10,7 @@ import (
 	"github.com/luminyra/conf/stored"
 	"github.com/luminyra/seal"
 	"github.com/luminyra/wake"
-	"github.com/luminyra/ward/sdk/apps"
+	"github.com/luminyra/ward/sdk/go/apps"
 )
 
 // KeyPrefix starts every key of an app's backends.

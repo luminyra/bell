@@ -16,8 +16,8 @@ import (
 
 	"github.com/luminyra/bell/internal/adapter/ward/wardtest"
 	"github.com/luminyra/bell/internal/bell"
-	bellsdk "github.com/luminyra/bell/sdk"
-	"github.com/luminyra/ward/sdk/leavers"
+	bellsdk "github.com/luminyra/bell/sdk/go"
+	"github.com/luminyra/ward/sdk/go/leavers"
 )
 
 // TestDeleteUsers has ward delete users without bell hearing of it, and an

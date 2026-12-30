@@ -11,7 +11,7 @@ import (
 
 	"github.com/luminyra/bell/event"
 	"github.com/luminyra/bell/internal/adapter/ward/wardtest"
-	bellsdk "github.com/luminyra/bell/sdk"
+	bellsdk "github.com/luminyra/bell/sdk/go"
 	wardevent "github.com/luminyra/ward/event"
 	"github.com/nats-io/nats.go/jetstream"
 )

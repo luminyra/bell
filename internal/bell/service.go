@@ -46,8 +46,8 @@ import (
 	"github.com/luminyra/trans"
 	"github.com/luminyra/trans/rest"
 	"github.com/luminyra/trans/rpc/mw"
-	wardsdk "github.com/luminyra/ward/sdk"
-	"github.com/luminyra/ward/sdk/apps"
+	wardsdk "github.com/luminyra/ward/sdk/go"
+	"github.com/luminyra/ward/sdk/go/apps"
 	"github.com/nats-io/nats.go/jetstream"
 )
 

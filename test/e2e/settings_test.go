@@ -18,7 +18,7 @@ import (
 
 	"github.com/luminyra/bell/internal/adapter/ward/wardtest"
 	"github.com/luminyra/bell/internal/bell"
-	bellsdk "github.com/luminyra/bell/sdk"
+	bellsdk "github.com/luminyra/bell/sdk/go"
 	"github.com/luminyra/hail"
 	"github.com/luminyra/seal"
 	"github.com/luminyra/seal/pass"

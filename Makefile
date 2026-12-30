@@ -25,7 +25,7 @@ fmt-check: ## Verify Go source formatting
 	test -z "$$files" || { echo "Run gofmt on:"; echo "$$files"; exit 1; }
 
 tidy: ## Verify module metadata against the selected dependencies
-	@status=0; for dir in . api event sdk; do \
+	@status=0; for dir in . api event sdk/go; do \
 		(cd "$$dir" && GOWORK=off $(GO) mod tidy -diff) || status=1; \
 	done; exit $$status
 
@@ -33,10 +33,10 @@ vet: ## Run Go static analysis, the integration tests included
 	$(GO) vet -tags=integration ./...
 	cd api && $(GO) vet ./...
 	cd event && $(GO) vet ./...
-	cd sdk && $(GO) vet ./...
+	cd sdk/go && $(GO) vet ./...
 
 fix: ## Fail if go fix would change a file in any module (the CI gate)
-	@status=0; for dir in . api event sdk; do \
+	@status=0; for dir in . api event sdk/go; do \
 		out=$$(cd "$$dir" && $(GO) fix -diff ./...) || status=1; \
 		if [ -n "$$out" ]; then printf '%s\n' "$$out"; status=1; fi; \
 	done; exit $$status
@@ -50,7 +50,7 @@ lint: ## Run golangci-lint with .golangci.yml (not part of check)
 test: ## Run unit tests, the event and sdk modules' with the race detector
 	$(GO) test -count=1 ./...
 	cd event && $(GO) test -race -shuffle=on -count=1 ./...
-	cd sdk && $(GO) test -race -shuffle=on -count=1 -cover ./...
+	cd sdk/go && $(GO) test -race -shuffle=on -count=1 -cover ./...
 
 cover: ## Check unit, integration and end-to-end statement coverage with the race detector
 	@set -eu; tmp=$$(mktemp -d); trap 'rm -r "$$tmp"' EXIT; \

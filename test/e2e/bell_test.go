@@ -14,7 +14,7 @@ import (
 	"github.com/luminyra/bell/event"
 	"github.com/luminyra/bell/internal/adapter/sms"
 	"github.com/luminyra/bell/internal/adapter/ward/wardtest"
-	bellsdk "github.com/luminyra/bell/sdk"
+	bellsdk "github.com/luminyra/bell/sdk/go"
 	"github.com/luminyra/dove"
 	"github.com/luminyra/hail"
 	"google.golang.org/grpc/codes"

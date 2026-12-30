@@ -6,7 +6,7 @@ import (
 
 	"github.com/luminyra/bell/internal/domain/notify"
 	"github.com/luminyra/conf/stored"
-	"github.com/luminyra/ward/sdk/apps"
+	"github.com/luminyra/ward/sdk/go/apps"
 )
 
 // Binding is what the secrets of v are sealed with, so that they open nowhere

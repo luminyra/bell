@@ -5,7 +5,7 @@
 //
 // It is a module of its own that imports the standard library and dove's
 // event envelope alone, so that any service can decode bell's events without
-// bell's gRPC contract. The Events of github.com/luminyra/bell/sdk give each event to
+// bell's gRPC contract. The Events of github.com/luminyra/bell/sdk/go give each event to
 // a function of its type; Decode and TypeOf decode a body by hand.
 package event
 

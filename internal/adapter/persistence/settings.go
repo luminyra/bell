@@ -13,7 +13,7 @@ import (
 	"github.com/luminyra/bell/internal/domain/notify"
 	"github.com/luminyra/cask"
 	"github.com/luminyra/conf/stored"
-	"github.com/luminyra/ward/sdk/apps"
+	"github.com/luminyra/ward/sdk/go/apps"
 )
 
 var _ settings.Store = (*Store)(nil)

@@ -13,7 +13,7 @@ import (
 	adminv1 "github.com/luminyra/bell/api/gen/go/bell/admin/v1"
 	bellv1 "github.com/luminyra/bell/api/gen/go/bell/v1"
 	"github.com/luminyra/bell/internal/bell"
-	bellsdk "github.com/luminyra/bell/sdk"
+	bellsdk "github.com/luminyra/bell/sdk/go"
 	"github.com/luminyra/hail"
 	natsgo "github.com/nats-io/nats.go"
 	"google.golang.org/grpc/metadata"

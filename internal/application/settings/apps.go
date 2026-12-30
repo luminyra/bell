@@ -16,7 +16,7 @@ import (
 	"github.com/luminyra/conf/stored"
 	"github.com/luminyra/glot"
 	"github.com/luminyra/wake"
-	"github.com/luminyra/ward/sdk/apps"
+	"github.com/luminyra/ward/sdk/go/apps"
 )
 
 // FallbackLocale is the default language of an app that names none.

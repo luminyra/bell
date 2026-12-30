@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/luminyra/ward/sdk/apps"
+	"github.com/luminyra/ward/sdk/go/apps"
 )
 
 const (
