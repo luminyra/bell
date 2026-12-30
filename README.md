@@ -22,9 +22,9 @@ bell is the notification service of the Luminyra platform. Your backends ask it 
 
 <p align="center"><img src="https://images.luminyra.dev/luminyra/github/bell/cover.webp" alt="Envelopes fan out from a brass bell with a red bow." width="640"></p>
 
-**Client SDKs** · [TypeScript](clients/typescript) · [Swift](clients/apple) · [Kotlin](clients/android)
+**Client SDKs** · [TypeScript](sdk/typescript) · [Swift](sdk/swift) · [Kotlin](sdk/kotlin)
 
-Use these clients for inbox, read state and notification preferences. Keep application secrets on the backend with the [Go SDK](sdk).
+Use these clients for inbox, read state and notification preferences. Keep application secrets on the backend with the [Go SDK](sdk/go).
 
 ## Contents
 
@@ -44,7 +44,7 @@ go install github.com/luminyra/bell/cmd/bell@latest
 | `github.com/luminyra/bell` | The service |
 | [`github.com/luminyra/bell/api`](api) | The protobuf API and its Go bindings |
 | [`github.com/luminyra/bell/event`](event) | The events bell sends, for services that decode them without the SDK or gRPC |
-| [`github.com/luminyra/bell/sdk`](sdk) | The Go client and event receivers, package `bell` |
+| [`github.com/luminyra/bell/sdk`](sdk/go) | The Go client and event receivers, package `bell` |
 
 ## Quick start
 
@@ -589,7 +589,7 @@ handler, err := bell.Webhook{Secrets: []string{secret}, Events: bell.Events{
 }}.Handler()
 ```
 
-See [sdk](sdk).
+See [sdk](sdk/go).
 
 ## Configuration
 

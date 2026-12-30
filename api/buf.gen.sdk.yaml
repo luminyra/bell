@@ -1,0 +1,28 @@
+version: v2
+
+# This is an opt-in SDK generation template. The default `buf.gen.yaml` and
+# scripts/generate.sh remain the source of the checked-in Go API bindings.
+# Outputs here are deliberately separate so a trial cannot replace api/gen/go.
+plugins:
+  - local: [go, run, "google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12"]
+    out: gen/sdk/go
+    opt: paths=source_relative
+  - local: [go, run, "google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.5.1"]
+    out: gen/sdk/go
+    opt: paths=source_relative
+  - local: [go, run, "connectrpc.com/connect/cmd/protoc-gen-connect-go@v1.20.0"]
+    out: gen/sdk/connect-go
+    opt: paths=source_relative
+
+# TypeScript, Swift and Kotlin targets are registered in api/sdk-targets.yaml.
+# They remain comments until plugin versions, runtime packages, package names
+# and checked-in output paths are agreed centrally. Keeping their names here
+# makes the contract matrix reviewable without making the default Bell
+# generation depend on Node, Swift or Kotlin toolchains.
+#
+# TypeScript
+#   buf.build/bufbuild/es + buf.build/connectrpc/es -> gen/sdk/typescript
+# Swift
+#   buf.build/apple/swift + buf.build/connectrpc/connect-swift -> gen/sdk/swift
+# Kotlin
+#   protoc-gen-grpc-kotlin + protobuf Java/Kotlin codegen -> gen/sdk/kotlin

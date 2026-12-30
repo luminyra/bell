@@ -1,0 +1,92 @@
+version: 1
+status: pilot
+
+# This registry describes the opt-in SDK contract. It does not change the
+# default api/buf.gen.yaml generation chain. A target becomes executable only
+# after its plugin versions, runtime packages and package names are pinned.
+source:
+  proto: api/proto
+  rpc_methods: clients/rpc.json
+  buf_template: api/buf.gen.sdk.yaml
+
+targets:
+  go:
+    status: executable
+    generator:
+      - plugin: protoc-gen-go
+        source: google.golang.org/protobuf/cmd/protoc-gen-go
+        version: v1.36.12
+      - plugin: protoc-gen-go-grpc
+        source: google.golang.org/grpc/cmd/protoc-gen-go-grpc
+        version: v1.5.1
+      - plugin: protoc-gen-connect-go
+        source: connectrpc.com/connect/cmd/protoc-gen-connect-go
+        version: v1.20.0
+    runtime:
+      - google.golang.org/protobuf
+      - google.golang.org/grpc
+      - connectrpc.com/connect
+    output: gen/sdk
+    prerequisites:
+      - Go toolchain
+      - Buf
+      - trans protobuf staging from scripts/generate-sdk.sh
+
+  typescript:
+    status: planned
+    generator:
+      - plugin: buf.build/bufbuild/es
+        version: PIN_REQUIRED
+      - plugin: buf.build/connectrpc/es
+        version: PIN_REQUIRED
+    runtime:
+      - '@bufbuild/protobuf'
+      - '@connectrpc/connect'
+    output: gen/sdk/typescript
+    prerequisites:
+      - Buf remote plugin support
+      - Node.js and npm
+      - package and module names frozen
+      - clients/rpc.json method filtering decision
+    current_implementation: sdk/typescript/tool/generate.mjs
+
+  swift:
+    status: planned
+    generator:
+      - plugin: buf.build/apple/swift
+        version: PIN_REQUIRED
+      - plugin: buf.build/connectrpc/connect-swift
+        version: PIN_REQUIRED
+    runtime:
+      - SwiftProtobuf
+      - Connect-Swift
+    output: gen/sdk/swift
+    prerequisites:
+      - Swift toolchain
+      - SwiftPM package and module names frozen
+      - choose Connect-Swift or gRPC Swift transport
+      - user API method filtering decision
+    current_implementation: sdk/swift
+
+  kotlin:
+    status: planned
+    generator:
+      - plugin: protoc-gen-grpc-kotlin
+        source: https://github.com/grpc/grpc-kotlin
+        version: PIN_REQUIRED
+      - plugin: protobuf-java-and-kotlin-codegen
+        source: https://github.com/protocolbuffers/protobuf
+        version: PIN_REQUIRED
+    runtime:
+      - com.google.protobuf:protobuf-kotlin
+      - io.grpc:grpc-kotlin-stub
+      - io.grpc:grpc-protobuf
+      - kotlinx-coroutines-core
+    output: gen/sdk/kotlin
+    prerequisites:
+      - JDK 17
+      - Kotlin 2.5.0 toolchain
+      - Gradle
+      - choose gRPC or HTTP/Connect transport
+      - package and module names frozen
+    current_implementation: sdk/kotlin
