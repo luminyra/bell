@@ -16,6 +16,7 @@ import (
 	"github.com/luminyra/conf/stored"
 	"github.com/luminyra/glot"
 	"github.com/luminyra/wake"
+	"github.com/luminyra/ward/sdk/apps"
 )
 
 // FallbackLocale is the default language of an app that names none.
@@ -257,7 +258,7 @@ type SetWardKey struct{ App, Key string }
 
 // Validate checks that it looks like a key of ward's.
 func (c SetWardKey) Validate() error {
-	if c.Key != "" && (!strings.HasPrefix(c.Key, "sk_") && !ReadsOnly(c.Key) || len(c.Key) > 256 || strings.ContainsFunc(c.Key, func(r rune) bool { return r <= ' ' || r > '~' })) {
+	if c.Key != "" && !apps.IsWardKey(c.Key) {
 		return notify.Invalid("key", "Give one of the app's secret keys at ward, which start with rk_ or sk_.")
 	}
 	return nil
@@ -289,19 +290,15 @@ func (h setWardKey) Handle(ctx context.Context, c SetWardKey) (App, error) {
 }
 
 // SealWardKey sets the ward key of a, whose ID must be set.
-func (a *App) SealWardKey(sealer stored.Sealer, key string) error {
-	secrets := map[string]string{}
-	if key != "" {
-		secrets[wardKey] = key
-	}
-	v, err := stored.Seal(sealer, WardKeyBinding(a.ID), nil, secrets)
-	a.WardKey, a.WardKeyHint = v.Sealed, v.Hints[wardKey]
+func (a *App) SealWardKey(sealer stored.Sealer, key string) (err error) {
+	a.WardKey, a.WardKeyHint, err = apps.SealWardKey(sealer, a.ID, key)
 	return err
 }
 
 // SetWardKey sets the ward key of an app, once ward says that it is one of
 // the app's: to the key of another app, every user would be deleted.
 func (s *Service) SetWardKey(ctx context.Context, c SetWardKey) (App, error) {
+	c.Key = strings.TrimSpace(c.Key)
 	if err := c.Validate(); err != nil {
 		return App{}, err
 	}

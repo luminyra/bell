@@ -148,8 +148,8 @@ func TestApps(t *testing.T) {
 	do("PUT", appsPath+"/none", settings, nil, 404)
 
 	do("POST", appsPath+"/forum:setWardKey", map[string]any{"key": "nope"}, nil, 400)
-	do("POST", appsPath+"/forum:setWardKey", map[string]any{"key": "sk_shop"}, nil, 400) // of another app.
-	do("POST", appsPath+"/forum:setWardKey", map[string]any{"key": "sk_forum"}, &forum, 200)
+	do("POST", appsPath+"/forum:setWardKey", map[string]any{"key": "sk_shop"}, nil, 400)        // of another app.
+	do("POST", appsPath+"/forum:setWardKey", map[string]any{"key": " sk_forum\n"}, &forum, 200) // as somebody pastes it.
 	if forum.WardKeyHint != "••••" || forum.WardKeyProblem != "" {
 		t.Errorf("the ward key: %+v", forum)
 	}

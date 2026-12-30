@@ -14,7 +14,6 @@ import (
 
 	bellv1 "github.com/luminyra/bell/api/gen/go/bell/v1"
 	"github.com/luminyra/bell/internal/application/notifications"
-	"github.com/luminyra/bell/internal/application/settings"
 	"github.com/luminyra/bell/internal/domain/notify"
 	"github.com/luminyra/errs"
 	"github.com/luminyra/seal"
@@ -124,7 +123,7 @@ type backend struct {
 // backend returns the backend of a key. It is looked up by its digest, which
 // tells whoever measures the time nothing about the keys.
 func (a *Auth) backend(key string) (backend, bool) {
-	app, admin, ok := a.Apps.Key(settings.Digest(key))
+	app, admin, ok := a.Apps.Key(apps.KeyDigest(key))
 	return backend{app: app, admin: admin}, ok
 }
 

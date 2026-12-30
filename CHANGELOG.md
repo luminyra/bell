@@ -6,6 +6,14 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- An app that ward deleted without bell hearing of it goes too, once ward left it out of its answers for a day of hourly checks. Nothing is removed while ward does not answer, or when most apps are missing.
+
+### Fixed
+
+- The key of an app at ward may have spaces around it, as when it is pasted, and the name of a key must be valid UTF-8.
+
 ## [0.14.2] - 2026-12-30
 
 Released as `v0.14.2`.

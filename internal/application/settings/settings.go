@@ -301,8 +301,9 @@ func changed[C, R any](ctx context.Context, s *Service, command writ.Command[C, 
 }
 
 func (s *Service) now() time.Time {
+	now := time.Now
 	if s.Now != nil {
-		return s.Now().UTC()
+		now = s.Now
 	}
-	return time.Now().UTC()
+	return now().UTC().Truncate(time.Microsecond)
 }

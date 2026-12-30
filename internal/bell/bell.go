@@ -31,6 +31,9 @@ type Options struct {
 	// Opened, when set, may change a channel of an app that was opened, such as
 	// to a fake of a test.
 	Opened func(app string, c notify.Channel, o *providers.Opened)
+	// AppSweep is how often to look for apps that ward deleted without bell
+	// hearing of it. Zero is an hour; a test has less time.
+	AppSweep time.Duration
 }
 
 // Run serves until ctx ends. args are the command-line arguments.

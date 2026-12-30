@@ -1,6 +1,7 @@
 package bell
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -67,6 +68,9 @@ func newJobs(c *ioc.Container) jobs {
 			}
 			return errors.Join(errs...)
 		},
+	}))
+	s.Add(oteltick.Job(ins, tick.Job{
+		Name: "bell.deleted-apps", Schedule: interval(cmp.Or(c.Need[Options]().AppSweep, time.Hour)), Run: newSweep(c).Run,
 	}))
 	return jobs{s}
 }

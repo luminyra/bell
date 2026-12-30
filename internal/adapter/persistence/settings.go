@@ -13,6 +13,7 @@ import (
 	"github.com/luminyra/bell/internal/domain/notify"
 	"github.com/luminyra/cask"
 	"github.com/luminyra/conf/stored"
+	"github.com/luminyra/ward/sdk/apps"
 )
 
 var _ settings.Store = (*Store)(nil)
@@ -482,12 +483,12 @@ func (s *Store) Reseal(ctx context.Context, keys stored.Resealer) (sealed, lost 
 		sealed += int(n)
 		return err
 	}
-	apps, err := s.Apps(ctx)
+	list, err := s.Apps(ctx)
 	if err != nil {
 		return 0, 0, err
 	}
-	for _, a := range apps {
-		if err := again(a.SealedWardKey(), settings.WardKeyBinding(a.ID), "UPDATE apps SET ward_key = @new WHERE app_id = @app AND ward_key = @old",
+	for _, a := range list {
+		if err := again(stored.Values{Sealed: a.WardKey}, apps.WardKeyBinding(a.ID), "UPDATE apps SET ward_key = @new WHERE app_id = @app AND ward_key = @old",
 			cask.Args{"app": a.ID}); err != nil {
 			return sealed, lost, err
 		}

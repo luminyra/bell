@@ -6,6 +6,7 @@ import (
 
 	"github.com/luminyra/bell/internal/domain/notify"
 	"github.com/luminyra/conf/stored"
+	"github.com/luminyra/ward/sdk/apps"
 )
 
 // Binding is what the secrets of v are sealed with, so that they open nowhere
@@ -18,21 +19,10 @@ func (v Version) Binding() string {
 // version of bell cannot read, such as after a change by hand.
 var ErrUnreadable = errors.New("the stored settings cannot be read")
 
-// SealedWardKey is the ward key as values that are stored. It goes to ward
-// alone, whose address is in bell's configuration, so that there is nothing
-// else to bind it to.
-func (a App) SealedWardKey() stored.Values { return stored.Values{Sealed: a.WardKey} }
-
 // OpenWardKey returns the ward key, empty without one, or stored.ErrSealed.
 func (a App) OpenWardKey(sealer stored.Sealer) (string, error) {
-	values, err := a.SealedWardKey().Secrets(sealer, WardKeyBinding(a.ID))
-	return values[wardKey], err
+	return apps.OpenWardKey(sealer, a.ID, a.WardKey)
 }
-
-const wardKey = "ward_key"
-
-// WardKeyBinding is what the ward key of app is sealed with.
-func WardKeyBinding(app string) string { return stored.Binding("ward", app) }
 
 // Reveal returns all settings of v, its secrets among them, or
 // stored.ErrSealed or its Problem.

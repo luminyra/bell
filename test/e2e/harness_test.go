@@ -299,6 +299,8 @@ type env struct {
 	old, told string
 	// http is ward's HTTP API.
 	http *httptest.Server
+	// sweep is the AppSweep of the replicas that run starts.
+	sweep time.Duration
 }
 
 const english = `
@@ -592,7 +594,7 @@ func (e *env) run(path string) {
 			Version: "test", Log: e.log,
 			Lookup:  noEnv,
 			Started: func(a map[string]net.Addr) { started <- a },
-			Opened:  e.opened,
+			Opened:  e.opened, AppSweep: e.sweep,
 		})
 	}()
 	select {
@@ -643,7 +645,7 @@ func (e *env) opened(app string, c notify.Channel, o *providers.Opened) {
 // apps, and its users, none of whom there is, to who has a key of an app.
 func startWardHTTP(t testing.TB, keys http.Handler, fake *wardtest.Server) *httptest.Server {
 	t.Helper()
-	names := map[string]string{appID: "Shop", "blog": "Blog", "forum": "Forum", console: "Bell"}
+	names := map[string]string{appID: "Shop", "blog": "Blog", "forum": "Forum", console: "Bell", keptApp: "Kept"}
 	mux := http.NewServeMux()
 	mux.Handle("GET /.well-known/jwks.json", keys)
 	mux.HandleFunc("GET /oauth2/apps", func(w http.ResponseWriter, r *http.Request) {
