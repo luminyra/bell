@@ -22,6 +22,10 @@ bell is the notification service of the Luminyra platform. Your backends ask it 
 
 <p align="center"><img src="https://images.luminyra.dev/luminyra/github/bell/cover.webp" alt="Envelopes fan out from a brass bell with a red bow." width="640"></p>
 
+**Client SDKs** · [TypeScript](clients/typescript) · [Swift](clients/apple) · [Kotlin](clients/android)
+
+Use these clients for inbox, read state and notification preferences. Keep application secrets on the backend with the [Go SDK](sdk).
+
 ## Contents
 
 - [Status](#status) · [Quick start](#quick-start) · [Sending](#sending) · [Apps](#apps) · [Channels](#channels) · [Chat channels](#chat-channels) · [Templates](#templates) · [Preferences](#preferences) · [Delivery](#delivery)

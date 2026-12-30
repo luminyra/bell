@@ -1,0 +1,5 @@
+{
+  "v1/bell": {
+    "InboxService": "ListInbox GetUnreadCount MarkRead MarkAllRead GetPreferences UpdatePreferences"
+  }
+}
