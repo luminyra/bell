@@ -21,7 +21,8 @@ fmt: ## Format Go source files
 	gofmt -w .
 
 fmt-check: ## Verify Go source formatting
-	@files="$$(gofmt -l .)"; if [ -n "$$files" ]; then printf '%s\n' "$$files"; exit 1; fi
+	@files="$$(gofmt -l .)" || exit 1; \
+	test -z "$$files" || { echo "Run gofmt on:"; echo "$$files"; exit 1; }
 
 tidy: ## Verify module metadata against the selected dependencies
 	@status=0; for dir in . api event sdk; do \
@@ -52,10 +53,11 @@ test: ## Run unit tests, the event and sdk modules' with the race detector
 	cd sdk && $(GO) test -race -shuffle=on -count=1 -cover ./...
 
 cover: ## Check unit, integration and end-to-end statement coverage with the race detector
-	@set -eu; out=$$(mktemp); source=$$(mktemp); trap 'rm -f "$$out" "$$source"' EXIT; \
-	./deploy/integration.sh "$(GO)" -shuffle=on -coverpkg=./... -coverprofile="$$out"; \
-	awk '!/\.pb\.go:/' "$$out" > "$$source"; \
-	$(GO) tool cover -func="$$source" | awk -v min="$(COVER_MIN)" '/^total:/ { print "source coverage: " $$NF " (minimum " min "%)"; found = 1; pass = $$NF+0 >= min } END { exit !(found && pass) }'
+	@set -eu; tmp=$$(mktemp -d); trap 'rm -r "$$tmp"' EXIT; \
+	./deploy/integration.sh "$(GO)" -shuffle=on -coverpkg=./... -coverprofile="$$tmp/cover"; \
+	awk '!/\.pb\.go:/' "$$tmp/cover" > "$$tmp/source"; \
+	$(GO) tool cover -func="$$tmp/source" > "$$tmp/report"; \
+	awk -v min="$(COVER_MIN)" '/^total:/ { print "source coverage: " $$NF " (minimum " min "%)"; found = 1; pass = $$NF+0 >= min } END { exit !(found && pass) }' "$$tmp/report"
 
 check: fmt-check tidy vet fix caskvet test cover ## Run the repository checks
 
