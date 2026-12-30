@@ -60,3 +60,32 @@ handler, err := bell.Webhook{
 ## License
 
 [MIT](../LICENSE)
+
+## Operator API (`sdk/admin`)
+
+`Admin` covers the console's apps, channels, templates, delivery diagnostics and operator inbox. The service checks console roles per operation. Its personal inbox methods are also available to signed-in console users. Keep using `bell.Client.Templates` with an app admin key for template changes within one app, and `Notifications` or `Inbox` for app traffic. The server registers this service only when its console is configured. Use the operator's Ward access token for that console app.
+
+Import the [admin subpackage](admin) in a trusted Go backend from a revision
+that includes it. Keep credentials off the frontend. Dial once, share the
+connection across requests and call `Close` at shutdown. Use `Connect` with
+`rpc.ClientOptions` for service discovery (`disc:///bell`), custom TLS or
+interceptors. TLS is on by default.
+
+```go
+import (
+    "context"
+    adminv1 "github.com/luminyra/bell/api/gen/go/bell/admin/v1"
+    "github.com/luminyra/bell/sdk/admin"
+)
+
+func listApps(ctx context.Context, c *admin.Client, token string) (*adminv1.ListAppsResponse, error) {
+    return c.Admin.ListApps(admin.AsOperator(ctx, token), &adminv1.ListAppsRequest{})
+}
+```
+
+Create `c` with `admin.Dial(admin.ClientConfig{Address: "bell.example.org:9090"})`
+and check the error. Pass a context with a deadline and the raw token without
+`Bearer `. Calls replace outgoing authorization and remove delegated identities.
+A missing or malformed credential returns `admin.ErrOperatorToken` locally.
+The server authenticates the operator and enforces permissions. Use
+`c.Admin.GetOperator` to read the caller's role before showing controls.
