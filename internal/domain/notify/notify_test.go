@@ -170,6 +170,11 @@ func TestConfidential(t *testing.T) {
 			t.Errorf("%s: confidential %v, resendable %v", template, n.Confidential(), d.Resendable(n, time.Now()))
 		}
 	}
+	for template, want := range map[string]bool{notify.WardMailLink: true, notify.WardMailCode: true, notify.WardTextCode: true, notify.WardMailNotice: false, "ward.sms.notice": false} {
+		if n := (notify.Notification{Template: template}); n.Secret() != want {
+			t.Errorf("%s: secret %v", template, n.Secret())
+		}
+	}
 	if !notify.WardMail(notify.WardMailNotice) || !notify.WardMail("ward.mail.other") || notify.WardMail("ward.sms.code") {
 		t.Error("WardMail")
 	}

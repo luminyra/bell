@@ -91,7 +91,7 @@ var (
 	builtin embed.FS
 
 	// WardCode words a one-time code that ward asks bell to text.
-	WardCode = Template{Name: "ward.sms.code", Category: "security", Channels: []notify.Channel{notify.SMS}, SMS: SMSTemplate{Params: []string{"code"}}}
+	WardCode = Template{Name: notify.WardTextCode, Category: "security", Channels: []notify.Channel{notify.SMS}, SMS: SMSTemplate{Params: []string{"code"}}}
 	// WardNotice words ward's notice to a number that an account left.
 	WardNotice = Template{Name: "ward.sms.notice", Category: "security", Channels: []notify.Channel{notify.SMS}}
 	// WardMailLink, WardMailCode and WardMailNotice carry the mail that ward

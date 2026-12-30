@@ -171,6 +171,16 @@ func withoutReply(err error) error {
 	return err
 }
 
+// withoutCode returns text, what a provider said of n, without the code of a
+// text of ward's, which the provider may quote.
+func withoutCode(n notify.Notification, text string) string {
+	code := n.Data["code"]
+	if !n.Secret() || code == "" {
+		return text
+	}
+	return strings.ReplaceAll(text, code, "***")
+}
+
 // checkWardTemplate reports a template that only ward's hook may send.
 func checkWardTemplate(name string) error {
 	if notify.WardMail(name) {

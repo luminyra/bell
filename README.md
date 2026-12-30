@@ -91,7 +91,7 @@ A backend calls `Send` with one of its app's `bk_` keys:
 | `sent` | The provider took it: the mail server, SMS provider, a push service, a chat platform, or the queue of a webhook. |
 | `delivered` | In the inbox, the app's webhook answered 2xx, or the SMS provider reported it delivered. |
 | `failed` | Refused (`refused`), every attempt failed (`error`), or the SMS provider reported it undelivered (`undelivered`, with the provider's code). |
-| `skipped` | Not attempted: `opted_out`, `no_address`, `no_devices`, `not_configured`, `unknown_user`, `country_not_allowed`, or `not_allowed` for one who may no longer see it: [an approval](#approval-notices-from-coffer) or [a report](#reports-from-lark-and-murmur). |
+| `skipped` | Not attempted: `opted_out`, `no_address`, `no_devices`, `not_configured`, `unknown_user`, `country_not_allowed`, or `not_allowed` for one who may no longer see it, [an approval](#approval-notices-from-coffer) or [a report](#reports-from-lark-and-murmur), and for [a code](#texts-for-ward) on a channel that the app's backend can read. |
 | `throttled` | A rate limit held it back (`rate_limited`). |
 | `expired` | The notification expired first. |
 
@@ -274,7 +274,7 @@ path = "/hooks/ward/sms"
 secrets = ["whsec_…"]
 ```
 
-bell verifies each post, then sends `sms.code` with the `ward.sms.code` template and `sms.notice` with `ward.sms.notice`, in the language of ward's request, through the SMS provider of the app named in the post, until the code expires. ward's retries carry the same webhook ID and send nothing twice. Posts for apps that bell does not serve are acknowledged and dropped.
+bell verifies each post, then sends `sms.code` with the `ward.sms.code` template and `sms.notice` with `ward.sms.notice`, in the language of ward's request, through the SMS provider of the app named in the post, until the code expires. ward's retries carry the same webhook ID and send nothing twice. A code is shown to nobody, neither by `GetNotification` nor in the console, an event or a provider's error, and is deleted within `retention.every` (an hour) of its expiry; until then a text that failed can be sent again. It goes to the recipient alone: if a template of yours for `ward.sms.code` names the `webhook` or `inbox` channel, that delivery is skipped as `not_allowed`. Posts for apps that bell does not serve are acknowledged and dropped.
 
 ## Mail for ward
 
@@ -519,7 +519,7 @@ cors_origins = ["https://console.example.com"]
 ```
 
 - **Who may do what.** Operators sign in with OpenID Connect (code and PKCE), and the browser calls `AdminService` with ward's access token of `console.app`. bell checks the token and its roles in that app at each call. A viewer may read; every call that changes something, a channel or a key above all, or sends a test, needs an admin role. Neither an app's keys nor its users' tokens work here, nor does an operator's token anywhere else in bell. An operator sees all of bell's apps, and may add one. Whoever signs in, with or without a role, sees [their own to-dos](#the-app-of-the-console). Without `console.app` there is no such API.
-- **What is masked.** A viewer sees addresses as `a***@example.com`, in providers' errors too, and no values of a notification's data. An admin sees them, except the values of required categories, such as sign-in codes, and of categories no longer configured, which bell shows no one. User IDs and the names of group robots are not masked. Secrets are shown to nobody.
+- **What is masked.** A viewer sees addresses as `a***@example.com`, in providers' errors too, and no values of a notification's data. An admin sees them, except the values of required categories, such as sign-in codes, and of categories no longer configured. A backend with a key reads the data of what it sent, but not [ward's codes](#texts-for-ward). User IDs and the names of group robots are not masked. Secrets are shown to nobody.
 - **Sending again** plans a new delivery on the same channel, with the address and preferences that the user has now, and marks it `resendOf`. A delivery is sent again once, however often it is asked for; the new one can be sent again if it fails. It is refused for a notification that expired, or a user who cannot be reached or has opted out meanwhile.
 - **A test** sends the saved draft, or a version, to one address by email, SMS or a chat channel. It counts towards `limits`, keeps to the allowed countries, is sent at most once per request, and leaves no notification.
 - **The audit log** records each change with the operator's ward user ID, or the app whose admin key made it, in the same transaction, in a table whose rows cannot be updated ([wake](https://github.com/luminyra/wake)). A change of settings names the fields that changed, never their values. It holds no message content, and addresses only masked. Events are kept for `retention.audit`.

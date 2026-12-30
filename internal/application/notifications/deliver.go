@@ -142,6 +142,11 @@ func (h deliverNotification) attempt(ctx context.Context, n notify.Notification,
 	if n.Confidential() {
 		err = withoutReply(err)
 	}
+	if err != nil {
+		if text := withoutCode(n, err.Error()); text != err.Error() {
+			err = printableError{text, err}
+		}
+	}
 	err = printable(err)
 	switch {
 	case err == nil:

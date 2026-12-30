@@ -134,11 +134,12 @@ type Keep struct {
 }
 
 // Housekeep deletes the records older than keep says, and the data of
-// confidential notifications that expired before the relay ended them. It is a chore of the housekeeping worker, not a
+// secret notifications that expired, which are texts with a code and mail that
+// the relay had not ended. It is a chore of the housekeeping worker, not a
 // use case: it raises nothing and needs no transaction of its own.
 func (s *Service) Housekeep(ctx context.Context, keep Keep) (int64, error) {
 	now := s.now()
-	cleared, err := s.Store.ClearExpired(ctx, notify.ConfidentialTemplates, now)
+	cleared, err := s.Store.ClearExpired(ctx, notify.SecretTemplates, now)
 	if err != nil {
 		return 0, err
 	}

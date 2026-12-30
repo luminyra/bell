@@ -260,10 +260,10 @@ func (s *Service) admits(n notify.Notification) bool {
 	return !s.operators(n.App) || operators.Takes(n)
 }
 
-// lets reports whether n may go on c at all, which is only a question for the
-// app of the operators.
+// lets reports whether n may go on c at all: a sign-in code never goes to the
+// app's backend, and the app of the operators has channels of its own.
 func (s *Service) lets(n notify.Notification, c notify.Channel) bool {
-	return !s.operators(n.App) || operators.Takes(n) && operators.Uses(c)
+	return (!n.Secret() || !c.Hands()) && (!s.operators(n.App) || operators.Takes(n) && operators.Uses(c))
 }
 
 // operators reports whether app is the one that operators sign in to.
@@ -341,7 +341,7 @@ func (s *Service) plan(n notify.Notification, t templates.Resolved, who recipien
 // transaction began, so that no call to ward holds it open; a fallback to
 // plan without it is an error.
 func (s *Service) finish(ctx context.Context, n notify.Notification, d *notify.Delivery, state notify.DeliveryState, reason, cause string, who *recipient) error {
-	d.Finish(n, state, reason, cause, s.now())
+	d.Finish(n, state, reason, withoutCode(n, cause), s.now())
 	if err := s.Store.SaveDelivery(ctx, d); err != nil {
 		return err
 	}

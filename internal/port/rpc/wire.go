@@ -99,7 +99,7 @@ func notificationOf(n notify.Notification) *bellv1.Notification {
 		Template: n.Template, TemplateVersion: number(n.TemplateVersion), Category: n.Category, Data: n.Data, Locale: n.Locale, IdempotencyKey: n.IdempotencyKey,
 		State: states[n.State], CreateTime: timestamp(n.CreateTime), ExpireTime: timestamp(n.ExpireTime),
 	}
-	if n.Confidential() {
+	if n.Secret() {
 		out.Data = nil
 	}
 	if n.State == notify.NotificationAccepted {

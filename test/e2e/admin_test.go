@@ -192,7 +192,10 @@ func TestAdminNotifications(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e.settled(code.GetId())
+	// The answer and the backend's own reads leave the code out.
+	if got := e.settled(code.GetId()); len(code.GetData()) > 0 || len(got.GetData()) > 0 || strings.Contains(got.String(), "123456") {
+		t.Errorf("a backend reads a code: %v, %v", code, got)
+	}
 
 	search := func(ctx context.Context, r *adminv1.SearchNotificationsRequest) []string {
 		t.Helper()

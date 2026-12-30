@@ -6,6 +6,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Security
+
+- The one-time codes that ward has bell text (`ward.sms.code`) are shown to nobody. `GetNotification`, and the answer to a repeated `SendNotification`, leave the data of such a notification out; a provider's error no longer quotes the code; and the code is deleted once it expired. Failed texts can be sent again as before.
+- `ward.sms.code` goes to no `webhook` or `inbox` channel, whatever a template of the app says: such a delivery is skipped as `not_allowed`.
+
 ## [0.15.0] - 2026-12-31
 
 Released as `v0.15.0`.
