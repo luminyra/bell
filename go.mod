@@ -6,20 +6,20 @@ require (
 	github.com/luminyra/beam v0.4.1
 	github.com/luminyra/bell/api v0.3.0
 	github.com/luminyra/bell/event v0.2.0
-	github.com/luminyra/bell/sdk v0.5.0
+	github.com/luminyra/bell/sdk v0.6.0
 	github.com/luminyra/cask v0.8.1
 	github.com/luminyra/cask/casktest v0.1.0
 	github.com/luminyra/cask/postgres v0.1.0
 	github.com/luminyra/codec v0.7.1
 	github.com/luminyra/coffer/event v0.1.0
-	github.com/luminyra/coffer/sdk v0.3.0
+	github.com/luminyra/coffer/sdk v0.4.0
 	github.com/luminyra/coin v0.1.0
 	github.com/luminyra/conf v0.7.0
 	github.com/luminyra/conf/consul v0.7.0
 	github.com/luminyra/dial v0.1.0
 	github.com/luminyra/disc v0.6.0
 	github.com/luminyra/disc/consul v0.6.0
-	github.com/luminyra/dove v0.6.0
+	github.com/luminyra/dove v0.7.0
 	github.com/luminyra/dove/nats v0.10.0
 	github.com/luminyra/dove/outbox v0.6.0
 	github.com/luminyra/dove/smtp v0.5.0
@@ -42,15 +42,15 @@ require (
 	github.com/luminyra/srv v0.10.0
 	github.com/luminyra/tick v0.4.0
 	github.com/luminyra/till/event v0.3.0
-	github.com/luminyra/till/sdk v0.9.0
+	github.com/luminyra/till/sdk v0.10.0
 	github.com/luminyra/trans v0.9.0
 	github.com/luminyra/trans/rest v0.7.1
 	github.com/luminyra/trans/rpc v0.9.0
 	github.com/luminyra/veto v0.4.1
 	github.com/luminyra/wake v0.4.0
-	github.com/luminyra/ward/api v0.11.0
+	github.com/luminyra/ward/api v0.11.1
 	github.com/luminyra/ward/event v0.6.0
-	github.com/luminyra/ward/sdk v0.14.1-0.20261230135248-22fe97ec9ad4
+	github.com/luminyra/ward/sdk v0.15.0
 	github.com/luminyra/writ v0.5.0
 	github.com/luminyra/writ/otelwrit v0.3.0
 	github.com/luminyra/writ/writsql v0.7.0

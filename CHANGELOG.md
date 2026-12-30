@@ -6,6 +6,14 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-31
+
+Released as `v0.15.0`.
+
+### Dependencies
+
+- Require `bell/sdk v0.6.0`, `coffer/sdk v0.4.0`, `dove v0.7.0`, `till/sdk v0.10.0`, `ward/api v0.11.1`, `ward/sdk v0.15.0`.
+
 ### Added
 
 - An app that ward deleted without bell hearing of it goes too, once ward left it out of its answers for a day of hourly checks. Nothing is removed while ward does not answer, or when most apps are missing.
