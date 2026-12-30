@@ -21,7 +21,7 @@ class ClientTest {
 
     @Test fun rejectServiceCredentialsBeforeTransport() = runBlocking {
         val client = mock { error("Unexpected transport call") }
-        for (token in listOf("sk_test", "ward_sk_test", "till_sk_test", "parley_sk_test", "mk_bad", "a b")) {
+        for (token in listOf("sk_test", "ward_sk_test", "till_sk_test", "parley_sk_test", "berth_enroll_x", "my-app_enroll_x", "mk_bad", "a b")) {
             val http = ServiceHttp(base, { token }, client)
             assertFailsWith<IllegalArgumentException> { http.request<Unit>("GET", "/test") }
         }

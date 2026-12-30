@@ -1,5 +1,9 @@
 {
-  "v1/bell": {
-    "InboxService": "ListInbox GetUnreadCount MarkRead MarkAllRead GetPreferences UpdatePreferences"
+  "client": "Bell",
+  "targets": ["typescript", "swift", "kotlin"],
+  "services": {
+    "v1/bell": {
+      "InboxService": "ListInbox GetUnreadCount MarkRead MarkAllRead GetPreferences UpdatePreferences"
+    }
   }
 }

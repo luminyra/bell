@@ -18,7 +18,8 @@ test('only the reviewed user methods are exposed', () => {
 
 test('binds the HTTP path, body, credentials and abort signal', async () => {
   const { options, calls } = recording()
-  const signal = new AbortController().signal
+  const controller = new AbortController()
+  const { signal } = controller
   const client = new BellClient(options)
   await client.listInbox({ pageSize: 2, unreadOnly: true }, signal)
   assert.equal(calls[0].method, 'GET')
@@ -27,10 +28,18 @@ test('binds the HTTP path, body, credentials and abort signal', async () => {
   assert.equal(calls[0].headers.get('Authorization'), 'Bearer current')
   assert.equal(calls[0].credentials, 'omit')
   assert.equal(calls[0].redirect, 'error')
-  assert.equal(calls[0].signal, signal)
   await client.updatePreferences({ preferences: { locale: 'zh' } })
   assert.deepEqual(JSON.parse(calls[1].body), { locale: 'zh' })
   assert.equal(calls[1].url, baseUrl + 'v1/preferences')
+
+  let sent
+  const stuck = new BellClient({ ...options, fetch: (_, init) => new Promise((_, reject) => {
+    sent = init.signal
+    sent.addEventListener('abort', () => reject(sent.reason))
+    controller.abort()
+  }) })
+  await assert.rejects(stuck.listInbox({ pageSize: 2, unreadOnly: true }, signal), { name: 'AbortError' })
+  assert.ok(sent.aborted)
 })
 
 test('invalid configuration and missing credentials fail before fetch', async () => {
