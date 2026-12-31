@@ -6,6 +6,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.15.2] - 2027-01-01
+
+Released as `v0.15.2`.
+
 ### Fixed
 
 - console: The preview of a built-in template that an app has not made its own is what bell sends. It no longer reports missing texts for an app whose default locale is neither `en` nor `zh-CN`.
