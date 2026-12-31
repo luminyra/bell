@@ -31,7 +31,7 @@ func wardMail(kind, to, text string, expire time.Time) map[string]any {
 func (e *env) inDatabase(text string) []string {
 	e.t.Helper()
 	db := e.db
-	rows, err := db.QueryContext(e.t.Context(), "SELECT format('%I.%I', schemaname, tablename) FROM pg_tables WHERE schemaname NOT IN ('pg_catalog', 'information_schema')")
+	rows, err := db.QueryContext(e.t.Context(), "SELECT format('%I.%I', schemaname, tablename) FROM pg_tables WHERE schemaname = current_schema()")
 	if err != nil {
 		e.t.Fatal(err)
 	}
