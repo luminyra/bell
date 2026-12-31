@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"slices"
 
@@ -176,7 +177,10 @@ func (s *Service) previewTemplate(ctx context.Context, q PreviewTemplate) (Previ
 		}
 		content = t.Content
 	}
-	r, problems := s.compile(q.App, q.Name, content)
+	r, problems, err := s.previewed(ctx, q, content)
+	if err != nil {
+		return Preview{}, err
+	}
 	var out Preview
 	for _, p := range problems {
 		out.Problems = append(out.Problems, p.Error())
@@ -219,6 +223,24 @@ func (s *Service) previewTemplate(ctx context.Context, q PreviewTemplate) (Previ
 		out.Channels = append(out.Channels, p)
 	}
 	return out, nil
+}
+
+// previewed returns what words content for a preview. A built-in template that
+// the app has not made its own is sent with its built-in texts, which need not
+// word the app's default locale, so it is previewed with those too.
+func (s *Service) previewed(ctx context.Context, q PreviewTemplate, content templates.Definition) (templates.Resolved, []error, error) {
+	if own, ok := s.Builtin.Definitions()[q.Name]; ok && q.Content != nil && same(own, content) {
+		_, err := s.Store.Template(ctx, q.App, q.Name, false)
+		if s.builtinOnly(q.App) || errors.Is(err, notify.ErrUnknownTemplate) {
+			r, err := s.At(ctx, q.App, q.Name, 0)
+			return r, nil, err
+		}
+		if err != nil {
+			return templates.Resolved{}, nil, err
+		}
+	}
+	r, problems := s.compile(q.App, q.Name, content)
+	return r, problems, nil
 }
 
 // Preview words a template with sample data.

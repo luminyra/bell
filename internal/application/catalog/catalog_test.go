@@ -317,6 +317,36 @@ func TestPreview(t *testing.T) {
 	}
 }
 
+// TestPreviewBuiltin checks that a built-in template is previewed as it is
+// sent, for an app whose default locale it does not word.
+func TestPreviewBuiltin(t *testing.T) {
+	s := replicas(t, 1)[0]
+	s.Base = func(string) templates.Base { return templates.Base{Locale: "ja"} }
+	ctx := t.Context()
+	preview := func(d templates.Definition) catalog.Preview {
+		t.Helper()
+		p, err := s.Preview(ctx, catalog.PreviewTemplate{App: "a", Name: "t", Content: &d, Locale: "ja"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	d := s.Builtin.Definitions()["t"]
+	if p := preview(d); len(p.Problems) != 0 || p.Locale != "en" || len(p.Channels) != 1 || p.Channels[0].Content.Title != "file" || p.Channels[0].Error != "" {
+		t.Errorf("built in: %+v", p)
+	}
+	// Changed, or made the app's own, it needs the app's default locale.
+	if p := preview(titled("other")); len(p.Problems) == 0 {
+		t.Errorf("changed: %+v", p)
+	}
+	if _, err := s.Create(ctx, "a", "t", d); err != nil {
+		t.Fatal(err)
+	}
+	if p := preview(d); len(p.Problems) == 0 {
+		t.Errorf("the app's own: %+v", p)
+	}
+}
+
 // TestCacheBounded checks that a replica reads a version it dropped again.
 func TestCacheBounded(t *testing.T) {
 	s := replicas(t, 1)[0]

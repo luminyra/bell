@@ -2,6 +2,7 @@ package rpc
 
 import (
 	"context"
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
@@ -31,6 +32,26 @@ func TestViewerMethods(t *testing.T) {
 	}
 	if adminPrefix != "/"+adminv1.AdminService_ServiceDesc.ServiceName+"/" {
 		t.Error("the prefix of another service")
+	}
+}
+
+// TestBuiltinContent checks that a built-in template that comes back from the
+// console is known as one: a preview compares them as JSON.
+func TestBuiltinContent(t *testing.T) {
+	set, err := templates.Load(templates.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, d := range set.Definitions() {
+		back, err := definition(contentOf(d))
+		if err != nil {
+			t.Fatal(name, err)
+		}
+		want, _ := json.Marshal(d)
+		got, _ := json.Marshal(back)
+		if string(got) != string(want) {
+			t.Errorf("%s: %s, want %s", name, got, want)
+		}
 	}
 }
 
