@@ -283,6 +283,10 @@ type Limiter interface {
 var (
 	ErrRefused   = errors.New("notifications: refused")
 	ErrNoDevices = errors.New("notifications: no devices")
+	// ErrNotSent marks a failure from before the provider had the message, such
+	// as a mail server that never greeted. It is no other kind of error: what
+	// may pass is still tried again.
+	ErrNotSent = errors.New("notifications: not sent")
 	// ErrUnusable says that the settings of the channel, or of the app, cannot
 	// be used now. What needs them waits, and counts no attempt.
 	ErrUnusable = errors.New("notifications: the settings cannot be used")

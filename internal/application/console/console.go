@@ -115,7 +115,8 @@ type Page struct {
 type TestState string
 
 // The states of a test. One stays pending when its process stopped before
-// it could record the outcome.
+// it could record the outcome, or when the provider did not answer and may
+// have sent it; its Error then says how the call ended.
 const (
 	TestPending TestState = "pending"
 	TestSent    TestState = "sent"

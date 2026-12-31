@@ -6,6 +6,11 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- console: The preview of a built-in template that an app has not made its own is what bell sends. It no longer reports missing texts for an app whose default locale is neither `en` nor `zh-CN`.
+- console: A test whose provider timed out or dropped the connection ends as `TEST_STATE_UNKNOWN`, with how the call ended in `error`, instead of as failed: it may have been sent. Asking again with the same request ID still sends nothing.
+
 ## [sdk/typescript 0.1.1] - 2026-12-31
 
 Released as `sdk/typescript/v0.1.1`.

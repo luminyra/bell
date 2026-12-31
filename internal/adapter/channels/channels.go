@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"regexp"
 	"strings"
 	"time"
 
@@ -111,8 +112,22 @@ func (s *Senders) Email(ctx context.Context, app, to string, c templates.Content
 	if resil.IsStop(err) {
 		return "", fmt.Errorf("%w: %w", notifications.ErrRefused, err)
 	}
+	if err != nil && beforeData.MatchString(err.Error()) {
+		return "", notSent{err}
+	}
 	return assigned, err
 }
+
+// beforeData matches a failure of a session with a mail server that had not
+// come to the mail itself. dove names the stage in the text alone.
+var beforeData = regexp.MustCompile(`^smtp: (connect|greeting|EHLO|STARTTLS|AUTH|MAIL FROM|RCPT TO): `)
+
+// notSent is an error that matches notifications.ErrNotSent and reads as it
+// did.
+type notSent struct{ error }
+
+func (notSent) Is(target error) bool { return target == notifications.ErrNotSent }
+func (e notSent) Unwrap() error      { return e.error }
 
 // SMS sends m through the app's provider.
 func (s *Senders) SMS(ctx context.Context, app string, m notifications.SMSMessage) (string, error) {

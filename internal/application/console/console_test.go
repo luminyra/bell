@@ -5,8 +5,13 @@ package console_test
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io"
+	"net"
+	"os"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -157,12 +162,34 @@ func TestSendTest(t *testing.T) {
 	if got := outcomes()[3:]; !slices.Equal(got, []string{"pending", "failed rate_limited", "pending", "failed refused", "pending", "failed error"}) {
 		t.Errorf("audit: %q", got)
 	}
+
+	// The provider had the message and did not answer: it may have gone out, so
+	// asking again tells that and sends nothing.
+	for id, cut := range map[string]error{"timeout": context.DeadlineExceeded, "reset": &net.OpError{Op: "read", Err: syscall.ECONNRESET}, "cut": io.ErrUnexpectedEOF} {
+		provider.send = func(context.Context) error { return fmt.Errorf("sms: %w", cut) }
+		before := provider.sent
+		for range 2 {
+			if r, err := s.SendTest(ctx, id, request); err != nil || r.State != console.TestPending || !strings.Contains(r.Error, cut.Error()) || provider.sent != before+1 {
+				t.Errorf("%s: %+v %v, sent %d", id, r, err, provider.sent-before)
+			}
+		}
+	}
+	if got := outcomes()[9:11]; !slices.Equal(got, []string{"pending", "pending error"}) {
+		t.Errorf("audit: %q", got)
+	}
+	// It never had it.
+	for id, early := range map[string]error{"dial": &net.OpError{Op: "dial", Err: os.ErrDeadlineExceeded}, "greeting": errors.Join(notifications.ErrNotSent, context.DeadlineExceeded)} {
+		provider.send = func(context.Context) error { return early }
+		if r, err := s.SendTest(ctx, id, request); err != nil || r.State != console.TestFailed {
+			t.Errorf("%s: %+v %v", id, r, err)
+		}
+	}
 	if _, err := s.SendTest(ctx, "six", console.TestRequest{App: "none"}); !errors.Is(err, notify.ErrUnknownApp) {
 		t.Errorf("no app: %v", err)
 	}
 
 	// Records of tests go with the notifications of their time.
-	if n, err := store.Housekeep(ctx, time.Now().Add(time.Hour), time.Time{}); err != nil || n != 5 {
+	if n, err := store.Housekeep(ctx, time.Now().Add(time.Hour), time.Time{}); err != nil || n != 10 {
 		t.Errorf("housekeep: %d %v", n, err)
 	}
 }

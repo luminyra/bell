@@ -635,7 +635,7 @@ Calls to ward carry the trace of the request, get `ward.timeout` as their deadli
 - WeChat sends template messages only to followers of the account, with templates approved for it. Subscription messages (订阅通知) and mini programs are not supported.
 - Templates in the database cannot be deleted, only withdrawn with a rollback to version 0; and they have no plural forms, which the built-in ones have.
 - Operators have their role for all of bell's apps, not for some of them. A role that ward takes away holds until the access token expires.
-- A test whose process stops while the provider is asked stays `TEST_STATE_UNKNOWN`: bell does not send it again, and cannot say whether it arrived.
+- A test whose process stops while the provider is asked, or whose provider times out or drops the connection, stays `TEST_STATE_UNKNOWN`: bell does not send it again, and cannot say whether it arrived. `error` says how the call ended, when bell knows.
 - In a viewer's view of a provider's error, bell masks the recipient's addresses and whatever else looks like an email address or an international phone number; a name that a provider adds stays.
 - The console's counts read the deliveries themselves, so they go back no further than `retention.notifications`.
 - With `[identity]`, bell's listeners ask for a client certificate, which a browser has not: the console then needs a gateway in front of `/v1/admin/` that passes the `Authorization` header on.

@@ -6,9 +6,12 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
+	"net"
 	"regexp"
 	"strings"
+	"syscall"
 	"time"
 	"uuid"
 
@@ -118,8 +121,11 @@ func (h finishTest) Handle(ctx context.Context, c FinishTest) (struct{}, error) 
 		return struct{}{}, err
 	}
 	outcome := wake.Success
-	if c.Test.State == TestFailed {
+	switch c.Test.State {
+	case TestFailed:
 		outcome = wake.Failed
+	case TestPending:
+		outcome = wake.Pending
 	}
 	return struct{}{}, h.s.recordTest(ctx, c.Start, outcome, c.Reason)
 }
@@ -175,6 +181,9 @@ func (s *Service) test(ctx context.Context, start StartTest, send func(context.C
 		if public, ok := errs.Public.Outer(err); ok {
 			t.Error = public
 		}
+		if unanswered(err) {
+			t.State = TestPending
+		}
 	}
 	if _, err := s.useCases().finishTest.Handle(ctx, FinishTest{Start: start, Test: t, Reason: reason}); err != nil {
 		s.logger().ErrorContext(ctx, "outcome of a test not recorded", slog.String("app", start.App), slog.String("action", start.Action), slog.Any("error", err))
@@ -186,6 +195,29 @@ func (s *Service) test(ctx context.Context, start StartTest, send func(context.C
 // plain returns text without what PostgreSQL and JSON cannot take.
 func plain(text string) string {
 	return strings.ToValidUTF8(strings.ReplaceAll(text, "\x00", ""), "\uFFFD")
+}
+
+// unanswered reports whether err leaves open if the provider took the message:
+// the connection to it was cut or timed out, once there was one. Sending again
+// could then send twice.
+func unanswered(err error) bool {
+	for _, known := range []error{notifications.ErrRefused, notifications.ErrNotSent, notifications.ErrUnanswered} {
+		if errors.Is(err, known) {
+			return false
+		}
+	}
+	if op, ok := errors.AsType[*net.OpError](err); ok && op.Op == "dial" {
+		return false
+	}
+	if timeout, ok := errors.AsType[net.Error](err); ok && timeout.Timeout() {
+		return true
+	}
+	for _, cut := range []error{io.EOF, io.ErrUnexpectedEOF, net.ErrClosed, syscall.ECONNRESET, syscall.EPIPE} {
+		if errors.Is(err, cut) {
+			return true
+		}
+	}
+	return false
 }
 
 // testReason is the reason of a delivery that failed with err.
