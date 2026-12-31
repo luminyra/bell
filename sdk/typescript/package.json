@@ -1,12 +1,23 @@
 {
   "name": "@luminyra/bell",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Browser client for Luminyra Bell",
+  "homepage": "https://luminyra.dev/docs/bell/",
+  "bugs": "https://github.com/luminyra/bell/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/luminyra/bell.git",
+    "directory": "sdk/typescript"
+  },
+  "license": "MIT",
   "type": "module",
   "sideEffects": false,
   "files": [
     "dist"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
