@@ -9,7 +9,7 @@ WORKSPACE := $(abspath $(dir $(lastword $(MAKEFILE_LIST)))../go.work)
 export GOWORK ?= $(if $(wildcard $(WORKSPACE)),$(WORKSPACE),off)
 
 .DEFAULT_GOAL := help
-.PHONY: help generate fmt fmt-check tidy vet fix caskvet lint test cover check integration dev dev-check run build image
+.PHONY: help generate fmt fmt-check tidy vet fix caskvet lint test test-modules cover check integration dev dev-check run build image
 
 help: ## List the available targets
 	@awk 'BEGIN { FS = ":.*## " } /^[a-z-]+:.*## / { printf "  %-12s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
@@ -47,8 +47,12 @@ caskvet: ## Check transaction context propagation, the integration tests include
 lint: ## Run golangci-lint with .golangci.yml (not part of check)
 	golangci-lint run ./...
 
-test: ## Run unit tests, the event and sdk modules' with the race detector
+test: test-modules ## Run unit tests, the event and sdk modules' with the race detector
 	$(GO) test -count=1 ./...
+
+# check leaves the other unit tests to the cover targets, which run them with
+# the race detector.
+test-modules: ## Run the unit tests that no cover target runs
 	cd event && $(GO) test -race -shuffle=on -count=1 ./...
 	cd sdk/go && $(GO) test -race -shuffle=on -count=1 -cover ./...
 
@@ -59,7 +63,7 @@ cover: ## Check unit, integration and end-to-end statement coverage with the rac
 	$(GO) tool cover -func="$$tmp/source" > "$$tmp/report"; \
 	awk -v min="$(COVER_MIN)" '/^total:/ { print "source coverage: " $$NF " (minimum " min "%)"; found = 1; pass = $$NF+0 >= min } END { exit !(found && pass) }' "$$tmp/report"
 
-check: fmt-check tidy vet fix caskvet test cover ## Run the repository checks
+check: fmt-check tidy vet fix caskvet test-modules cover ## Run the repository checks
 
 integration: ## Run integration and end-to-end tests against a disposable PostgreSQL
 	./deploy/integration.sh "$(GO)"
