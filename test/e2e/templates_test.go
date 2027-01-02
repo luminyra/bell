@@ -19,6 +19,7 @@ import (
 // TestTemplates edits, previews, publishes and rolls back a template over
 // both APIs, and checks what notifications say meanwhile.
 func TestTemplates(t *testing.T) {
+	t.Parallel()
 	e := start(t)
 	ctx := t.Context()
 	e.user("alice", wardtest.User{})

@@ -23,6 +23,7 @@ import (
 // TestDeleteUsers has ward delete users without bell hearing of it, and an
 // operator find them while bell runs.
 func TestDeleteUsers(t *testing.T) {
+	t.Parallel()
 	id := func(n int) string { return fmt.Sprintf("0193c3b0-0000-7000-8000-%012d", n) }
 	here, gone, muted, stranger := id(1), id(2), id(3), id(9)
 	agent := "machine_" + id(4)

@@ -31,6 +31,7 @@ func (e *env) logged(level string) []string {
 // TestLogLevels makes the mistakes that callers make, none of which may set off
 // an alert on ERROR, and then takes a table away, which must.
 func TestLogLevels(t *testing.T) {
+	t.Parallel()
 	e := start(t)
 	admin, viewer, stranger := e.operator("root", "bell.admin"), e.operator("eve", "bell.viewer"), e.operator("mallory")
 	shop := appsPath + "/shop"

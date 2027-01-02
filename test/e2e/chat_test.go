@@ -52,6 +52,7 @@ func (c *chatPlatform) bodies(path string) []string {
 }
 
 func TestChat(t *testing.T) {
+	t.Parallel()
 	e := start(t)
 	ctx := t.Context()
 	e.user("alice", wardtest.User{OpenIDs: map[string]string{"wx1": "o-alice"}})

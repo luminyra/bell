@@ -81,6 +81,7 @@ func (p *posts) has(text string) bool {
 // TestApps adds an app of ward in the console and calls bell as it at once,
 // on another replica too.
 func TestApps(t *testing.T) {
+	t.Parallel()
 	e := start(t)
 	do := e.as(t)
 	for body, want := range map[string]int{"": 400, "a/b": 400, "nobody": 400, "shop": 409} {
@@ -170,6 +171,7 @@ func TestApps(t *testing.T) {
 // could make its users operators of every service, so none is let in: it gets no
 // key of bell's, and bell holds only a key of ward's that reads.
 func TestConsoleApp(t *testing.T) {
+	t.Parallel()
 	e := start(t)
 	do := e.as(t)
 	type app struct {
@@ -233,6 +235,7 @@ func (e *env) dialAs(key string) *bellsdk.Client {
 
 // TestChannels changes the channels of a running bell.
 func TestChannels(t *testing.T) {
+	t.Parallel()
 	e := start(t)
 	do := e.as(t)
 	ctx := t.Context()
@@ -415,6 +418,7 @@ func (e *env) noSecrets(t *testing.T, secrets ...string) {
 // TestBadSettings checks that what is wrong in the database stops nothing that
 // worked, on a running bell, and that a new master key takes over.
 func TestBadSettings(t *testing.T) {
+	t.Parallel()
 	e := start(t)
 	do := e.as(t)
 	ctx := t.Context()
@@ -488,6 +492,7 @@ func TestBadSettings(t *testing.T) {
 // TestSettingsAtStart checks that bell starts with settings it cannot use, and serves
 // what it can.
 func TestSettingsAtStart(t *testing.T) {
+	t.Parallel()
 	e := start(t)
 	// An import is done once.
 	for _, args := range [][]string{{e.old, "-config", e.config}, {e.old, "-yes", "-config", e.config}} {
@@ -520,6 +525,7 @@ func TestSettingsAtStart(t *testing.T) {
 // change by hand, holds back nothing but itself: neither a change of another
 // app, nor the start.
 func TestUnreadableRows(t *testing.T) {
+	t.Parallel()
 	e := start(t)
 	do, ctx := e.as(t), t.Context()
 	exec := func(query string) {
@@ -609,6 +615,7 @@ func TestUnreadableRows(t *testing.T) {
 // TestSecretsStayPut checks that who can write to the database, but has not
 // the key, cannot have a channel's secrets sent to a server of theirs.
 func TestSecretsStayPut(t *testing.T) {
+	t.Parallel()
 	e := start(t)
 	do, ctx := e.as(t), t.Context()
 	there := startPosts(t)
@@ -660,6 +667,7 @@ func TestSecretsStayPut(t *testing.T) {
 // TestAppsWithoutWard has ward gone while an app is turned on: whoever has a
 // token goes on, and only those of an app that is off are refused.
 func TestAppsWithoutWard(t *testing.T) {
+	t.Parallel()
 	e := start(t)
 	do := e.as(t)
 	token := func(app string) string {
@@ -724,6 +732,7 @@ func TestAppsWithoutWard(t *testing.T) {
 
 // TestBehindGateway has a gateway pass on who a user is, without their token.
 func TestBehindGateway(t *testing.T) {
+	t.Parallel()
 	e := start(t)
 	inbox := func(secret, app string) int {
 		t.Helper()

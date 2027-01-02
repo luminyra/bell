@@ -60,6 +60,7 @@ func (e *env) todos(user string, titles ...string) []inboxItem {
 // TestReports publishes reports as lark and murmur do, and follows what those
 // who settle them see.
 func TestReports(t *testing.T) {
+	t.Parallel()
 	e := startWith(t, reported)
 	js, err := jetstream.New(e.nc)
 	if err != nil {

@@ -62,6 +62,7 @@ func (e *env) inDatabase(text string) []string {
 // code is nowhere to be read: not in the database, the log, the events or the
 // console, before it is sent, after, or when it fails or expires.
 func TestWardMail(t *testing.T) {
+	t.Parallel()
 	secret := hail.NewSecret()
 	e := startWith(t, `[console]
 app = "`+console+`"

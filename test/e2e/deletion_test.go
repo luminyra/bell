@@ -149,6 +149,7 @@ func (e *env) waiting(words string) {
 // TestDeletedWhileReading deletes a user while they mark an item read: the
 // webhook about that goes, too.
 func TestDeletedWhileReading(t *testing.T) {
+	t.Parallel()
 	secret := hail.NewSecret()
 	e := startWith(t, `[ward.webhook]
 secrets = ["`+secret.Encode()+`"]
@@ -188,6 +189,7 @@ secrets = ["`+secret.Encode()+`"]
 // TestDeletedUser deletes a user in ward, and checks that bell keeps nothing
 // that names them, sends nothing more to them and takes nothing new.
 func TestDeletedUser(t *testing.T) {
+	t.Parallel()
 	secret, blog := hail.NewSecret(), hail.NewSecret()
 	e := startWith(t, `[ward.events]
 enabled = true
@@ -319,6 +321,7 @@ app_secrets = { blog = ["`+blog.Encode()+`"] }
 // TestDeletedApp has ward delete an app: nothing of it is left but the log of
 // who changed it, and what is kept for a time, and another app stays as it is.
 func TestDeletedApp(t *testing.T) {
+	t.Parallel()
 	secret := hail.NewSecret()
 	e := startWith(t, `[ward.webhook]
 secrets = ["`+secret.Encode()+`"]

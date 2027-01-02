@@ -52,6 +52,7 @@ func (e *env) connected(value string) {
 // starts it again: bell is ready and serves throughout, and what happened
 // meanwhile is told once there is a connection.
 func TestNATSOutages(t *testing.T) {
+	t.Parallel()
 	nats := newNATS(t)
 	e := startOn(t, nats, `[ward.events]
 enabled = true

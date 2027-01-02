@@ -42,6 +42,7 @@ func (e *env) dial() *grpc.ClientConn {
 // TestAdminAccess calls every method of AdminService as everyone who might
 // try, and the other services with an operator's token.
 func TestAdminAccess(t *testing.T) {
+	t.Parallel()
 	e := start(t)
 	conn := e.dial()
 	code := func(token, method string) codes.Code {
@@ -155,6 +156,7 @@ func TestAdminAccess(t *testing.T) {
 
 // TestAdminOff checks that without console.app there is no AdminService.
 func TestAdminOff(t *testing.T) {
+	t.Parallel()
 	e := startWith(t, "")
 	ctx := metadata.AppendToOutgoingContext(t.Context(), "authorization", "Bearer "+e.operator("root", "bell.admin"))
 	if _, err := adminv1.NewAdminServiceClient(e.dial()).GetOperator(ctx, &adminv1.GetOperatorRequest{}); err == nil {
@@ -167,6 +169,7 @@ func TestAdminOff(t *testing.T) {
 
 // TestAdminNotifications finds, reads and resends notifications.
 func TestAdminNotifications(t *testing.T) {
+	t.Parallel()
 	e := start(t)
 	e.user("alice", wardtest.User{Email: "alice@example.com", EmailVerified: true, Phone: "+8613800138000", PhoneVerified: true})
 	client := adminv1.NewAdminServiceClient(e.dial())
@@ -371,6 +374,7 @@ func TestAdminNotifications(t *testing.T) {
 // TestAdminTemplates edits a template as an operator, sends tests of it and
 // reads who did what.
 func TestAdminTemplates(t *testing.T) {
+	t.Parallel()
 	e := start(t)
 	admin, viewer := e.operator("root", "bell.admin"), e.operator("eve", "bell.viewer")
 	const path = "/v1/admin/apps/shop/templates"

@@ -23,6 +23,7 @@ import (
 )
 
 func TestBell(t *testing.T) {
+	t.Parallel()
 	e := start(t)
 	ctx := t.Context()
 
@@ -395,6 +396,7 @@ func TestBell(t *testing.T) {
 // A backend whose context carries alice's token still calls as itself, for
 // the user it names.
 func TestBackendWithAUsersToken(t *testing.T) {
+	t.Parallel()
 	e := start(t)
 	e.user("alice", wardtest.User{})
 	e.user("bob", wardtest.User{})

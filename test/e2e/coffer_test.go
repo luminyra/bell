@@ -74,6 +74,7 @@ func (e *env) cofferEvents() func(id string, typ event.Type, d event.ApprovalDat
 // decision: it is canceled, its time is over and no event says so, or who was
 // asked may no longer decide.
 func TestCofferTodosClose(t *testing.T) {
+	t.Parallel()
 	e := startWith(t, `[coffer]
 enabled = true
 check_every = "100ms"
@@ -148,6 +149,7 @@ check_every = "100ms"
 // TestCofferWithoutWard has a request come while ward is down, and ward go
 // again before it is delivered, for more tries than a delivery has.
 func TestCofferWithoutWard(t *testing.T) {
+	t.Parallel()
 	e := startWith(t, `[coffer]
 enabled = true
 `)
@@ -179,6 +181,7 @@ enabled = true
 // TestCofferDecidedWhileDelivered has a request denied while it is being put
 // in an inbox: the item must not stay open.
 func TestCofferDecidedWhileDelivered(t *testing.T) {
+	t.Parallel()
 	e := startWith(t, `[coffer]
 enabled = true
 `)
@@ -201,6 +204,7 @@ enabled = true
 // TestCoffer publishes coffer's events as coffer does, and follows what
 // those who may approve and the owner of the agent are told.
 func TestCoffer(t *testing.T) {
+	t.Parallel()
 	e := startWith(t, `[coffer]
 enabled = true
 `)

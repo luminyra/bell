@@ -80,6 +80,7 @@ func (e *env) asBefore(c notify.Channel, plain, secrets map[string]string) {
 // channels to servers of their own. A sign-in code that got there would make
 // that admin an operator of every service.
 func TestNothingButNoticesForOperators(t *testing.T) {
+	t.Parallel()
 	e := startWith(t, strings.Replace(reported, "check_every", "enabled = true\ncheck_every", 1))
 	do := e.as(t)
 	path := appsPath + "/" + console
@@ -185,6 +186,7 @@ func TestNothingButNoticesForOperators(t *testing.T) {
 // TestNoticesOfAnOperator follows one who turns off the mail about reports, one
 // that ward disables, and what comes while ward refuses bell's key.
 func TestNoticesOfAnOperator(t *testing.T) {
+	t.Parallel()
 	e := startWith(t, reported)
 	do := e.as(t)
 	path := appsPath + "/" + console

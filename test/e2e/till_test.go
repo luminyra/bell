@@ -18,6 +18,7 @@ import (
 // TestTill publishes till's events as till does, on its stream, and waits
 // for bell's notices to the customer.
 func TestTill(t *testing.T) {
+	t.Parallel()
 	e := start(t)
 	ctx := t.Context()
 	e.user("dave", wardtest.User{Email: "dave@example.com", EmailVerified: true}, "tok-dave")
