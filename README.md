@@ -448,7 +448,7 @@ In one transaction bell deletes what is in the first rows of the table and marks
 | `bell_limits` | A digest of the address | Kept until the limit's window ends |
 | `test_sends` | A digest of the address; a provider's error | Kept for `retention.notifications` |
 | `closed_threads` | IDs of coffer's invocations, no user | Kept for `retention.notifications` |
-| `bell_audit` | IDs of operators, and of the notification sent again; masked addresses; the operator's IP address | Kept for `retention.audit`: nothing in it can be changed |
+| `bell_audit` | IDs of operators, and of the notification sent again; masked addresses; the operator's IP address, and the name of their MCP client | Kept for `retention.audit`: nothing in it can be changed |
 | `apps`, `app_keys`, `channels`, `channel_versions` | IDs of the operators who made a key or saved a channel | Kept as long as the app, the key or the version is |
 | `deleted_users` | The SHA-256 of the app and the user ID | Kept for good: it is what refuses them |
 | NATS, the `BELL_EVENTS` stream | User ID, the title and body of inbox items | Kept for the stream's age, `events.max_age` when bell made it, 7 days by default: titles and bodies stay for up to that long after the deletion. bell cannot delete by user from it; set a shorter age if that is too long |
@@ -524,6 +524,14 @@ cors_origins = ["https://console.example.com"]
 - **A test** sends the saved draft, or a version, to one address by email, SMS or a chat channel. It counts towards `limits`, keeps to the allowed countries, is sent at most once per request, and leaves no notification.
 - **The audit log** records each change with the operator's ward user ID, or the app whose admin key made it, in the same transaction, in a table whose rows cannot be updated ([wake](https://github.com/luminyra/wake)). A change of settings names the fields that changed, never their values. It holds no message content, and addresses only masked. Events are kept for `retention.audit`.
 
+### For an AI
+
+With `console.app` set, `/console/mcp` on `http.addr` serves the same operations as tools over MCP (Streamable HTTP), one for each method of `AdminService`, such as `list_apps` and `resend_delivery`. Deck's [MCP endpoint](https://github.com/luminyra/deck#mcp-operate-deck-from-an-ai) reaches it there; an MCP client of your own can too.
+
+- **It is the operator's own access.** It takes the same token of `console.app`, and a tool call goes through the API above in the operator's name. Roles, masking, revisions and the audit log are the same. Whoever signs in may list the tools.
+- **Nothing is asked twice.** A tool that deletes is marked destructive, and takes effect at once.
+- **The audit log** has such a change with `mcp` and the client's name as the `user_agent` in `bell_audit`.
+
 ## Control plane and data plane
 
 One process does two jobs:
@@ -568,7 +576,7 @@ gRPC on `grpc.addr` and HTTP/JSON on `http.addr`, from [api/proto/bell/v1](api/p
 | `NotificationService` | `Send`, `GetNotification` | Backends, with a `bk_` key |
 | `TemplateService` | `CreateTemplate`, `UpdateTemplate`, `GetTemplate`, `ListTemplates`, `PreviewTemplate`, `PublishTemplate`, `RollbackTemplate`, `ListTemplateVersions`, `GetTemplateVersion` | An app's admin keys |
 | `InboxService` | `ListInbox`, `GetUnreadCount`, `MarkRead`, `MarkAllRead`, `GetPreferences`, `UpdatePreferences` | Users with ward tokens or quay's identity; backends with a key and `Bell-User-Id` |
-| `bell.admin.v1.AdminService` | What [the console](#the-console) does, under `/v1/admin/` | Operators with ward tokens of `console.app` and a role |
+| `bell.admin.v1.AdminService` | What [the console](#the-console) does, under `/v1/admin/`, and [as MCP tools](#for-an-ai) at `/console/mcp` | Operators with ward tokens of `console.app` and a role |
 
 Errors carry the domain `bell.luminyra.dev` and a reason: `BELL_INVALID_ARGUMENT`, `BELL_NOT_FOUND`, `BELL_UNKNOWN_TEMPLATE`, `BELL_TEMPLATE_EXISTS`, `BELL_TEMPLATE_CHANGED`, `BELL_NOT_RESENDABLE`, `BELL_FORBIDDEN`, `BELL_USER_DELETED`, `BELL_UNKNOWN_APP`, `BELL_APP_UNUSABLE`, `BELL_UNAUTHENTICATED`. Those of `AdminService` alone are `BELL_APP_EXISTS`, `BELL_APP_IN_USE`, `BELL_UNKNOWN_CHANNEL`, `BELL_UNKNOWN_KEY`, `BELL_SETTINGS_CHANGED`, `BELL_INTERNAL_ADDRESS`, `BELL_WARD_UNAVAILABLE` and `BELL_BUSY`.
 

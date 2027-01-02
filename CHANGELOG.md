@@ -6,6 +6,14 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- console: `/console/mcp` serves the console's API as MCP tools, for an AI that works as the operator who signed it in: every method of `AdminService`, with the operator's own token, roles and audit log. The audit log names the MCP client. It is on where the console is.
+
+### Dependencies
+
+- Requires `dock v0.3.2-0.20270102154130-1453c1c01ab1` and `dock/prototools v0.0.0-20270102154130-1453c1c01ab1`.
+
 ## [0.15.2] - 2027-01-01
 
 Released as `v0.15.2`.

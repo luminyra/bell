@@ -165,6 +165,9 @@ func TestAdminOff(t *testing.T) {
 	if c := e.call(http.MethodGet, "/v1/admin/operator", e.operator("root", "bell.admin"), nil, nil); c != http.StatusNotFound {
 		t.Errorf("HTTP: %d", c)
 	}
+	if c := e.mcp(e.operator("root", "bell.admin"), "tools/list", map[string]any{}, nil); c != http.StatusNotFound {
+		t.Errorf("MCP: %d", c)
+	}
 }
 
 // TestAdminNotifications finds, reads and resends notifications.

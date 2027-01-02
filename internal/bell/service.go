@@ -24,6 +24,7 @@ import (
 	"github.com/luminyra/bell/internal/application/settings"
 	cofferport "github.com/luminyra/bell/internal/port/coffer"
 	"github.com/luminyra/bell/internal/port/hook"
+	"github.com/luminyra/bell/internal/port/mcp"
 	"github.com/luminyra/bell/internal/port/reports"
 	"github.com/luminyra/bell/internal/port/rpc"
 	tillport "github.com/luminyra/bell/internal/port/till"
@@ -237,9 +238,12 @@ func newServer(c *ioc.Container, lifecycle *srv.App) (*rest.Server, error) {
 	id := c.Need[membership]().identity
 	var operators *rpc.Operators
 	var httpMiddleware []func(http.Handler) http.Handler
+	handlers := map[string]http.Handler{}
+	var tools http.Handler // of the console, set once the gateway has its methods
 	crossOrigin := http.NewCrossOriginProtection()
 	if k := cfg.Console; k.App != "" {
 		operators = &rpc.Operators{Verifier: c.Need[consoleVerifier]().Verifier, AdminRoles: k.AdminRoles, ViewerRoles: k.ViewerRoles}
+		handlers[mcp.Path] = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { tools.ServeHTTP(w, r) })
 		if len(k.CORSOrigins) > 0 {
 			httpMiddleware = append(httpMiddleware, consoleCORS(k.CORSOrigins))
 		}
@@ -262,6 +266,7 @@ func newServer(c *ioc.Container, lifecycle *srv.App) (*rest.Server, error) {
 		GRPCTLS: id.ServerTLS(), TLSConfig: id.ServerTLS(), HTTPMiddleware: httpMiddleware,
 		Middleware:      middleware,
 		Gateway:         rest.Options{ForwardHeaders: rpc.ForwardHeaders, CrossOrigin: crossOrigin},
+		Handlers:        handlers,
 		Ready:           lifecycle.ReadyHandler(),
 		Instrumentation: oteltrans.Instrumentation(c.Need[*telemetry.Instruments]()),
 		TrustedProxies:  cfg.HTTP.TrustedProxies,
@@ -276,6 +281,10 @@ func newServer(c *ioc.Container, lifecycle *srv.App) (*rest.Server, error) {
 	if operators != nil {
 		admin := &rpc.Admin{Console: c.Need[*console.Service](), Notifications: service, Catalog: c.Need[*catalog.Service](), Settings: c.Need[*settings.Service]()}
 		if err := adminv1.RegisterAdminServiceTrans(server.Gateway(), admin); err != nil {
+			return nil, err
+		}
+		var err error
+		if tools, err = mcp.New(server.Gateway(), operators.Verifier.HTTP, c.Need[Options]().Version, logger); err != nil {
 			return nil, err
 		}
 	}

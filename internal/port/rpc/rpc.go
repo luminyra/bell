@@ -15,6 +15,7 @@ import (
 	bellv1 "github.com/luminyra/bell/api/gen/go/bell/v1"
 	"github.com/luminyra/bell/internal/application/notifications"
 	"github.com/luminyra/bell/internal/domain/notify"
+	"github.com/luminyra/dock/httptools"
 	"github.com/luminyra/errs"
 	"github.com/luminyra/seal"
 	"github.com/luminyra/trans"
@@ -108,8 +109,9 @@ type Verifier interface {
 }
 
 // ForwardHeaders are the headers that the HTTP gateway passes on to the
-// RPCs: a gateway's signed identity, and the user a backend acts for.
-var ForwardHeaders = append(slices.Clone(ward.GatewayHeaders), UserHeader)
+// RPCs: a gateway's signed identity, the user a backend acts for, and that an
+// operator's call came over MCP, from which client.
+var ForwardHeaders = append(slices.Clone(ward.GatewayHeaders), UserHeader, httptools.HeaderVia, httptools.HeaderClient)
 
 type backendKey struct{}
 
