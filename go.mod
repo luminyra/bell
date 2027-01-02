@@ -19,7 +19,7 @@ require (
 	github.com/luminyra/dial v0.1.0
 	github.com/luminyra/disc v0.6.0
 	github.com/luminyra/disc/consul v0.6.0
-	github.com/luminyra/dock v0.3.2-0.20270102154130-1453c1c01ab1
+	github.com/luminyra/dock v0.3.2-0.20270102174245-3353e4b0f7b3
 	github.com/luminyra/dock/prototools v0.0.0-20270102154130-1453c1c01ab1
 	github.com/luminyra/dove v0.7.0
 	github.com/luminyra/dove/nats v0.10.0

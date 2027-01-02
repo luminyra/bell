@@ -12,7 +12,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Dependencies
 
-- Requires `dock v0.3.2-0.20270102154130-1453c1c01ab1` and `dock/prototools v0.0.0-20270102154130-1453c1c01ab1`.
+- Requires `dock v0.3.2-0.20270102174245-3353e4b0f7b3` and `dock/prototools v0.0.0-20270102154130-1453c1c01ab1`.
 
 ## [0.15.2] - 2027-01-01
 
